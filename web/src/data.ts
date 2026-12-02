@@ -162,6 +162,8 @@ export interface GraphHealth {
   relate?: { nodes: number; relationships: number; checks: number; checksMs: number };
   /** How the case agent runs: a model (with fallbacks when it is busy) or offline from the checks. */
   agent?: AgentInfo;
+  /** The office store that built the worklist: the graph server (Neo4j) when it runs, else the demo file plays it. */
+  office?: { engine: string; name: string; version: string | null; checksMs: number | null; same: boolean | null; note: string | null };
   /** Only on the static site: Relate loaded in this browser, and whether its own run of the checks gave the export's hits. */
   browser?: { loadMs: number; readyMs: number; hits: number; same: boolean };
 }

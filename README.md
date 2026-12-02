@@ -230,6 +230,36 @@ On a 600-firm world (`tests/test_names.py`): every misspelt register name is fou
 and bank spelling finds its taxpayer in the first three (the test samples one in five; `TRACELINK_FULL=1` runs
 all, and full runs on seeds 7 and 23 missed none), and every pair of namesake directors stays two people.
 
+## The bigger system: the office finds cases, Relate is where each one is worked
+
+```
+ Office store (graph server)          Relate (one file)                  Officer
+ every record, whole economy   ──▶    the casework: case pages,    ──▶   opens the records,
+ the nine checks build the            drawings, the agent's brief,       decides on an
+ worklist                             Cypher box, MCP tools              information request
+```
+
+A revenue office keeps all its records in one central graph. Here that is Neo4j Community, run from its own image;
+the nine checks run on it over Bolt and build the worklist. The casework happens in Relate: the case pages, the agent
+and the Cypher box all read a Relate file, opened read-only.
+
+```bash
+docker compose up -d                 # Neo4j Community on 127.0.0.1:17687 (512 MB heap, 1 GB cap)
+pip install -r requirements.txt      # includes the neo4j driver
+python -m tracelink.load_office      # the Norvale economy, same generator and Cypher as data/demo.rl (about 15 s)
+python server.py                     # "Office store: Neo4j" in the status line at the top
+```
+
+The check files are the same for both engines: plain Cypher, no procedures. `tests/test_office.py` runs each of
+the nine on Neo4j and on `data/demo.rl` and gets the same rows (seed 7). Without Neo4j nothing changes: the demo
+file plays the office store (`Office store: demo file`), and `python server.py`, the no-install demo and the MCP
+server all run as before. `TRACELINK_OFFICE=off` turns the office store off; `TRACELINK_OFFICE=bolt://…` points at
+another Bolt server. The app only reads from it, in read transactions; `tracelink.load_office` is the only writer.
+
+Third-party software: Neo4j Community Edition (GPLv3) runs as a separate, unmodified Docker image
+(`neo4j:5-community`, pinned by digest in `docker-compose.yml`); this repo ships none of its code. Neo4j is named
+only to say which product we ran; nothing here implies endorsement.
+
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.

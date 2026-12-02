@@ -157,12 +157,17 @@ function RelateLine() {
   }
   const n = (x: number) => x.toLocaleString("en-GB");
   const b = h?.browser;
+  const o = h?.office;
   return (
     <p className="relate-line" role={b ? "status" : undefined}>
       <span className="relate-dot" aria-hidden="true" />
       <span>
         <span className="relate-name">Relate</span>{b ? " in your browser" : ""} · {n(r.nodes)} nodes · {n(r.relationships)} links · {n(r.checks)} checks in {n(r.checksMs)} ms
         {b && !b.same ? " · its results differ from the worklist's" : null}
+      </span>
+      <span className="office-store" title={o?.note ?? (o?.version ? `The office graph server (${o.version}) ran the nine checks for the worklist in ${n(o.checksMs ?? 0)} ms` : "No office graph server is running; the demo file built the worklist")}>
+        Office store: {o && o.engine !== "demo file" ? o.engine : "demo file"}
+        {o && o.engine !== "demo file" && o.same === false ? " · its findings differ from Relate's" : null}
       </span>
     </p>
   );

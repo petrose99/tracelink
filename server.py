@@ -60,6 +60,7 @@ from agent.graph import SOURCES_MAX, Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
+from tracelink import office as O  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
 DIST = ROOT / "web" / "dist"
@@ -77,7 +78,7 @@ class World:
     A Relate connection belongs to the thread that opened it, so one worker thread opens the store and runs every
     query; request threads hand it work and wait."""
 
-    def __init__(self, store):
+    def __init__(self, store, office_uri=None):
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate")
         self.graph = self.pool.submit(Graph, store).result()   # read_only=True: Relate refuses any write
         self.db = self.graph.db
@@ -86,6 +87,9 @@ class World:
         t0 = time.perf_counter()
         hits = self.pool.submit(self.graph.hits).result()      # the nine checks, run once
         self.checks_ms = round((time.perf_counter() - t0) * 1000)
+        mine = self.pool.submit(lambda: O.totals(self.db)).result()
+        self.office = O.worklist_source(pathlib.Path(store).name, mine, hits, office_uri)   # the office store builds the worklist if it runs
+        hits = self.office.pop("hits")
         self.cases = self.pool.submit(lambda: Cases(self.db, hits, ids)).result()
         self.loaded = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(pathlib.Path(store).stat().st_mtime))
         self.static = {"meta.json": self.cases.meta, "worklist.json": self.cases.rows}
@@ -120,7 +124,7 @@ class World:
         return 200, {"graph": {"loadedAt": self.loaded, "commit": None, "families": None, "engine": "Relate"},
                      "relate": {**sch["totals"],
                                 "checks": len(checks.IDS), "checksMs": self.checks_ms},
-                     "agent": A.describe()}
+                     "agent": A.describe(), "office": self.office}
 
     def _firm(self, ref):
         if not FIRM.match(ref):
@@ -386,8 +390,8 @@ def handler(world):
     return Handler
 
 
-def serve(store, port, quiet=False):
-    world = World(store)
+def serve(store, port, quiet=False, office_uri=None):
+    world = World(store, office_uri)
     srv = ThreadingHTTPServer(("127.0.0.1", port), handler(world))
     if quiet:
         srv.RequestHandlerClass.log_message = lambda *a: None
@@ -398,12 +402,14 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--store", default=str(ROOT / "data" / "demo.rl"))
+    ap.add_argument("--office", default=None, help="the office store's Bolt address, or 'off' to let the demo file "
+                    f"play it (default $TRACELINK_OFFICE or {O.DEFAULT_URI})")
     a = ap.parse_args(argv)
     if not (DIST / "index.html").is_file():
         sys.exit("web/dist is missing: run `npm run build` in web/ first")
-    srv, world = serve(a.store, a.port)
+    srv, world = serve(a.store, a.port, office_uri=a.office)
     print(f"Tracelink on Relate: http://127.0.0.1:{a.port}/ (store {a.store}, {len(world.cases.hits)} hits, "
-          f"{len(world.cases.groups)} cases)", flush=True)
+          f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

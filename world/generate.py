@@ -698,11 +698,18 @@ _MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 def write(w, out, timings=None):
     """Write the world into a Relate store at `out`. `timings`, if given, gets the seconds spent loading the
     records ('load') and working out the derived links ('derive')."""
-    t0 = time.perf_counter()
     out = pathlib.Path(out)
     if out.exists():
         shutil.rmtree(out) if out.is_dir() else out.unlink()
     db = relate.connect(str(out))
+    write_into(db, w, timings)
+    return db
+
+
+def write_into(db, w, timings=None):
+    """Load the world into an empty graph through `db.execute(query, params)`: a Relate store, or the office's
+    graph server over Bolt (tracelink/office.py). The same Cypher runs on both."""
+    t0 = time.perf_counter()
     for label, rows in w.nodes.items():
         if not rows:
             continue
@@ -729,7 +736,6 @@ def write(w, out, timings=None):
     db.execute("CREATE (:GraphMeta {synthetic: true, country: 'Norvale', currency: $cur, windowFrom: date($f), "
                "windowTo: date($t), floor: $floor})",
                {"cur": CUR, "f": w.start.isoformat(), "t": w.end.isoformat(), "floor": FLOOR})
-    return db
 
 
 # One full-text index over every copy of a name: the register's, customs' and the banks' (tracelink/names.py).

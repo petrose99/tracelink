@@ -55,13 +55,41 @@ export function AboutPage() {
 
       <Limits />
 
+      <section className="card stack-sm" aria-labelledby="system-h">
+        <h2 id="system-h">The bigger system: the office finds cases, Relate is where each one is worked</h2>
+        <ol className="system-flow" aria-label="From the office store to the officer's decision">
+          <li className="panel stack-sm">
+            <h3>Office store</h3>
+            <p className="small">
+              A graph server holds every record the office has, for the whole economy. The nine checks run there and build the worklist. Here it is
+              Neo4j Community when it runs; without it, the demo file plays the office store.
+              The status line at the top of each page says which one built the worklist.
+            </p>
+          </li>
+          <li className="panel stack-sm">
+            <h3>Relate: the casework</h3>
+            <p className="small">
+              Case pages, the drawings, the agent&rsquo;s brief, the Cypher box and the MCP tools all read a Relate file, opened read-only. The same file
+              opens with the <span className="mono">relate</span> command line, and in the browser on the no-install demo.
+            </p>
+          </li>
+          <li className="panel stack-sm">
+            <h3>The officer decides</h3>
+            <p className="small">
+              The agent drafts; every line cites its records and is checked against them. The officer opens the records and decides whether to
+              send an information request. A flag is a question, not a finding.
+            </p>
+          </li>
+        </ol>
+      </section>
+
       <section className="card stack-sm" aria-labelledby="how-h">
         <h2 id="how-h">How it works</h2>
         <div className="grid-3">
           <div className="panel stack-sm">
             <h3>One Relate file</h3>
             <p className="small">
-              The whole world lives in a single Relate store, <span className="mono">data/demo.rl</span>. The server opens it read-only, so nothing
+              The casework reads a single Relate store, <span className="mono">data/demo.rl</span>. The server opens it read-only, so nothing
               in the app can change the evidence. You can open the same file with the <span className="mono">relate</span> command line or from Python.
             </p>
           </div>

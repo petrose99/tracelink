@@ -83,9 +83,10 @@ p { margin: 0; }
 
 main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 56px; }
 .page-head { display: grid; gap: 8px; margin-bottom: 20px; }
-.relate-line { display: flex; align-items: center; gap: 6px; margin: 0; font: 400 12px/1.35 var(--sans); color: var(--muted); }
+.relate-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; font: 400 12px/1.35 var(--sans); color: var(--muted); }
 .relate-name { font-weight: 500; color: var(--ink-2); }
 .relate-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--green); flex: none; }
+.office-store::before { content: "· "; }
 .wl-headline { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); max-width: 72ch; }
 .wl-headline strong { font-weight: 600; color: var(--ink); }
 .wl-headline .keep { white-space: nowrap; }
@@ -595,3 +596,17 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 .rel-groups ul { margin: 0; }
 .rel-groups ul.plain { gap: 2px; }
 .rel-groups .linkish { min-height: 24px; text-align: left; }
+
+/* About: the bigger system, left to right on desktop, top to bottom on a phone, an arrow between steps */
+.system-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
+.system-flow > li { position: relative; align-content: start; }
+.system-flow > li + li::before {
+  content: "→"; position: absolute; left: -22px; top: 50%; transform: translateY(-50%);
+  color: var(--ink-2); font-size: 20px; font-weight: 600; line-height: 1;
+}
+@media (max-width: 760px) {
+  .system-flow { grid-template-columns: 1fr; gap: 26px; }
+  .system-flow > li + li::before { content: "↓"; left: 50%; top: -22px; transform: translateX(-50%); }
+  .office-store { flex-basis: 100%; padding-left: 13px; }
+  .office-store::before { content: none; }
+}
