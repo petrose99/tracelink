@@ -1,0 +1,203 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { REL_ORDER, isRel, type RelId } from "../checks";
+import { CheckChips, Term } from "../components";
+import { loadRows, type Meta, type Row } from "../data";
+
+const SIZE = 25;
+
+/** A case's routing status, in words. */
+export const REL_STATUS: Record<string, string> = {
+  slot: "Asked this month",
+  queued: "Waiting for a slot",
+};
+
+export function relNamesOf(meta: Meta): Partial<Record<RelId, string>> {
+  return Object.fromEntries(Object.entries(meta.relChecks ?? {}).map(([id, r]) => [id, r!.name]));
+}
+
+export function reasonOf(r: Pick<Row, "top" | "topDetail">, relNames: Partial<Record<RelId, string>> = {}): string {
+  // The server's detail already starts with the check's name ("Pass-through: …").
+  if (r.top && isRel(r.top)) return r.topDetail ?? relNames[r.top] ?? "Relationship check";
+  return "No check fired on this firm.";
+}
+
+export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }) {
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const check = query.get("check") ?? "";
+  const status = query.get("status") ?? "";
+  const page = Math.max(1, Number(query.get("page") ?? "1") || 1);
+  const listHead = useRef<HTMLHeadingElement>(null);
+  const relNames = relNamesOf(meta);
+  const relIds = REL_ORDER.filter((id) => meta.relChecks?.[id]);
+
+  useEffect(() => {
+    loadRows().then(setRows, (e) => setErr(String(e)));
+  }, []);
+
+  const set = (k: string, v: string) => {
+    const q = new URLSearchParams(query);
+    if (v) q.set(k, v);
+    else q.delete(k);
+    if (k !== "page") q.delete("page");
+    const s = q.toString();
+    window.location.hash = `#/${s ? `?${s}` : ""}`;
+    if (k === "page") requestAnimationFrame(() => listHead.current?.focus());
+  };
+
+  const filtered = useMemo(() => {
+    if (!rows) return [];
+    return rows.filter(
+      (r) => (check === "" || (isRel(check) && (r.rel ?? []).includes(check))) && (status === "" || r.relStatus === status),
+    );
+  }, [rows, check, status]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / SIZE));
+  const p = Math.min(page, pages);
+  const shown = filtered.slice((p - 1) * SIZE, p * SIZE);
+  const first = rows?.[0]?.ref;
+
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <h1>Worklist</h1>
+        <p className="lede">
+          Firms in Norvale that nine relationship checks link in a way their returns do not declare. Firms a check links are one case, asked of
+          one member. Cases are ordered by the largest amount behind the pattern; the first five are asked this month. A flag is a question, not a finding.
+        </p>
+      </div>
+
+      <section aria-labelledby="demo-h" className="stack-sm">
+        <h2 id="demo-h">Start here</h2>
+        <div className="demo-strip">
+          <DemoCard refId={first} title="The first case on the list" text="The largest amount behind a pattern. Open it to see each claim and the records behind it." />
+          <DemoCard refId={meta.demo.ordinary} title="An ordinary firm" text="No check fired and no firm shares a director, address or account with it. Nothing to ask." />
+        </div>
+      </section>
+
+      <section aria-labelledby="list-h" className="stack-sm">
+        <h2 id="list-h" ref={listHead} tabIndex={-1}>
+          Cases
+          {pages > 1 ? <span className="sr-only">, page {p} of {pages}</span> : null}
+        </h2>
+        <div className="filters">
+          <label className="field">
+            Check
+            <select value={check} onChange={(e) => set("check", e.target.value)}>
+              <option value="">All checks</option>
+              {relIds.map((id) => (
+                <option key={id} value={id}>{id} {relNames[id]}</option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Status
+            <select value={status} onChange={(e) => set("status", e.target.value)}>
+              <option value="">Any status</option>
+              <option value="slot">{REL_STATUS.slot}</option>
+              <option value="queued">{REL_STATUS.queued}</option>
+            </select>
+          </label>
+          {(check || status) && (
+            <button className="btn ghost" type="button" onClick={() => (window.location.hash = "#/")}>Clear filters</button>
+          )}
+        </div>
+        <p className="count-line" role="status">
+          {err ? "The worklist could not be loaded." : !rows ? "Loading cases…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "case" : "cases"}${filtered.length > SIZE ? `, showing ${(p - 1) * SIZE + 1}–${Math.min(p * SIZE, filtered.length)}` : ""}`}
+        </p>
+
+        {err && (
+          <div className="stack-sm">
+            <p>The worklist could not be loaded.</p>
+            <p><button className="btn" type="button" onClick={() => { setErr(null); loadRows().then(setRows, (e) => setErr(String(e))); }}>Try again</button></p>
+          </div>
+        )}
+        {rows && filtered.length === 0 && (
+          <div className="card stack-sm">
+            <p>No case matches these filters.</p>
+            <p><button className="btn" type="button" onClick={() => (window.location.hash = "#/")}>Clear filters</button></p>
+          </div>
+        )}
+
+        {shown.length > 0 && (<>
+        <div className="table-wrap table-desktop" tabIndex={0} role="region" aria-label="Cases, table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" className="num">Order</th>
+                <th scope="col">Case</th>
+                <th scope="col">Checks</th>
+                <th scope="col">Why</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.ref} className="link-row">
+                  <td className="num muted">{r.relPos ?? "–"}</td>
+                  <td><RefCell r={r} /></td>
+                  <td><CheckChips rel={r.rel} relNames={relNames} /></td>
+                  <td className="reason">{reasonOf(r, relNames)}</td>
+                  <td>{r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "–"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <ul className="cards-mobile" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+          {shown.map((r) => (
+            <li key={r.ref} className="wl-card">
+              <div className="wl-card-head">
+                <RefCell r={r} />
+                <span className="small muted">{r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : ""}</span>
+              </div>
+              <div className="reason small">{reasonOf(r, relNames)}</div>
+              <CheckChips rel={r.rel} relNames={relNames} />
+            </li>
+          ))}
+        </ul>
+        </>)}
+
+        {pages > 1 && (
+          <nav className="pager" aria-label="Worklist pages">
+            <span className="count-line">Page {p} of {pages}</span>
+            <span className="row" style={{ gap: 6 }}>
+              {p > 1 && <button className="btn" type="button" onClick={() => set("page", String(p - 1))}>Previous</button>}
+              {p < pages && <button className="btn" type="button" onClick={() => set("page", String(p + 1))}>Next</button>}
+            </span>
+          </nav>
+        )}
+        <p className="note-line">
+          Order is by the largest amount behind the pattern. No money is counted as tax due: a <Term t="Relationship check">relationship check</Term> raises
+          a question to the firms, and an officer decides what to do with the answer.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+/** The case link; a group case names its members under it. */
+function RefCell({ r }: { r: Row }) {
+  if (r.kind !== "group") return <a className="wl-ref" href={`#/case/${r.ref}`}>{r.ref}</a>;
+  const m = r.members ?? [];
+  return (
+    <span className="stack-sm" style={{ gap: 2 }}>
+      <a className="wl-ref" href={`#/case/${r.ref}`}>
+        {m.length === 1 ? "Group case: 1 firm" : `Group case: ${m.length} firms`}
+      </a>
+      <span className="small muted mono">{m.join(" + ")}</span>
+    </span>
+  );
+}
+
+function DemoCard({ refId, title, text }: { refId?: string; title: string; text: string }) {
+  if (!refId) return null;
+  return (
+    <a className="demo-card" href={`#/case/${refId}`}>
+      <h3>{title}</h3>
+      <span className="small muted">{text}</span>
+      <span className="go">Open {refId.split("+").join(" + ")}</span>
+    </a>
+  );
+}

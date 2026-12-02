@@ -1,0 +1,122 @@
+import { useEffect, useState } from "react";
+import { loadMeta, NoData, type Meta } from "./data";
+import { Worklist } from "./pages/Worklist";
+import { CasePage } from "./pages/CasePage";
+import { ChecksPage } from "./pages/ChecksPage";
+import { AboutPage } from "./pages/AboutPage";
+
+export type Route = { page: "worklist" | "case" | "checks" | "about"; arg?: string; query: URLSearchParams };
+
+function parse(): Route {
+  const h = window.location.hash.replace(/^#\/?/, "");
+  const [path, qs] = h.split("?");
+  const [page, arg] = path.split("/");
+  const query = new URLSearchParams(qs || "");
+  if (page === "case" && arg) return { page: "case", arg, query };
+  if (page === "checks" || page === "about") return { page, arg, query };
+  return { page: "worklist", query };
+}
+
+const NAV: [Route["page"], string, string][] = [
+  ["worklist", "#/", "Worklist"],
+  ["checks", "#/checks", "Checks"],
+  ["about", "#/about", "About"],
+];
+
+const TITLES: Record<Route["page"], string> = {
+  worklist: "Worklist",
+  case: "Case",
+  checks: "Checks",
+  about: "About",
+};
+
+export function App() {
+  const [route, setRoute] = useState<Route>(parse);
+  const [meta, setMeta] = useState<Meta | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [noData, setNoData] = useState(false);
+  useEffect(() => {
+    const on = () => {
+      setRoute(parse());
+    };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+
+  useEffect(() => {
+    loadMeta().then(setMeta, (e) => (e instanceof NoData ? setNoData(true) : setError(String(e))));
+  }, []);
+
+  useEffect(() => {
+    const t = route.page === "case" && route.arg ? `${route.arg} · Tracelink` : `${TITLES[route.page]} · Tracelink`;
+    document.title = t;
+    if (!route.arg || route.page === "case") window.scrollTo(0, 0);
+    const target = route.arg && route.page === "checks" ? document.getElementById(route.arg) : null;
+    if (target) target.scrollIntoView();
+  }, [route.page, route.arg, meta]);
+
+  const active = route.page === "case" ? "worklist" : route.page;
+  return (
+    <>
+      <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
+        Skip to content
+      </a>
+      <aside className="demo-banner" aria-label="Data notice">
+        <strong>Made-up data: Norvale is not a real country, and no firm here is real</strong>
+      </aside>
+      <div className="shell-rule" />
+      <header className="top">
+        <div className="top-inner">
+          <a className="brand" href="#/">
+            <svg className="brand-mark" viewBox="0 0 26 26" aria-hidden="true" focusable="false">
+              <circle cx="13" cy="13" r="13" fill="#f05a28" />
+              <path d="M7.5 8h11M13 8v11" stroke="#fff" strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span>
+              <span className="brand-name">Tracelink</span>
+              <span className="brand-sub">Find the links firms didn't declare, with the records to prove it</span>
+            </span>
+          </a>
+          <nav className="nav" aria-label="Main">
+            {NAV.map(([p, href, label]) => (
+              <a key={p} href={href} aria-current={active === p ? "page" : undefined}>
+                {label}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </header>
+      <main id="main" tabIndex={-1}>
+        {noData ? (
+          <div className="card stack-sm">
+            <h1>No data is loaded</h1>
+            <p className="lede">
+              The page reads its data from the Tracelink server. Start it from the repository root with <code>python server.py</code> and open the address it prints.
+            </p>
+          </div>
+        ) : error ? (
+          <div className="card" role="alert">
+            <h1>The data could not be loaded</h1>
+            <p className="lede">The app reads its data from the data/ folder next to the page. {error}</p>
+          </div>
+        ) : !meta ? (
+          <p className="muted" role="status">Loading…</p>
+        ) : route.page === "case" ? (
+          <CasePage refId={route.arg!} meta={meta} />
+        ) : route.page === "checks" ? (
+          <ChecksPage meta={meta} />
+        ) : route.page === "about" ? (
+          <AboutPage />
+        ) : (
+          <Worklist meta={meta} query={route.query} />
+        )}
+      </main>
+      <footer>
+        <div>
+          Tracelink runs on Relate, on Norvale, a made-up country: every firm, person and amount (XTS) is invented. A check raises a question; an officer decides.
+        </div>
+      </footer>
+    </>
+  );
+}
+

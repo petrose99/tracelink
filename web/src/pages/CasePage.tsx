@@ -1,0 +1,352 @@
+import { useEffect, useState } from "react";
+import { LANES, LEVERS, REL_ASK, REL_ORDER, type RelId } from "../checks";
+import { LeverBadge, Term } from "../components";
+import { FIRM_REF, loadCase, type CaseFile, type Hit, type Meta, type ProofRef, type RelCheck } from "../data";
+import { REL_STATUS, relNamesOf } from "./Worklist";
+import { cell, moneyShort } from "../format";
+import { GraphSection } from "./GraphSection";
+import { RelationshipsPanel } from "./Relationships";
+import { OutcomeBlock, OutcomesProvider } from "./Outcomes";
+
+type Names = Partial<Record<RelId, string>>;
+const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
+
+/** Check cards in order, R1 to R9. */
+export function orderHits(hits: Hit[]): Hit[] {
+  return [...hits].sort((a, b) => REL_ORDER.indexOf(a.id) - REL_ORDER.indexOf(b.id));
+}
+
+export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
+  const relNames = relNamesOf(meta);
+  const [c, setC] = useState<CaseFile | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    setC(null);
+    setErr(null);
+    loadCase(refId).then(setC, () => setErr(refId));
+  }, [refId]);
+
+  if (err)
+    return (
+      <div className="card stack-sm" role="alert">
+        <h1>Case {err} was not found</h1>
+        <p><a href="#/">Back to the worklist</a></p>
+      </div>
+    );
+  if (!c) return <p className="muted" role="status">Loading case {refId}…</p>;
+
+  const isGroup = c.kind === "group";
+  const nMembers = (c.members ?? []).length;
+  const ordered = orderHits(c.hits);
+  const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id));
+  const nothing = c.lever === "no_action";
+
+  return (
+    <OutcomesProvider refId={c.ref} members={isGroup ? (c.members ?? []).map((m) => m.ref) : null} synthetic selectedBy={c.selectedBy}>
+    <div className="stack">
+      <nav aria-label="Breadcrumb" className="small">
+        <a href="#/">Worklist</a> <span className="muted" aria-hidden="true">/</span> <span aria-current="page">{isGroup ? c.ref.split("+").join(" + ") : c.ref}</span>
+      </nav>
+      <div className="case-head">
+        {c.demo === "ordinary" && <div className="row"><span className="badge outline">An ordinary firm</span></div>}
+        {isGroup ? (
+          <h1>
+            Group case <span className="muted" style={{ fontWeight: 400 }}>·</span> {nMembers === 1 ? "1 firm" : `${nMembers} firms`}
+            <span className="sr-only"> {c.ref}</span>
+          </h1>
+        ) : (
+          <h1>
+            <span className="mono" style={{ fontSize: "inherit", fontWeight: 500 }}>{c.ref}</span> <span className="muted" style={{ fontWeight: 400 }}>·</span> {c.sector === "Not recorded" ? "sector not recorded" : c.sector}
+          </h1>
+        )}
+        {isGroup ? (
+          <>
+            <p className="lede">
+              {ordered.length === 1 ? "A relationship check links" : `${ordered.length} relationship checks link`} {nMembers === 1 ? "this firm with a party outside the register" : "these firms"}. One information request goes to{" "}
+              <span className="mono">{c.addressee}</span>{nMembers > 1 ? "; the others are not contacted for it" : ""}. A flag is a question, not a finding.
+            </p>
+            <ul className="plain stack-sm" aria-label="What to ask">
+              {ordered.map((h) => meta.relChecks?.[h.id]?.asks && (
+                <li key={h.id}><span className="mono">{h.id}</span> {meta.relChecks[h.id]!.asks}</li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="lede">
+            {ordered.length === 0
+              ? "No relationship check fired on this firm, and no other firm shares a director, address or account with it."
+              : `${ordered.length === 1 ? "One relationship check" : `${ordered.length} relationship checks`} fired: a question about this firm's links with others, with no money counted as tax.`}{" "}
+            A flag is a question, not a finding.
+          </p>
+        )}
+        <LaneLine c={c} />
+      </div>
+      <CaseBand c={c} ordered={ordered} relNames={relNames} />
+
+      <div className="case-grid">
+        <aside className="rail" aria-label="Next step and decision">
+          <NextStep c={c} />
+          <section className="card stack-sm" aria-labelledby="dec-h">
+            <h2 id="dec-h" style={{ fontSize: 20 }}>Officer's decision</h2>
+            <p className="small">
+              {nothing
+                ? <><strong>Nothing to decide here.</strong> No check fired on this firm. It is shown as the ordinary case.</>
+                : "No check and no score closes a case: an officer decides. Decisions are not recorded on made-up firms."}
+            </p>
+          </section>
+        </aside>
+        <div className="stack case-main">
+          {isGroup && <MembersCard c={c} />}
+          {ordered.length > 0 && <h2>Checks that fired</h2>}
+          {ordered.map((h) => (
+            <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} />
+          ))}
+          {!isGroup && noFlag.length > 0 && (
+            <section className="card stack-sm" aria-labelledby="nf-h">
+              <h2 id="nf-h">Checks with no flag</h2>
+              <p className="muted">These ran on this firm's records and asked nothing.</p>
+              <p className="small">
+                {noFlag.map((id, i) => (
+                  <span key={id}>{i > 0 && " · "}<a href={`#/checks/${id}`}><span className="mono">{id}</span> {nameOf(id, relNames)}</a></span>
+                ))}
+              </p>
+            </section>
+          )}
+          {!isGroup && <RelationshipsPanel refId={c.ref} />}
+          {!isGroup && <GraphSection c={c} />}
+        </div>
+      </div>
+    </div>
+    </OutcomesProvider>
+  );
+}
+
+/** A fired relationship check: what it asks, what the records show, and the records themselves. */
+function RelHitCard({ h, name, rc }: { h: Hit; name: string; rc?: RelCheck }) {
+  return (
+    <article className="card hit" id={`card-${h.id}`} tabIndex={-1} aria-labelledby={`hit-${h.id}`}>
+      <div className="hit-head">
+        <div className="stack-sm" style={{ gap: 4 }}>
+          <span className="small muted">
+            <Term t="Relationship check">Relationship check</Term> · no money counted as tax · <a href={`#/checks/${h.id}`}>how {h.id} works</a>
+          </span>
+          <h3 id={`hit-${h.id}`}><span className="mono">{h.id}</span> {name}</h3>
+        </div>
+        <span className="badge amber"><span className="dot" aria-hidden="true" />Open question</span>
+      </div>
+      {rc?.asks && <p>{rc.asks}</p>}
+      <dl className="kv">
+        <dt>What the records show</dt>
+        <dd>{h.calc ?? h.detail ?? ""}</dd>
+        {rc?.ruleOut?.length ? (<><dt>Rule out first</dt><dd>{rc.ruleOut.join("; ")}</dd></>) : null}
+      </dl>
+      <ProofTable h={h} />
+      <OutcomeBlock kind="check" subject={h.id} what={`${h.id} ${name}`} />
+    </article>
+  );
+}
+
+/** A group case's members: who is asked, and each one's own case. */
+function MembersCard({ c }: { c: CaseFile }) {
+  const ms = c.members ?? [];
+  return (
+    <section className="card stack-sm" aria-labelledby="members-h">
+      <h2 id="members-h">Firms in this <Term t="Group case">group case</Term></h2>
+      <ul className="plain">
+        {ms.map((m) => (
+          <li key={m.ref}>
+            <a className="mono" href={`#/case/${m.ref}`}>{m.ref}</a>
+            <span className="muted">
+              {" · "}{m.amount ? `${moneyShort(m.amount)} on the pattern` : "no amount on the pattern"}
+              {m.addressee ? " · the one asked" : " · not contacted for this case"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const OWN_UNIT = "A relationship check found a pattern involving this firm. One information request goes to this firm, and no money is counted as tax.";
+
+function LaneLine({ c }: { c: CaseFile }) {
+  const ownUnit = c.kind !== "group" && c.lane === "group" && c.addressee === c.ref;
+  const groups = c.kind === "group" ? [] : c.groups ?? [];
+  if (!c.lane && !groups.length) return null;
+  return (
+    <div className="stack-sm" style={{ gap: 4 }}>
+      {c.lane && (
+        <p className="lane-line small"><span className="badge outline">{LANES[c.lane].label}</span><span>{ownUnit ? OWN_UNIT : LANES[c.lane].what}</span></p>
+      )}
+      {groups.length > 0 && (
+        <p className="small">
+          {groups.length === 1 ? "Its group case: " : "Its group cases: "}
+          {groups.map((g, i) => <span key={g}>{i > 0 && ", "}<a className="mono" href={`#/case/${g}`}>{g.split("+").join(" + ")}</a></span>)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** A record's name in words: its id for a node (PAY-00061), or what the link joins for a register entry. */
+export function recordName(r: ProofRef): string {
+  const rec = r.rec ?? "";
+  const i = rec.indexOf(":");
+  if (i < 0) return rec;
+  const val = (k: string) => r.c.find(([col]) => col === k)?.[2];
+  const holder = val("holder"), role = val("role"), party = val("party");
+  if (typeof holder === "string" && typeof role === "string" && typeof party === "string") return `${holder}, ${role} of ${party}`;
+  const parts = rec.slice(i + 1).split(":");
+  if (parts[parts.length - 1] === "related") return `${parts[0]}, related parties`;
+  if (parts[parts.length - 1] === "payee") return `${parts[0]}, payees`;
+  return parts.join(" to ");
+}
+
+/** Proof: the records of the world (kind and id) that the check cites. */
+function ProofTable({ h }: { h: { id: string; refs: ProofRef[]; refsTotal: number } }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? h.refs : h.refs.slice(0, 4);
+  if (!h.refs.length) return <p className="small muted">Absence is the finding: the records this check needs hold nothing for the firm.</p>;
+  return (
+    <div className="stack-sm">
+      <h4><Term t="Proof record">Proof records</Term> in the graph</h4>
+      <div className="table-wrap proof" tabIndex={0} role="region" aria-label={`Proof records for ${h.id}`}>
+        <table>
+          <caption className="sr-only">Proof records for {h.id}: source, record, date, and each value</caption>
+          <thead>
+            <tr>
+              <th scope="col">Source</th>
+              <th scope="col">Record</th>
+              <th scope="col">Date</th>
+              <th scope="col">Values</th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r, i) => {
+              const sys = r.c.find(([col]) => col === "system")?.[2];
+              const rest = r.c.filter(([col]) => col !== "system");
+              return (
+                <tr key={`${r.rec}${i}`}>
+                  <td data-label="Source">{typeof sys === "string" ? sys : r.s}</td>
+                  <td data-label="Record">
+                    <span className="small">{r.s}</span>
+                    <br />
+                    <span className="mono" title={r.rec}>{recordName(r)}</span>
+                  </td>
+                  <td className="nowrap" data-label="Date">{r.p ?? "–"}</td>
+                  <td data-label="Values">
+                    <span className="cells">
+                      {rest.map(([col, , v]) => (
+                        <span key={col} className="cellv">
+                          <span className="mono">{col}</span>{" "}
+                          {col === "party" && typeof v === "string" && FIRM_REF.test(v) ? <a className="mono" href={`#/case/${v}`}>{v}</a> : col === "amount" && typeof v === "number" ? `${cell(v, col)} XTS` : cell(v, col)}
+                        </span>
+                      ))}
+                    </span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="note-line">Showing {shown.length} of {h.refsTotal} records.</span>
+        {h.refs.length > 4 && (
+          <button type="button" className="btn ghost" onClick={() => setAll(!all)} aria-expanded={all}>
+            {all ? "Show fewer records" : `Show all ${h.refs.length} records`}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function draft(c: CaseFile): { title: string; body: string } | null {
+  if (c.lever === "no_action" || !c.hits.length) return null;
+  const due = new Date(Date.now() + 30 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const facts = orderHits(c.hits).map((h, i) => `${i + 1}. ${h.claim}\n   ${h.calc}`).join("\n\n");
+  const items = REL_ASK.map((x) => `- ${x}`).join("\n");
+  return {
+    title: "Draft information request",
+    body:
+      `Norvale Revenue Office\nReference: ${c.ref}\nSubject: Request for information\n\nDear taxpayer,\n\n` +
+      "Records we hold raised the questions below. They are questions, not findings: there may be a lawful reason, and we would like to hear it. " +
+      "This is a request for facts and documents, before any audit.\n\n" +
+      facts +
+      `\n\nPlease send by ${due}:\n${items}` +
+      "\n\nIf the firms are not related, a short explanation with the documents closes the question.\n\nYours faithfully,\nTax officer",
+  };
+}
+
+function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNames: Names }) {
+  const lead = ordered.find((h) => h.id === c.top) ?? ordered[0];
+  const lines = lead ? ordered.filter((h) => h !== lead).slice(0, 2) : [];
+  const go = (e: React.MouseEvent, id: RelId) => {
+    e.preventDefault();
+    const el = document.getElementById(`card-${id}`);
+    el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+    el?.focus({ preventScroll: true });
+  };
+  const jump = (h: Hit) => (
+    <a href={`#/case/${c.ref}`} onClick={(e) => go(e, h.id)}>
+      <span className="mono">{h.id}</span> {nameOf(h.id, relNames)}
+    </a>
+  );
+  const status = c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
+  return (
+    <section className="card case-band" aria-labelledby="why-h">
+      <div className="band-top">
+        <h2 id="why-h" className="h-small">Why this case</h2>
+        {!lead ? (
+          <p className="small">No check fired. No action.</p>
+        ) : (
+          <p className="band-main">
+            <strong className="main-tag">Main finding · </strong>
+            {jump(lead)}
+          </p>
+        )}
+      </div>
+      <div className="facts">
+        <div className="fact"><span className="k">Next step</span><span className="v">{LEVERS[c.lever].label}</span></div>
+        <div className="fact"><span className="k">Place in the queue</span><span className="v">{c.relPos ? c.relPos : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "Not on the worklist"}</span></div>
+        <div className="fact"><span className="k">Status</span><span className="v">{status}</span></div>
+      </div>
+      {lines.length > 0 && (
+        <div className="band-top">
+          <ol className="why-lines">
+            {lines.map((h) => <li key={h.id}>{jump(h)}</li>)}
+          </ol>
+          {ordered.length > 3 && <p className="note-line">{ordered.length - 3} more below, in the same order.</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NextStep({ c }: { c: CaseFile }) {
+  const d = c.kind !== "group" && c.lane === "group" && c.addressee == null ? null : draft(c);
+  return (
+    <section className="card stack-sm" aria-labelledby="next-h">
+      <h2 id="next-h" style={{ fontSize: 20 }}>Next step</h2>
+      <div className="row"><LeverBadge lever={c.lever} /></div>
+      <p className="small">{LEVERS[c.lever].what}</p>
+      <p className="note-line">Why: {c.why.replace(/\.$/, "")}.</p>
+      {!d && c.lane === "group" && c.kind !== "group" && (
+        <p className="small">
+          The request goes out through {(c.groups ?? []).length === 1 ? "the group case" : "the group cases"}{" "}
+          {(c.groups ?? []).map((g, i) => <span key={g}>{i ? ", " : ""}<a className="mono" href={`#/case/${g}`}>{g.split("+").join(" + ")}</a></span>)}, to the member named there.
+        </p>
+      )}
+      {d && (
+        <details>
+          <summary>{d.title}</summary>
+          <div className="stack-sm" style={{ marginTop: 8 }}>
+            <p className="row"><span className="badge outline">Made-up case: not for sending</span></p>
+            <div className="letter" tabIndex={0} aria-label={`${d.title}, made-up case: not for sending`}>{`MADE-UP CASE: NOT FOR SENDING\n\n${d.body}`}</div>
+          </div>
+        </details>
+      )}
+    </section>
+  );
+}

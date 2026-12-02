@@ -1,0 +1,260 @@
+{
+ "_about": "The Cypher box's teaching content: starters, cheat sheet, meanings, practice, each starter's Try: edit as a query, and the 'Show the query' templates. One source for the page (GraphCypher.tsx, cypherTeach.ts). Placeholders in templates: {id}, {limit}, {left}, {types}, {right}. The starters and templates are reworked for the Relate schema in step 4d; the practice runs on data/demo.rl.",
+ "starters": [
+  {
+   "title": "Firms sharing a director",
+   "finds": "Finds two firms with the same person as director.",
+   "tryHint": "change DIRECTS to LOCATED_AT and PersonRecord to Address, and turn both arrows round (a firm points at its address), to find firms sharing an address.",
+   "query": "MATCH path = (t1:Taxpayer)<-[:DIRECTS]-(p:PersonRecord)-[:DIRECTS]->(t2:Taxpayer)\nWHERE t1.id < t2.id\nRETURN path LIMIT 100",
+   "rows": 18,
+   "table": false,
+   "tryQuery": "MATCH path = (t1:Taxpayer)-[:LOCATED_AT]->(p:Address)<-[:LOCATED_AT]-(t2:Taxpayer)\nWHERE t1.id < t2.id\nRETURN path LIMIT 100"
+  },
+  {
+   "title": "Firms sharing an address",
+   "finds": "Finds two firms registered at the same address.",
+   "tryHint": "delete <-[:LOCATED_AT]-(t2:Taxpayer) and the WHERE line to see every firm with its address.",
+   "query": "MATCH path = (t1:Taxpayer)-[:LOCATED_AT]->(ad:Address)<-[:LOCATED_AT]-(t2:Taxpayer)\nWHERE t1.id < t2.id\nRETURN path LIMIT 100",
+   "rows": 3,
+   "table": false,
+   "tryQuery": "MATCH path = (t1:Taxpayer)-[:LOCATED_AT]->(ad:Address)\nRETURN path LIMIT 100"
+  },
+  {
+   "title": "Invoice chains A → B → C",
+   "finds": "Finds a firm that invoices a second firm, which invoices a third.",
+   "tryHint": "add one more step, -[:INVOICES_TO]->(d:Firm), before WHERE to find longer chains.",
+   "query": "MATCH path = (a:Firm)-[:INVOICES_TO]->(b:Firm)-[:INVOICES_TO]->(c:Firm)\nWHERE a <> c\nRETURN path LIMIT 100",
+   "rows": 99,
+   "table": false,
+   "tryQuery": "MATCH path = (a:Firm)-[:INVOICES_TO]->(b:Firm)-[:INVOICES_TO]->(c:Firm)-[:INVOICES_TO]->(d:Firm)\nWHERE a <> c\nRETURN path LIMIT 100"
+  },
+  {
+   "title": "Invoice loops, a possible carousel",
+   "finds": "Finds invoices that go round in a circle back to the first firm, a sign of a possible VAT carousel.",
+   "tryHint": "change *2..4 to *2..2 to see only pairs of firms that invoice each other.",
+   "query": "MATCH path = (a:Firm)-[:INVOICES_TO*2..4]->(a)\nRETURN path LIMIT 100",
+   "rows": 23,
+   "table": false,
+   "tryQuery": "MATCH path = (a:Firm)-[:INVOICES_TO*2..2]->(a)\nRETURN path LIMIT 100"
+  },
+  {
+   "title": "Payments between related firms",
+   "finds": "Finds bank payments between two firms that share a director or an address.",
+   "tryHint": "delete |SHARES_ADDRESS to keep only firms that share a director.",
+   "query": "MATCH (t1:Taxpayer)-[:RESOLVES_TO]->(f1:Firm)-[link:SHARES_DIRECTOR|SHARES_ADDRESS]-(f2:Firm)<-[:RESOLVES_TO]-(t2:Taxpayer)\nMATCH pay = (t1)-[:HOLDS]->(:BankAccount)-[:PAYS]->(:BankAccount)<-[:HOLDS]-(t2)\nRETURN pay, link, f1, f2 LIMIT 100",
+   "rows": 4,
+   "table": false,
+   "tryQuery": "MATCH (t1:Taxpayer)-[:RESOLVES_TO]->(f1:Firm)-[link:SHARES_DIRECTOR]-(f2:Firm)<-[:RESOLVES_TO]-(t2:Taxpayer)\nMATCH pay = (t1)-[:HOLDS]->(:BankAccount)-[:PAYS]->(:BankAccount)<-[:HOLDS]-(t2)\nRETURN pay, link, f1, f2 LIMIT 100"
+  },
+  {
+   "title": "Money sent to foreign parties",
+   "finds": "Finds firms whose bank accounts paid a party abroad, the biggest totals first.",
+   "tryHint": "change ForeignParty to Taxpayer to see payments to firms at home instead.",
+   "query": "MATCH path = (t:Taxpayer)-[:HOLDS]->(:BankAccount)-[p:PAYS]->(:BankAccount)<-[:HOLDS]-(f:ForeignParty)\nRETURN path ORDER BY p.total DESC LIMIT 100",
+   "rows": 8,
+   "table": false,
+   "tryQuery": "MATCH path = (t:Taxpayer)-[:HOLDS]->(:BankAccount)-[p:PAYS]->(:BankAccount)<-[:HOLDS]-(f:Taxpayer)\nRETURN path ORDER BY p.total DESC LIMIT 100"
+  },
+  {
+   "title": "Paid with no invoice behind it",
+   "finds": "Lists payments from one firm to another where the firm paid never invoiced the payer.",
+   "tryHint": "delete NOT to list the payments that do have an invoice behind them.",
+   "query": "MATCH (t1:Taxpayer)-[:HOLDS]->(:BankAccount)-[p:PAYS]->(:BankAccount)<-[:HOLDS]-(t2:Taxpayer)\nMATCH (t1)-[:RESOLVES_TO]->(f1:Firm), (t2)-[:RESOLVES_TO]->(f2:Firm)\nWHERE NOT (f2)-[:INVOICES_TO]->(f1)\nRETURN t1.label AS payer, t2.label AS payee, p.n AS payments, p.total AS totalLsl\nORDER BY totalLsl DESC LIMIT 100",
+   "rows": 6,
+   "table": true,
+   "tryQuery": "MATCH (t1:Taxpayer)-[:HOLDS]->(:BankAccount)-[p:PAYS]->(:BankAccount)<-[:HOLDS]-(t2:Taxpayer)\nMATCH (t1)-[:RESOLVES_TO]->(f1:Firm), (t2)-[:RESOLVES_TO]->(f2:Firm)\nWHERE (f2)-[:INVOICES_TO]->(f1)\nRETURN t1.label AS payer, t2.label AS payee, p.n AS payments, p.total AS totalLsl\nORDER BY totalLsl DESC LIMIT 100"
+  },
+  {
+   "title": "Biggest suppliers by invoiced value",
+   "finds": "Lists the ten firms that invoiced the most, with how many customers each has.",
+   "tryHint": "change DESC to ASC to see the smallest suppliers first.",
+   "query": "MATCH (a:Firm)-[r:INVOICES_TO]->(:Firm)\nRETURN a.label AS supplier, count(r) AS customers, sum(r.n) AS invoices, sum(r.total) AS totalLsl\nORDER BY totalLsl DESC LIMIT 10",
+   "rows": 10,
+   "table": true,
+   "tryQuery": "MATCH (a:Firm)-[r:INVOICES_TO]->(:Firm)\nRETURN a.label AS supplier, count(r) AS customers, sum(r.n) AS invoices, sum(r.total) AS totalLsl\nORDER BY totalLsl ASC LIMIT 10"
+  }
+ ],
+ "cheat": [
+  {
+   "code": "MATCH",
+   "means": "find this pattern",
+   "example": "MATCH (f:Firm) RETURN f LIMIT 5"
+  },
+  {
+   "code": "(f:Firm)",
+   "means": "a dot of kind Firm; f is the name you use for it later",
+   "example": "(p:PersonRecord)"
+  },
+  {
+   "code": "-[:INVOICES_TO]->",
+   "means": "a line of this type, in this direction",
+   "example": "(a:Firm)-[:INVOICES_TO]->(b:Firm)"
+  },
+  {
+   "code": "WHERE",
+   "means": "keep only those where…",
+   "example": "WHERE f.label STARTS WITH 'Elm'"
+  },
+  {
+   "code": "RETURN",
+   "means": "show these",
+   "example": "RETURN f.label AS firm"
+  },
+  {
+   "code": "ORDER BY ... DESC",
+   "means": "biggest first",
+   "example": "ORDER BY totalLsl DESC"
+  },
+  {
+   "code": "LIMIT 20",
+   "means": "at most 20 rows",
+   "example": "RETURN f LIMIT 20"
+  },
+  {
+   "code": "count() / sum()",
+   "means": "add up",
+   "example": "count(r) AS customers, sum(r.total) AS totalLsl"
+  },
+  {
+   "code": "*2..4",
+   "means": "2 to 4 steps of the same line type",
+   "example": "(a)-[:INVOICES_TO*2..4]->(a)"
+  },
+  {
+   "code": "path = …",
+   "means": "draw the whole route, dots and lines",
+   "example": "MATCH path = (a:Firm)-[:INVOICES_TO]->(b) RETURN path"
+  }
+ ],
+ "kinds": {
+  "Address": "an address a firm is registered at",
+  "BankAccount": "a bank account",
+  "CitReturn": "a company income tax return",
+  "ClearingAgent": "a customs clearing agent (drawn as one counted dot)",
+  "Declaration": "a customs declaration",
+  "DeclarationItem": "one line of a customs declaration",
+  "Entity": "a firm or person after matching names across sources",
+  "Firm": "a firm after matching: the one firm behind its taxpayer records",
+  "Foreign": "a party abroad after matching",
+  "ForeignParty": "a party abroad, as named in a record",
+  "Invoice": "one invoice",
+  "LedgerEntry": "an entry in a taxpayer's account (assessed and paid)",
+  "Mention": "a name as written in one source",
+  "Payment": "one bank payment",
+  "Person": "a person after matching",
+  "PersonRecord": "a person as named in the company register (a director or owner)",
+  "Question": "a possible link to ask about, not a finding",
+  "Record": "a source record: a return, invoice, payment or declaration",
+  "Return": "a tax return",
+  "Taxpayer": "a taxpayer as registered, with its name and TIN",
+  "VatReturn": "a VAT return",
+  "WhtReturn": "a withholding tax return"
+ },
+ "types": {
+  "ASKS_ABOUT": "a question is about this party",
+  "BILLED_TO": "an invoice was billed to this taxpayer",
+  "CHARGED_TO": "an account entry was charged to this taxpayer",
+  "DECLARED_BY": "a declaration was cleared by this clearing agent",
+  "DIRECTS": "a person is a director of a firm",
+  "DISCLOSES_RELATED": "a company income tax return names a related party",
+  "FILED": "a taxpayer filed this return",
+  "HOLDS": "a taxpayer or party abroad holds this bank account",
+  "IMPORTED_BY": "goods on a declaration were imported by this firm",
+  "INVOICES_TO": "firm A invoiced firm B (all their invoices summed)",
+  "ITEM_OF": "a line belongs to this declaration",
+  "LOCATED_AT": "a firm is registered at this address",
+  "OWNS": "a person or party owns shares in a firm",
+  "PAID_FROM": "a payment left this bank account",
+  "PAID_TO": "a payment went into this bank account",
+  "PAYS": "account A paid account B (all their payments summed)",
+  "REPORTS_PAYEE": "a withholding tax return names this payee abroad",
+  "RESOLVES_TO": "a record is this firm or person after matching",
+  "SHARES_ADDRESS": "two firms at one address (worked out from the register)",
+  "SHARES_DIRECTOR": "two firms with one director (worked out from the register)",
+  "SUPPLIED_BY": "an invoice or goods were supplied by this firm"
+ },
+ "practice": [
+  {
+   "task": "Find the firm called Elm Minerals.",
+   "hint": "Look for a Taxpayer dot whose label starts with the name. Use WHERE … STARTS WITH.",
+   "answer": "MATCH (t:Taxpayer)\nWHERE t.label STARTS WITH 'Elm Minerals'\nRETURN t",
+   "rows": 1,
+   "result": "One dot: Elm Minerals, NV-T-047."
+  },
+  {
+   "task": "Show its director.",
+   "hint": "A director is a Person with a DIRECTS line pointing at the firm: (p:Person)-[:DIRECTS]->(t).",
+   "answer": "MATCH path = (p:Person)-[:DIRECTS]->(t:Taxpayer)\nWHERE t.label STARTS WITH 'Elm Minerals'\nRETURN path",
+   "rows": 1,
+   "result": "One row: Rosa Lima directs Elm Minerals."
+  },
+  {
+   "task": "Find other firms with that director.",
+   "hint": "Add a second DIRECTS line from the same person to another Taxpayer: (t)<-[:DIRECTS]-(p)-[:DIRECTS]->(other).",
+   "answer": "MATCH path = (t:Taxpayer)<-[:DIRECTS]-(p:Person)-[:DIRECTS]->(other:Taxpayer)\nWHERE t.label STARTS WITH 'Elm Minerals'\nRETURN path",
+   "rows": 1,
+   "result": "One row: Rosa Lima also directs Zephyr Pharma."
+  },
+  {
+   "task": "Find what Elm Minerals paid to other firms.",
+   "hint": "A payment leaves one bank account and goes into another: (t)-[:HOLDS]->(:BankAccount)<-[:PAID_FROM]-(pay:Payment)-[:PAID_TO]->(:BankAccount)<-[:HOLDS]-(o).",
+   "answer": "MATCH path = (t:Taxpayer)-[:HOLDS]->(:BankAccount)<-[:PAID_FROM]-(pay:Payment)-[:PAID_TO]->(:BankAccount)<-[:HOLDS]-(o:Taxpayer)\nWHERE t.label STARTS WITH 'Elm Minerals'\nRETURN path",
+   "rows": 2,
+   "result": "Two rows: Elm Minerals paid Zephyr Pharma twice, the other firm of the same director."
+  },
+  {
+   "task": "Use the derived link.",
+   "hint": "The store also keeps a Taxpayer–Taxpayer SHARES_DIRECTOR link, worked out from the register, with the evidence ids on it.",
+   "answer": "MATCH path = (t:Taxpayer)-[:SHARES_DIRECTOR]-(o:Taxpayer)\nWHERE t.label STARTS WITH 'Elm Minerals'\nRETURN path",
+   "rows": 1,
+   "result": "One row: Elm Minerals and Zephyr Pharma share a director."
+  }
+ ],
+ "templates": {
+  "pick": "MATCH (n {id: '{id}'})\nRETURN n",
+  "expand": "MATCH path = (n {id: '{id}'})-[r]-(m)\nWHERE NOT m:GraphMeta\nRETURN path LIMIT {limit}",
+  "expandBy": "MATCH path = (n {id: '{id}'}){left}[:{types}]{right}(m)\nRETURN path LIMIT {limit}",
+  "pathStep": "({name} {id: '{id}'})",
+  "path": "MATCH path = {steps}\nRETURN path"
+ },
+ "families": {
+  "register": [
+   "DIRECTS",
+   "OWNS",
+   "LOCATED_AT",
+   "SHARES_DIRECTOR",
+   "SHARES_ADDRESS"
+  ],
+  "bank": [
+   "HOLDS",
+   "PAID_FROM",
+   "PAID_TO",
+   "PAYS",
+   "SHARES_ACCOUNT"
+  ],
+  "customs": [
+   "IMPORTED_BY",
+   "DECLARED_BY",
+   "ITEM_OF"
+  ],
+  "invoices": [
+   "SUPPLIED_BY",
+   "BILLED_TO",
+   "INVOICES_TO",
+   "SCHED_BUYS_FROM",
+   "SCHED_SELLS_TO"
+  ],
+  "returns": [
+   "FILED",
+   "DISCLOSES_RELATED",
+   "REPORTS_PAYEE",
+   "CHARGED_TO"
+  ],
+  "questions": [
+   "ASKS_ABOUT"
+  ],
+  "identity": [
+   "RESOLVES_TO"
+  ]
+ }
+}

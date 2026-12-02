@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/*.rl
+data/*.rl.*
+!data/demo.rl
+node_modules/
+web/dist/

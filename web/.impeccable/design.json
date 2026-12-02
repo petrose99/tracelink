@@ -1,0 +1,359 @@
+{
+ "schemaVersion": 2,
+ "generatedAt": "2026-11-22T00:00:00.000Z",
+ "title": "Design System: Tracelink",
+ "extensions": {
+  "colorMeta": {
+   "ink": {
+    "role": "primary",
+    "displayName": "Graphite Ink",
+    "canonical": "#232733",
+    "tonalRamp": [
+     "#232733",
+     "#414042",
+     "#5a5f6a",
+     "#6b7078",
+     "#8a929c",
+     "#cdd1d6",
+     "#e3e5e8",
+     "#f0f2f4"
+    ]
+   },
+   "paper": {
+    "role": "neutral",
+    "displayName": "Civic Paper",
+    "canonical": "#f5f6f7",
+    "tonalRamp": [
+     "#232733",
+     "#5a5f6a",
+     "#8a929c",
+     "#cdd1d6",
+     "#e3e5e8",
+     "#edeff1",
+     "#f0f2f4",
+     "#f5f6f7"
+    ]
+   },
+   "surface": {
+    "role": "neutral",
+    "displayName": "Working White",
+    "canonical": "#ffffff",
+    "tonalRamp": [
+     "#cdd1d6",
+     "#e3e5e8",
+     "#edeff1",
+     "#f0f2f4",
+     "#f1f3f4",
+     "#f5f6f7",
+     "#fafbfc",
+     "#ffffff"
+    ]
+   },
+   "signal": {
+    "role": "accent",
+    "displayName": "Signal Orange",
+    "canonical": "#c2410c",
+    "tonalRamp": [
+     "#7c2d12",
+     "#9f3309",
+     "#c2410c",
+     "#dc642e",
+     "#e99165",
+     "#f5c9b3",
+     "#f9d9c8",
+     "#fff1ea"
+    ]
+   },
+   "brand": {
+    "role": "brand",
+    "displayName": "Brand Orange",
+    "canonical": "#f05a28",
+    "tonalRamp": [
+     "#7c2d12",
+     "#b93a0f",
+     "#d94a1a",
+     "#f05a28",
+     "#f47a4f",
+     "#f8a17f",
+     "#fbc8b4",
+     "#fff1ea"
+    ]
+   },
+   "green": {
+    "role": "success",
+    "displayName": "Outcome Green",
+    "canonical": "#157347",
+    "tonalRamp": [
+     "#0b3a26",
+     "#105537",
+     "#157347",
+     "#2c8c5e",
+     "#57a983",
+     "#8cc7ad",
+     "#c8e2d5",
+     "#e9f4ee"
+    ]
+   },
+   "amber": {
+    "role": "warning",
+    "displayName": "Open-question Amber",
+    "canonical": "#8a5a00",
+    "tonalRamp": [
+     "#3a2600",
+     "#5c3c00",
+     "#705000",
+     "#8a5a00",
+     "#a97a1f",
+     "#c7a052",
+     "#eddbb0",
+     "#fbf3dc"
+    ]
+   },
+   "red": {
+    "role": "danger",
+    "displayName": "Data-integrity Red",
+    "canonical": "#b42318",
+    "tonalRamp": [
+     "#4a0d09",
+     "#6e1410",
+     "#941c15",
+     "#b42318",
+     "#d0453b",
+     "#e17870",
+     "#f2cfc9",
+     "#fbedeb"
+    ]
+   },
+   "blue": {
+    "role": "info",
+    "displayName": "Spare Blue",
+    "canonical": "#1d4f91",
+    "tonalRamp": [
+     "#0b2445",
+     "#123a6b",
+     "#1d4f91",
+     "#2f6bb5",
+     "#5b8fcb",
+     "#8fb4dd",
+     "#cfddef",
+     "#ebf1f9"
+    ]
+   }
+  },
+  "typographyMeta": {
+   "display": {
+    "displayName": "Display",
+    "purpose": "The page title, one per screen, in Roboto Slab 500 32px (27px on phones)."
+   },
+   "section": {
+    "displayName": "Section",
+    "purpose": "Page sections and the case rail headings, in Roboto Slab 500 23px (20px on phones and in the rail)."
+   },
+   "title": {
+    "displayName": "Card Title",
+    "purpose": "A check or hit card heading, led by its mono id, in Roboto Slab 500 17px."
+   },
+   "heading-sans": {
+    "displayName": "Small Heading",
+    "purpose": "Headings inside the case band, in Roboto 600 15px."
+   },
+   "lede": {
+    "displayName": "Lede",
+    "purpose": "The paragraph under a page title, 15px, 72ch at most."
+   },
+   "body": {
+    "displayName": "Body",
+    "purpose": "Explanation and table text, Roboto 400 14px/1.5, tabular numerals."
+   },
+   "ui": {
+    "displayName": "Working UI",
+    "purpose": "Controls, fields and table cells, 13px."
+   },
+   "label": {
+    "displayName": "Label",
+    "purpose": "Badge text and field labels, 11.5–12px 500."
+   },
+   "table-head": {
+    "displayName": "Table Head",
+    "purpose": "Column headers only: 10.5px 600, uppercase, 0.06em."
+   },
+   "mono": {
+    "displayName": "Identifier",
+    "purpose": "Case references, check ids and cell references only, Roboto Mono 500 12px."
+   }
+  },
+  "shadows": [
+   {
+    "name": "card",
+    "value": "0 1px 2px rgba(35, 39, 51, 0.07)",
+    "purpose": "Cards and demo cards; the only shadow."
+   }
+  ],
+  "motion": [
+   {
+    "name": "state",
+    "value": "120ms ease",
+    "purpose": "Hover background and border on buttons, navigation and demo cards, and the disclosure chevron; only under prefers-reduced-motion: no-preference."
+   }
+  ],
+  "breakpoints": [
+   {
+    "name": "two-to-one-column",
+    "value": "1000px"
+   },
+   {
+    "name": "short-screen-rail",
+    "value": "820px (height)"
+   },
+   {
+    "name": "phone",
+    "value": "760px"
+   }
+  ]
+ },
+ "components": [
+  {
+   "name": "Primary Button",
+   "kind": "button",
+   "refersTo": "button-primary",
+   "description": "The one main action in a view: Record decision.",
+   "html": "<button class=\"ds-btn-primary\">Record decision</button>",
+   "css": ".ds-btn-primary { min-height: 36px; padding: 0 15px; border: 1px solid #c2410c; border-radius: 6px; background: #c2410c; color: #fff; font: 500 13px/1 'Roboto', system-ui, sans-serif; cursor: pointer; } .ds-btn-primary:hover { background: #9f3309; border-color: #9f3309; } .ds-btn-primary:focus-visible { outline: 2px solid #c2410c; outline-offset: 2px; }"
+  },
+  {
+   "name": "Quiet Button",
+   "kind": "button",
+   "refersTo": "button-quiet",
+   "description": "Secondary actions: Change the decision, pager steps, downloads.",
+   "html": "<button class=\"ds-btn\">Change the decision</button>",
+   "css": ".ds-btn { min-height: 36px; padding: 0 15px; border: 1px solid #cdd1d6; border-radius: 6px; background: #fff; color: #414042; font: 500 13px/1 'Roboto', system-ui, sans-serif; cursor: pointer; } .ds-btn:hover { background: #f0f2f4; color: #232733; }"
+  },
+  {
+   "name": "Lever Badge",
+   "kind": "chip",
+   "refersTo": "badge",
+   "description": "The next step a case goes to: neutral for an information request, outline for no action. Its title says what the step does.",
+   "html": "<span class=\"ds-lever\">Information request</span> <span class=\"ds-lever ds-outline\">No action</span>",
+   "css": ".ds-lever { display: inline-flex; align-items: center; border-radius: 4px; padding: 4px 8px; font: 500 11.5px/1.45 'Roboto', system-ui, sans-serif; background: #f0f2f4; color: #414042; white-space: normal; } .ds-green { background: #e9f4ee; color: #157347; box-shadow: inset 0 0 0 1px #c8e2d5; } .ds-amber { background: #fbf3dc; color: #8a5a00; box-shadow: inset 0 0 0 1px #eddbb0; }"
+  },
+  {
+   "name": "Outline Badge",
+   "kind": "chip",
+   "refersTo": "badge",
+   "description": "Identity, never state: a check id in mono with its name, a lane.",
+   "html": "<span class=\"ds-outline\"><span class=\"ds-mono\">R4</span> · Shared director, trading</span> <span class=\"ds-outline\">Group of firms</span>",
+   "css": ".ds-outline { display: inline-flex; gap: 6px; border-radius: 4px; padding: 3px 8px; font: 500 11.5px/1.4 'Roboto', system-ui, sans-serif; color: #414042; box-shadow: inset 0 0 0 1px #cdd1d6; } .ds-mono { font: 500 11px 'Roboto Mono', ui-monospace, monospace; }"
+  },
+  {
+   "name": "Select Field",
+   "kind": "input",
+   "refersTo": "field",
+   "description": "Worklist filters (check, status).",
+   "html": "<label class=\"ds-field\">Check<select><option>All checks</option></select></label>",
+   "css": ".ds-field { display: grid; gap: 4px; font: 500 12px/1.4 'Roboto', system-ui, sans-serif; color: #414042; } .ds-field select { font: 400 13px/1.45 'Roboto', system-ui, sans-serif; color: #232733; background: #fff; border: 1px solid #cdd1d6; border-radius: 6px; padding: 8px 10px; min-height: 36px; } .ds-field select:focus { outline: none; border-color: #c2410c; box-shadow: 0 0 0 3px #fff1ea; }"
+  },
+  {
+   "name": "Top Navigation",
+   "kind": "nav",
+   "refersTo": "nav-active",
+   "description": "Five pages in the white header; the current one carries the signal wash and aria-current.",
+   "html": "<nav class=\"ds-nav\"><a href=\"#/\" aria-current=\"page\">Worklist</a><a href=\"#/checks\">Checks</a><a href=\"#/about\">About</a></nav>",
+   "css": ".ds-nav { display: flex; gap: 4px; } .ds-nav a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 6px; color: #414042; text-decoration: none; font: 400 13.5px 'Roboto', system-ui, sans-serif; } .ds-nav a:hover { background: #f0f2f4; } .ds-nav a[aria-current=page] { background: #fff1ea; color: #c2410c; box-shadow: inset 0 0 0 1px #f5c9b3; font-weight: 500; }"
+  },
+  {
+   "name": "Case Band",
+   "kind": "card",
+   "refersTo": "card",
+   "description": "The first card on a case: why this case, in a signal-wash band, then the case facts.",
+   "html": "<section class=\"ds-band\"><div class=\"ds-band-top\"><h2>Why this case</h2><p>R4 One director, firms that trade with each other.</p></div></section>",
+   "css": ".ds-band { background: #fff; border: 1px solid #f5c9b3; border-radius: 10px; } .ds-band-top { background: #fff1ea; border-radius: 10px 10px 0 0; padding: 14px 18px; display: grid; gap: 8px; } .ds-band h2 { font: 600 15px 'Roboto', system-ui, sans-serif; margin: 0; } .ds-band p { font: 400 15px/1.5 'Roboto', system-ui, sans-serif; margin: 0; }"
+  },
+  {
+   "name": "Proof Table",
+   "kind": "custom",
+   "refersTo": "card",
+   "description": "The records behind a hit: source, record (kind and a readable name), date and each value. Labelled rows on phones.",
+   "html": "<div class=\"ds-table\" role=\"region\" aria-label=\"Proof records for R4\" tabindex=\"0\"><table><thead><tr><th>Source</th><th>Record</th><th>Date</th><th>Values</th></tr></thead><tbody><tr><td>Bank records</td><td>Bank payment<br><span class=\"ds-mono\">PAY-00061</span></td><td>2025-03-14</td><td><span class=\"ds-mono\">party</span> NV-T-047 <span class=\"ds-mono\">amount</span> 55,071 XTS</td></tr></tbody></table></div>",
+   "css": ".ds-table { overflow-x: auto; border: 1px solid #e3e5e8; border-radius: 10px; background: #fff; } .ds-table table { width: 100%; border-collapse: collapse; font: 400 13px 'Roboto', system-ui, sans-serif; } .ds-table th { text-align: left; font: 600 10.5px/1.35 'Roboto', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #5a5f6a; background: #f0f2f4; padding: 9px 12px; border-bottom: 1px solid #e3e5e8; } .ds-table td { padding: 10px 12px; border-bottom: 1px solid #edeff1; }"
+  },
+  {
+   "name": "Decision Rail",
+   "kind": "card",
+   "refersTo": "card",
+   "description": "The case's sticky right rail: the next step with its draft letter, and the officer's decision (accept, change with a reason, clear with a reason).",
+   "html": "<aside class=\"ds-rail\"><h2>Next step</h2><p>Information request</p><h2>Officer's decision</h2><p>An officer decides.</p></aside>",
+   "css": ".ds-rail { position: sticky; top: 76px; display: grid; gap: 8px; background: #fff; border: 1px solid #e3e5e8; border-radius: 10px; padding: 20px 22px; width: 340px; } .ds-rail h2 { font: 500 20px/1.2 'Roboto Slab', Georgia, serif; margin: 0; } .ds-rail input { accent-color: #c2410c; }"
+  }
+ ],
+ "narrative": {
+  "northStar": "The Revenue Desk",
+  "overview": "A cool grey public-service desk with white working surfaces, graphite ink, one orange signal, and a slab-serif voice for the institution. Tracelink is an Operate surface: a worklist, case file, checks page and about page for nine relationship checks run on a Relate graph of made-up Norvale firms. Every flag is a question with its proof records beside it; an officer decides.",
+  "keyCharacteristics": [
+   "Cool paper page (#f5f6f7), white working cards, graphite ink (#232733), one signal orange (#c2410c).",
+   "Roboto Slab for page, section and card titles; Roboto for body, controls, tables and data; Roboto Mono only for case references, check ids and record ids.",
+   "A 4px brand-orange rule, a made-up data banner, then a sticky white header with three navigation links; the app says plainly when no data is loaded.",
+   "4px badges, 6px controls, 8px calculation blocks, 10px cards, 12px panels; one soft shadow.",
+   "Outline badges for identity; amber only for an open question, green only for a recorded outcome.",
+   "The proof records sit beside the claim they prove."
+  ],
+  "rules": [
+   {
+    "name": "The One Signal Rule",
+    "body": "Signal orange marks the current, selected or recommended thing: links, the primary button, focus, the current page, the main-finding tag. It never marks risk and never marks money.",
+    "section": "colors"
+   },
+   {
+    "name": "The Brand Is Not the Action",
+    "body": "The mark and the 4px rule use brand orange (#f05a28). Anything a person can press, read or follow uses signal orange (#c2410c), because brand orange does not reach 4.5:1 as text.",
+    "section": "colors"
+   },
+   {
+    "name": "The Question Rule",
+    "body": "A flag is shown as a question with its proof, never in a danger colour, gauge or meter. Red is kept for data integrity, where the records themselves do not add up.",
+    "section": "colors"
+   },
+   {
+    "name": "The Mono Is an Identifier Rule",
+    "body": "Mono marks something a person could type or look up: a case reference, a check id, a record id. Never a heading, never a figure.",
+    "section": "typography"
+   },
+   {
+    "name": "The Plain Words Rule",
+    "body": "Headings and labels use the officer's words. Terms an officer may not know are dotted-underlined buttons that open their definition in place.",
+    "section": "typography"
+   },
+   {
+    "name": "The Analyst Workspace",
+    "body": "A second workspace for investigating networks, beside the officer workspace. Keeps every rule, plus: a reason (case, fired check or search) before anything shows; detail in page columns and in-place lists, never drawers or modals; merges and splits are proposals to the review list, nothing writes back; no 'Confirmed' status for possible links; no centrality or score labels; a required 'What would prove this wrong?' line before handover; every view logged with who, when, reason and ids shown. A shared investigation hides what the viewer may not see and says how many items are hidden. No pattern search creates alerts on its own; an AI summary is only a draft citing record ids, signed by a person.",
+    "section": "components"
+   },
+   {
+    "name": "The Graph Interaction Rule",
+    "body": "Hover name plates after 300 ms, never interactive. Two line styles only (solid = record shows it, dashed = possible link); shared accounts and addresses are nodes; matches awaiting review in the detail column. Focus ring in ink, selection in signal orange. Faded items below 3:1 on purpose, with the table and Esc as the accessible equivalent. Officer panel: 'Show more' adds the next source family, at most 25; counts-first lists and paths are analyst-only. No 'most connected' order, centrality ranking or size by interest. Expansions of 26-100 warn in a page row; over 100 or a hub must be narrowed; never a pop-up.",
+    "section": "components"
+   },
+   {
+    "name": "The Made-up Data Rule",
+    "body": "Tracelink runs on one made-up world, Norvale. A permanent, undismissable banner on every page in the neutral outline style says the data is made up; firm references carry NV- and amounts are in XTS; draft requests are stamped 'Made-up case: not for sending'; the officer's decision is not recorded; the Relate store is opened read-only.",
+    "section": "components"
+   },
+   {
+    "name": "The Relationship View Rule",
+    "body": "In the officer workspace, links between parties are one Relationships panel on the Case page. (1) One plain sentence before the drawing. (2) Only direct neighbours, about 25 dots at most; 'Show more' opens in place. (3) Everyday labels ('Same bank account'), never internal link or algorithm names. (4) Solid = a record shows it, dashed = possible link, with a one-line key always on screen. (5) Possible links are questions ('Possible link: ask about it') with lawful reasons to rule out first, never a danger colour or a reason in a letter. (6) The same links as a plain table, the default on phones and for screen readers. (7) Ships only after a person new to it can say in 10 seconds why this firm is here and what to ask.",
+    "section": "components"
+   }
+  ],
+  "dos": [
+   "Do keep the proof records next to the claim they prove.",
+   "Do label every page as made-up data.",
+   "Do use plain words for every check and step.",
+   "Do check every change at 1440px and 390px, and run the typecheck, build and accessibility check."
+  ],
+  "donts": [
+   "Don't call a pattern a finding, or an amount tax due.",
+   "Don't colour a flag red or show a score as a gauge, ring or meter.",
+   "Don't use colour as the only carrier of meaning.",
+   "Don't use brand orange for text or controls, gradients, glass or a dark sidebar."
+  ]
+ }
+}

@@ -1,0 +1,163 @@
+{
+ "seed": 7,
+ "planted": [
+  {
+   "check": "R1",
+   "members": [
+    "NV-T-037",
+    "NV-T-038"
+   ],
+   "role": "hit",
+   "note": "both pay Juno Advisory and report it as a payee"
+  },
+  {
+   "check": "R1",
+   "members": [
+    "NV-T-039",
+    "NV-T-040"
+   ],
+   "role": "lookalike",
+   "note": "both pay Juno Advisory and report it as a payee; both declare it related"
+  },
+  {
+   "check": "R2",
+   "members": [
+    "NV-T-041"
+   ],
+   "role": "hit",
+   "note": "Atlas Holdings Ltd owns it and consigns goods to it"
+  },
+  {
+   "check": "R2",
+   "members": [
+    "NV-T-042"
+   ],
+   "role": "lookalike",
+   "note": "Goldcrest Machinery owns it and consigns goods to it; declared related"
+  },
+  {
+   "check": "R3",
+   "members": [
+    "NV-T-043",
+    "NV-T-044"
+   ],
+   "role": "hit",
+   "note": "same agent and supplier (Bluewater Supply Co), unit values 2% apart"
+  },
+  {
+   "check": "R3",
+   "members": [
+    "NV-T-045",
+    "NV-T-046"
+   ],
+   "role": "lookalike",
+   "note": "same agent and supplier (Eastline Components), unit values 35% apart"
+  },
+  {
+   "check": "R4",
+   "members": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "role": "hit",
+   "note": "a common director; they pay each other"
+  },
+  {
+   "check": "R4",
+   "members": [
+    "NV-T-049",
+    "NV-T-050"
+   ],
+   "role": "lookalike",
+   "note": "a common director; they pay each other; both declare the other related"
+  },
+  {
+   "check": "R5",
+   "members": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "role": "hit",
+   "note": "same address (7 Quarry Lane, Norvale); they pay each other"
+  },
+  {
+   "check": "R5",
+   "members": [
+    "NV-T-053",
+    "NV-T-054"
+   ],
+   "role": "lookalike",
+   "note": "same address (12 Customs Road, Port Norvale); they pay each other"
+  },
+  {
+   "check": "R6",
+   "members": [
+    "NV-T-055",
+    "NV-T-056",
+    "NV-T-057"
+   ],
+   "role": "hit",
+   "note": "money goes round the three, legs 12 days apart"
+  },
+  {
+   "check": "R6",
+   "members": [
+    "NV-T-058",
+    "NV-T-059",
+    "NV-T-060"
+   ],
+   "role": "lookalike",
+   "note": "money goes round the three, legs 70 days apart"
+  },
+  {
+   "check": "R7",
+   "members": [
+    "NV-T-061"
+   ],
+   "role": "hit",
+   "note": "money in from abroad, 98.8% sent abroad within days"
+  },
+  {
+   "check": "R7",
+   "members": [
+    "NV-T-062"
+   ],
+   "role": "lookalike",
+   "note": "money in from abroad, 70.0% sent abroad within days"
+  },
+  {
+   "check": "R8",
+   "members": [
+    "NV-T-063",
+    "NV-T-064"
+   ],
+   "role": "hit",
+   "note": "old firm's last return March 2025, 240000 XTS unpaid; new firm registered June 2025, same director"
+  },
+  {
+   "check": "R8",
+   "members": [
+    "NV-T-065",
+    "NV-T-066"
+   ],
+   "role": "lookalike",
+   "note": "old firm's last return March 2025, 0 XTS unpaid; new firm registered June 2025, same director"
+  },
+  {
+   "check": "R9",
+   "members": [
+    "NV-T-067"
+   ],
+   "role": "hit",
+   "note": "paid 55% more than the customs value, same invoices"
+  },
+  {
+   "check": "R9",
+   "members": [
+    "NV-T-068"
+   ],
+   "role": "lookalike",
+   "note": "paid 4% more than the customs value, same invoices"
+  }
+ ]
+}

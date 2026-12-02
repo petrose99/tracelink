@@ -1,0 +1,600 @@
+import type { Lane, Lever, RelId } from "./checks";
+
+export type Demo = "ordinary";
+
+/** One relationship check as the server describes it: its plain name, what it asks, and where it fired. */
+export interface RelCheck {
+  name: string;
+  /** Why the pattern matters and the question it raises. */
+  asks?: string;
+  /** Lawful reasons to rule out first. */
+  ruleOut?: string[];
+  checkable: boolean;
+  needs: string | null;
+  filers?: number;
+  groups?: number;
+  onCases?: number;
+}
+
+export interface Meta {
+  /** Always "synthetic": Norvale is a made-up world (NV- refs). */
+  source: "synthetic";
+  build?: string;
+  label: string;
+  filers: number;
+  cases: number;
+  demo: Partial<Record<Demo, string>>;
+  /** R1–R9: names, questions and where each fired. */
+  relChecks?: Partial<Record<RelId, RelCheck>>;
+  /** Cases from the relationship checks, by routing status. */
+  groups?: { cases: number; firms: number; status: Record<string, number> };
+}
+
+/** A case's routing status: asked this month ("slot") or waiting ("queued"). */
+export type RelStatus = "slot" | "queued" | string;
+
+export interface Row {
+  ref: string;
+  sector: string;
+  top: RelId | null;
+  topDetail: string | null;
+  lever: Lever;
+  demo: Demo | null;
+  lane?: Lane | null;
+  /** "group": a case on two or more firms (its ref is the member refs joined by +). */
+  kind?: "firm" | "group";
+  /** Relationship checks that fired on this row. */
+  rel?: RelId[];
+  members?: string[];
+  addressee?: string | null;
+  relStatus?: RelStatus;
+  relPos?: number;
+}
+
+export interface ProofRef {
+  /** Always "synthetic world". */
+  f: string;
+  /** The record's kind. */
+  s: string;
+  r: number | null;
+  /** Period or date. */
+  p: string | null;
+  /** Column, (unused) and value. */
+  c: [string, string | null, string | number | null][];
+  /** The record's id in the graph: a node id, or the source key of a link. */
+  rec?: string;
+}
+
+export interface Hit {
+  id: RelId;
+  value: number | null;
+  atStake: number;
+  detail: string | null;
+  lawful: string | null;
+  claim: string | null;
+  calc: string | null;
+  refsTotal: number;
+  refs: ProofRef[];
+}
+
+export interface CaseFile {
+  ref: string;
+  sector: string;
+  lever: Lever;
+  top?: RelId | null;
+  why: string;
+  demo: Demo | null;
+  hits: Hit[];
+  lane?: Lane | null;
+  kind?: "firm" | "group";
+  rel?: RelId[];
+  /** A firm: the group cases it is in. */
+  groups?: string[];
+  /** A group case: its members, with the amount each has on the pattern. */
+  members?: { ref: string; amount: number; addressee: boolean }[];
+  addressee?: string | null;
+  relStatus?: RelStatus;
+  relPos?: number;
+  /** How the case was selected: "draw" = only here because a random draw picked it. */
+  selectedBy?: "flagged" | "draw";
+}
+
+/** Case references: NV-T-000 (a Norvale firm), or a group of them joined by +. */
+export const CASE_REF = /^NV-T-\d+(?:\+NV-T-\d+)*$/;
+/** One firm's reference. */
+export const FIRM_REF = /^NV-T-\d+$/;
+/** What the case API takes. */
+const API_REF = /^NV-[A-Za-z0-9_.:-]{1,80}$/;
+
+/** Thrown when the export is not there: the app then says how to load it. */
+export class NoData extends Error {}
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`data/${path}`, { cache: "no-cache" });
+  if (res.status === 404) throw new NoData(path);
+  if (!res.ok) throw new Error(`${path}: ${res.status}`);
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.includes("json")) throw new NoData(path);   // a dev server answers a missing file with the page itself
+  return (await res.json()) as T;
+}
+
+let metaP: Promise<Meta> | null = null;
+let rowsP: Promise<Row[]> | null = null;
+const caseP = new Map<string, Promise<CaseFile>>();
+
+export const loadMeta = () => (metaP ??= get<Meta>("meta.json"));
+export const loadRows = () => (rowsP ??= get<Row[]>("worklist.json"));
+export function loadCase(ref: string): Promise<CaseFile> {
+  if (!CASE_REF.test(ref)) return Promise.reject(new Error("not a case reference"));
+  let p = caseP.get(ref);
+  if (!p) {
+    p = get<CaseFile>(`cases/${encodeURIComponent(ref)}.json`);
+    caseP.set(ref, p);
+  }
+  return p;
+}
+
+/* ---------- The read-only graph API ----------
+ * server.py serves /api on 127.0.0.1 from the Relate store, opened read-only. The browser never reaches the store and
+ * cannot choose it. A missing API is "not connected", never an error page. */
+
+export type GraphMode = "real" | "demo";
+
+export interface GraphHealth {
+  mode: GraphMode;
+  world?: string;
+  graph: { loadedAt?: string; commit?: string; families?: string[] } | null;
+}
+
+export interface GraphRecords {
+  kind: string;
+  label: string;
+  tax: string | null;
+  count: number;
+  /** yyyymm */
+  first: number | null;
+  last: number | null;
+}
+
+export interface GraphLink { rel: string; label: string; status: "observed" | "derived" | "possible" | string; count: number }
+
+export interface GraphNode {
+  /** null for a party not yet resolved to an entity. */
+  id: string | null;
+  kind: "entity" | "mention" | "question";
+  hub: boolean;
+  hubDegree: number | null;
+  fired: boolean;
+  strength: number;
+  links: GraphLink[];
+}
+
+export interface GraphCase {
+  mode: GraphMode;
+  world?: string;
+  ref: string;
+  entity: string;
+  personal: boolean;
+  records: GraphRecords[];
+  /** Checks that fired on this filer in the graph's own run (Cypher); null when the server holds no results. */
+  fired: string[] | null;
+  neighbours: { total: number; shown: number; more: number; limit: number; capped: boolean; nodes: GraphNode[] };
+}
+
+export type GraphAnswer<T> =
+  | { state: "ok"; data: T }
+  | { state: "absent"; mode?: GraphMode }   // the case is not in the graph
+  | { state: "off" }                        // no API next to this page, or the graph is not answering
+  | { state: "error"; message: string };
+
+async function api<T>(path: string, signal?: AbortSignal): Promise<GraphAnswer<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`api/${path}`, { cache: "no-store", signal });
+  } catch {
+    return { state: "off" };
+  }
+  const type = res.headers.get("content-type") ?? "";
+  if (!type.includes("json")) return { state: "off" };   // a static server answers /api with the page or its own 404
+  const body = (await res.json().catch(() => null)) as (T & { error?: string; mode?: GraphMode }) | null;
+  if (!body) return { state: "off" };
+  if (res.ok) return { state: "ok", data: body };
+  if (res.status === 404) return { state: "absent", mode: body.mode };
+  if (res.status === 503) return { state: "off" };
+  return { state: "error", message: body.error ?? `${res.status}` };
+}
+
+let healthP: Promise<GraphAnswer<GraphHealth>> | null = null;
+const graphP = new Map<string, Promise<GraphAnswer<GraphCase>>>();
+
+export const loadGraphHealth = () => (healthP ??= api<GraphHealth>("health"));
+export function loadGraphCase(ref: string): Promise<GraphAnswer<GraphCase>> {
+  if (!API_REF.test(ref)) return Promise.resolve({ state: "error", message: "not a case reference" });
+  let p = graphP.get(ref);
+  if (!p) {
+    p = api<GraphCase>(`case/${encodeURIComponent(ref)}`);
+    graphP.set(ref, p);
+  }
+  return p;
+}
+
+/* ---------- Relationships ----------
+ * The group cases a firm is in, with each check's proof records, and the data each check reads. */
+
+export interface RelSource { system: string; label: string; recordId: string; party: string | null; period: string | null; amount: number | null }
+export interface RelProof { claim: string | null; calc: string | null; records: number; value: number; sources: RelSource[] }
+export interface RelGroup {
+  key: string | null;
+  checks: { id: string; name: string; proof?: RelProof | null }[];
+  lead: string;
+  addressee: string | null;
+  nMembers: number;
+  members: { id: string | null; amount: number; addressee: boolean }[];
+  status: string;
+  statusLabel: string;
+  slot: boolean;
+  drawn: boolean;
+  position: number;
+  reason: string | null;
+  outcomes?: { code: string; rcheck: string | null; reason: string | null; source: string | null; load: number; closedOn: string | null; daysToClear: number | null; wrongContact: boolean }[];
+}
+export interface RelQuestion {
+  id: string;
+  other: string | null;
+  model: string;
+  rank: number;
+  question: string | null;
+  askedOf: string | null;
+  recordReasons: string[] | null;
+  pickable: boolean;
+  status: string;
+  statusLabel: string;
+  deskReview: boolean;
+  retainUntil: string;
+}
+export interface RelMatch { id: string; names: [string, string] | null; model: string; rank: number; state: string; records: string[]; onRegister: string | null; reason: string }
+export interface RelGap { id: string; name: string; checkable: boolean; needs: { source: string; label: string; held: boolean }[] }
+export interface CaseRelationships { mode: GraphMode; world?: string; ref: string; groups: RelGroup[]; questions: RelQuestion[]; matches: RelMatch[]; dataGaps: RelGap[] }
+
+const relP = new Map<string, Promise<GraphAnswer<CaseRelationships>>>();
+let groupsP: Promise<GraphAnswer<{ mode: GraphMode; world?: string; groups: RelGroup[] }>> | null = null;
+
+export function loadRelationships(ref: string): Promise<GraphAnswer<CaseRelationships>> {
+  if (!API_REF.test(ref)) return Promise.resolve({ state: "error", message: "not a case reference" });
+  let p = relP.get(ref);
+  if (!p) {
+    p = api<CaseRelationships>(`case/${encodeURIComponent(ref)}/relationships`);
+    relP.set(ref, p);
+  }
+  return p;
+}
+export const loadGroups = () => (groupsP ??= api<{ mode: GraphMode; world?: string; groups: RelGroup[] }>("groups"));
+
+/* ---------- The Relationships drawing ----------
+ * /api/case/<ref>/drawing: the case's direct neighbours, built by the API from fixed Cypher; the browser only draws it.
+ * Shared accounts, addresses, directors, foreign parties and clearing agents are dots (Graph Interaction Rule 2); every
+ * line carries the record ids behind it; `step` 0 is the closest ≤ 25 dots, then one source
+ * family per "Show more" step. Shape in tracelink/drawing.py. */
+
+export type DrawKind = "firm" | "person" | "account" | "address" | "agent" | "foreign" | "party";
+export interface DrawNode {
+  key: string;
+  kind: DrawKind;
+  label: string | null;
+  ref: string | null;
+  seed: boolean;
+  family: string | null;
+  hub: boolean;
+  /** For a shared thing: how many other taxpayers it touches (a hub's count is its client count). */
+  count: number | null;
+  group: string[];
+  fired: boolean;
+  country?: string;
+  /** A graph node whose label the drawing has no kind for ("VatReturn"): drawn as its own kind, with its own colour. */
+  glabel?: string;
+  step: number;
+  /** false: the graph API does not open this dot, so there are no counts, no
+   * expand menu and no "Look for more links". Sent by the API with each dot; absent on older answers = it opens. */
+  expandable?: boolean;
+}
+export interface DrawQuestion { id: string; question: string | null; recordReasons: string[] | null; statusLabel: string; askedOf: string | null; model: string }
+export interface DrawEdge {
+  key: string;
+  from: string;
+  to: string;
+  label: string;
+  phrase: string;
+  status: "record" | "possible";
+  family: string;
+  n: number;
+  total: number | null;
+  records: string[];
+  question: DrawQuestion | null;
+  step: number;
+  /** Time on the line (graph API contract, docs/wayfinder-reports/147/graph-api-neo4j.md): `event` (date or dates),
+   * `period`, `state` (validFrom..validTo, null = still open) or `none`. Optional: older servers send none. */
+  dateKind?: DateKind | null;
+  date?: string | null;
+  dates?: { first: string | null; last: string | null } | null;
+  validFrom?: string | null;
+  validTo?: string | null;
+  /** A return's or schedule's period ("2025-03", "2024Q1"), from the graph API. */
+  period?: string | null;
+  /** Summed lines (Pays, Invoices) from the graph API: records per month, oldest first (`total` is demo only). */
+  byMonth?: { month: string; n: number; total?: number }[] | null;
+}
+export type DateKind = "event" | "period" | "state" | "none";
+export interface Drawing {
+  mode: GraphMode;
+  world?: string;
+  ref: string;
+  seed: string;
+  nodes: DrawNode[];
+  edges: DrawEdge[];
+  steps: { step: number; family: string | null; label: string; nodes: number }[];
+  total: number;
+  capped: boolean;
+  /** The graph's build stamp. */
+  dataAsAt?: string | null;
+  period?: string | null;
+}
+
+/* ---------- The Neo4j-style graph API
+ * Read-only: search, one node, expand and the legend. The drawing uses `expand` for a double-click and falls back to
+ * its own answer when a call fails (graphSource.ts). */
+
+/** `expandable`: an expand gives neighbours (never a hub). `opens`: the API answers /graph/node and /graph/expand for this
+ * id at all. Older servers leave `opens` out. */
+export interface GNode { id: string; labels: string[]; kind: string; caption: string; properties: Record<string, unknown>; expandable: boolean; hub: boolean; opens?: boolean; degree?: number }
+export interface GRel {
+  id: string; type: string; caption: string; family: string; status: "observed" | "derived" | "matched" | "possible";
+  start: string; end: string; dateKind: DateKind | null; date: string | null; dates: { first: string | null; last: string | null } | null;
+  validFrom: string | null; validTo: string | null; period: string | null; dateBasis: string | null; properties: Record<string, unknown>;
+  byMonth?: { month: string; n: number; total?: number }[]; byMonthCapped?: boolean;
+}
+export interface GExpand {
+  node: GNode; nodes: GNode[]; relationships: GRel[]; total: number; shown: number; more: number; limit: number;
+  capped: boolean; state: "ok" | "empty" | "hub"; refused?: string; dataAsAt?: string | null;
+}
+export interface GNodeInfo {
+  node: GNode; available: { type: string; direction: "out" | "in"; family: string; caption: string; count: number }[];
+  byFamily: Record<string, number>; neighbourCount: number; dataAsAt?: string | null;
+}
+export type ExpandDir = "out" | "in" | "both";
+export interface ExpandFilter { type?: string; family?: string; dir?: ExpandDir; limit?: number }
+export const loadExpand = (id: string, q: ExpandFilter = {}) => {
+  const p = new URLSearchParams();
+  if (q.type) p.set("type", q.type);
+  if (q.family) p.set("family", q.family);
+  if (q.dir && q.dir !== "both") p.set("dir", q.dir);
+  p.set("limit", String(q.limit ?? 25));
+  return api<GExpand>(`graph/expand/${encodeURIComponent(id)}?${p}`);
+};
+const nodeInfoP = new Map<string, Promise<GraphAnswer<GNodeInfo>>>();
+/** `GET /api/graph/node/<id>`: the node and its expand menu (counts per type, direction and family). Only answers are
+ * kept: a failed call is asked again next time. */
+export function loadNodeInfo(id: string): Promise<GraphAnswer<GNodeInfo>> {
+  let p = nodeInfoP.get(id);
+  if (!p) {
+    p = api<GNodeInfo>(`graph/node/${encodeURIComponent(id)}`);
+    nodeInfoP.set(id, p);
+    p.then((a) => { if (a.state !== "ok") nodeInfoP.delete(id); });
+  }
+  return p;
+}
+
+/** `GET /api/graph/schema`: the legend. While the server is still counting it answers 202 `{ready: false, retryAfter}`. */
+export interface GSchema {
+  ready: boolean; retryAfter?: number; dataAsAt?: string | null;
+  labels?: { label: string; count: number; caption?: string | null; layer?: boolean; hub?: boolean }[];
+  relationshipTypes?: { type: string; count: number; caption?: string | null; expand?: boolean }[];
+  timeRange?: { dateFrom: string | null; dateTo: string | null } | null;
+  /** Which source families hold any line (step 15); absent on older servers. */
+  families?: { family: string; links: number; loaded: boolean }[];
+}
+let schemaP: Promise<GraphAnswer<GSchema>> | null = null;
+export function loadSchema(): Promise<GraphAnswer<GSchema>> {
+  if (!schemaP) {
+    const p = api<GSchema>("graph/schema");
+    schemaP = p;
+    p.then((a) => { if (a.state !== "ok" || !a.data.ready) schemaP = null; });   // keep only a finished legend
+  }
+  return schemaP;
+}
+
+/** `GET /api/graph/search?q=&limit=`: the search bar. Prefix match on ids and name words (demo), case references
+ * . No reason field. */
+export interface GSearch {
+  q: string; accepts?: string; results: (GNode & { matched?: "id" | "name" | "ref" })[];
+  total: number; shown: number; capped: boolean; state: "ok" | "empty";
+}
+export const searchGraph = (q: string, signal?: AbortSignal, limit = 10) =>
+  api<GSearch>(`graph/search?${new URLSearchParams({ q, limit: String(limit) })}`, signal);
+
+const drawP = new Map<string, Promise<GraphAnswer<Drawing>>>();
+export function loadDrawing(ref: string): Promise<GraphAnswer<Drawing>> {
+  if (!API_REF.test(ref)) return Promise.resolve({ state: "error", message: "not a case reference" });
+  let p = drawP.get(ref);
+  if (!p) {
+    p = api<Drawing>(`case/${encodeURIComponent(ref)}/drawing`);
+    drawP.set(ref, p);
+  }
+  return p;
+}
+
+/* ---------- The outcomes ledger ----------
+ * What the officer found for a check that fired or a line of the drawing: kept beside the API, never in the graph.
+ * GET reads the latest outcome per subject; the one POST records an outcome (JSON, header X-Tracelink-Write: 1). The
+ * officer is set by the server, never here. Nothing is edited or deleted: a later outcome supersedes for reading. */
+
+export type OutcomeCode = "confirmed" | "explained" | "not_found" | "no_reply" | "could_not_check";
+export type OutcomeSource = "bank" | "registry" | "customs" | "returns" | "documents";
+/** code → [needs a reason, needs a source]. */
+export const OUTCOME_CODES: { code: OutcomeCode; label: string; reason: boolean; source: boolean }[] = [
+  { code: "confirmed", label: "Confirmed", reason: false, source: true },
+  { code: "explained", label: "Explained", reason: true, source: true },
+  { code: "not_found", label: "Not found", reason: false, source: true },
+  { code: "no_reply", label: "No reply", reason: false, source: false },
+  { code: "could_not_check", label: "Could not check", reason: true, source: false },
+];
+export const OUTCOME_SOURCES: { source: OutcomeSource; label: string }[] = [
+  { source: "bank", label: "Bank records" },
+  { source: "registry", label: "Company register" },
+  { source: "customs", label: "Customs" },
+  { source: "returns", label: "Tax returns" },
+  { source: "documents", label: "Taxpayer's documents" },
+];
+export interface Outcome {
+  id: number;
+  kind: "check" | "link";
+  subject: string;
+  code: OutcomeCode;
+  codeLabel: string;
+  reason: string | null;
+  sources: OutcomeSource[];
+  checked: string;
+  recordedAt: string;
+  officer: string;
+  selected: "flagged" | "draw";
+  /** A seeded script's simulated answer (demo worlds only). */
+  scripted: boolean;
+  /** How many earlier outcomes on the same subject this one replaced. */
+  earlier: number;
+}
+export interface CaseOutcomes { mode: GraphMode; world?: string; ref: string; ledger: boolean; officer?: string; outcomes: Outcome[] }
+export interface NewOutcome {
+  kind: "check" | "link";
+  subject: string;
+  code: OutcomeCode;
+  reason: string | null;
+  sources: OutcomeSource[];
+  checked: string;
+  selected: "flagged" | "draw";
+}
+
+const OUT_REF = API_REF;
+/** Never cached: an outcome recorded on one card is read back on the others. */
+export function loadOutcomes(ref: string): Promise<GraphAnswer<CaseOutcomes>> {
+  if (!OUT_REF.test(ref)) return Promise.resolve({ state: "error", message: "not a case reference" });
+  return api<CaseOutcomes>(`case/${encodeURIComponent(ref)}/outcomes`);
+}
+
+export async function recordOutcome(ref: string, o: NewOutcome): Promise<{ ok: true; data: CaseOutcomes } | { ok: false; message: string }> {
+  if (!OUT_REF.test(ref)) return { ok: false, message: "not a case reference" };
+  let res: Response;
+  try {
+    res = await fetch(`api/case/${encodeURIComponent(ref)}/outcomes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Tracelink-Write": "1" },
+      body: JSON.stringify(o),
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false, message: "the server did not answer, so nothing was recorded" };
+  }
+  const body = (await res.json().catch(() => null)) as (CaseOutcomes & { error?: string }) | null;
+  if (res.ok && body) return { ok: true, data: body };
+  return { ok: false, message: body?.error ?? `the server refused it (${res.status})` };
+}
+
+/** Today in the officer's own time zone, yyyy-mm-dd. */
+export function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/* ---------- Saved views and export ----------
+ * Writes carry `X-Tracelink-Write: 1` and JSON; the officer is the server's, never a browser field. Exports may answer
+ * 403 `exportsOff`. */
+
+export interface ViewSummary {
+  id: string; name: string; owner: string; mine: boolean; shared: boolean; readOnly: boolean; caseRef: string | null;
+  nodeCount: number; relationshipCount: number; dataAsAt: string | null; version: number; copiedFrom: string | null;
+  createdAt: string; updatedAt: string;
+}
+export interface ViewContent {
+  caseRef?: string | null; nodes?: string[]; relationships?: string[]; positions?: Record<string, [number, number]>;
+  pinned?: string[]; hidden?: string[]; style?: { rules: Record<string, unknown>[] } | null; filters?: Record<string, unknown> | null;
+  timeRanges?: { from?: string; to?: string }[]; layout?: string | null; seed?: unknown; dataAsAt?: string | null;
+}
+export type SavedView = ViewSummary & ViewContent;
+export type Written<T> = { ok: true; data: T } | { ok: false; status: number; message: string; off?: boolean };
+
+async function send<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<Written<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`api/${path}`, {
+      method, cache: "no-store",
+      headers: body === undefined ? { "X-Tracelink-Write": "1" } : { "Content-Type": "application/json", "X-Tracelink-Write": "1" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    return { ok: false, status: 0, message: "the server did not answer, so nothing was saved" };
+  }
+  const b = (await res.json().catch(() => null)) as (T & { error?: string; problems?: string[]; exportsOff?: boolean }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  const why = b?.problems?.length ? `${b.error ?? "refused"}: ${b.problems.join("; ")}` : b?.error ?? `the server refused it (${res.status})`;
+  return { ok: false, status: res.status, message: why, off: !!b?.exportsOff };
+}
+
+export const listViews = () => api<{ views: ViewSummary[]; officer?: string; mode?: GraphMode }>("views");
+export const openView = (id: string) => api<{ view: SavedView }>(`views/${encodeURIComponent(id)}`);
+export const createView = (v: ViewContent & { name: string }) => send<{ view: SavedView }>("POST", "views", v);
+export const deleteView = (id: string) => send<{ deleted: string }>("DELETE", `views/${encodeURIComponent(id)}`);
+
+export type ExportShape = "graph" | "nodes" | "relationships";
+export interface ExportSel { nodes: string[]; relationships: string[] }
+export interface ExportColumns {
+  shapes: Record<ExportShape, { file: string; columns: string[]; rows: number; available: boolean }>;
+  missing: number; dataAsAt?: string | null;
+}
+export const exportColumns = (sel: ExportSel) => send<ExportColumns>("POST", "graph/export/columns", sel);
+/** The CSV itself, as a file to save. The server rebuilds the rows and logs the export. */
+export async function exportCsv(shape: ExportShape, sel: ExportSel):
+  Promise<{ ok: true; blob: Blob; file: string; rows: number; missing: number; id: string | null } | { ok: false; message: string }> {
+  let res: Response;
+  try {
+    res = await fetch("api/graph/export", {
+      method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Tracelink-Write": "1" },
+      body: JSON.stringify({ shape, ...sel }),
+    });
+  } catch {
+    return { ok: false, message: "the server did not answer" };
+  }
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { error?: string } | null;
+    return { ok: false, message: b?.error ?? `the server refused it (${res.status})` };
+  }
+  const file = /filename="?([^";]+)"?/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `${shape}-export.csv`;
+  return {
+    ok: true, blob: await res.blob(), file, rows: Number(res.headers.get("x-tracelink-export-rows") ?? 0),
+    missing: Number(res.headers.get("x-tracelink-export-missing") ?? 0), id: res.headers.get("x-tracelink-export-id"),
+  };
+}
+
+/* ---------- The Cypher box (demo only; deploy/nornicdb/cypherbox.py, POST /api/graph/cypher) ----------
+ * The analyst's own Cypher, read-only as the NornicDB viewer, 10 s, first 500 rows. Graph values come back as the same
+ * nodes and relationships as an expand; anything else as a table. */
+export interface CypherAnswer {
+  nodes: GNode[]; relationships: GRel[]; columns: string[]; rows: unknown[][]; table: boolean; graph: boolean;
+  shown: number; more: boolean; cap: number; ms: number; notes: string[];
+  dropped: { nodes: number; relationships: number }; capped: boolean;
+}
+export type CypherResult = { ok: true; data: CypherAnswer } | { ok: false; message: string; refused?: string; detail?: string };
+
+export async function runCypher(query: string, signal?: AbortSignal): Promise<CypherResult> {
+  let res: Response;
+  try {
+    res = await fetch("api/graph/cypher", {
+      method: "POST", cache: "no-store", signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+  } catch {
+    return { ok: false, message: signal?.aborted ? "Stopped." : "The server did not answer." };
+  }
+  const b = (await res.json().catch(() => null)) as (CypherAnswer & { error?: string; refused?: string; detail?: string }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? `The server refused it (${res.status}).`, refused: b?.refused, detail: b?.detail };
+}

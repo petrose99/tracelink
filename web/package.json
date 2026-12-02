@@ -1,0 +1,30 @@
+{
+  "name": "tracelink",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Tracelink front-end: a worklist and case pages for nine relationship checks run on a Relate graph of made-up Norvale firms.",
+  "scripts": {
+    "build": "vite build",
+    "dev": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "check:a11y": "node scripts/axe-shots.mjs"
+  },
+  "dependencies": {
+    "d3-force": "^3.0.0",
+    "graphology": "^0.26.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "sigma": "^4.0.6"
+  },
+  "devDependencies": {
+    "@types/d3-force": "^3.0.10",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "axe-core": "^4.10.2",
+    "playwright-core": "1.64.1",
+    "typescript": "~5.6.3",
+    "vite": "^6.0.7"
+  }
+}

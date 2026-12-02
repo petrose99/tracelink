@@ -1,0 +1,68 @@
+// Accessibility and page check against a running server (python server.py): opens the worklist, the checks page, the
+// about page and every case page at 1440 and 390 px; reports console errors, page errors, failed requests, axe
+// violations and horizontal scroll, and saves screenshots of the main screens.
+//   node scripts/axe-shots.mjs [base URL, default http://127.0.0.1:8000] [screenshot folder, default /tmp/tracelink-shots]
+import { createRequire } from "node:module";
+import { readFileSync, existsSync, mkdirSync } from "node:fs";
+const req = createRequire(new URL("../package.json", import.meta.url));
+const { chromium } = req("playwright-core");
+const axeSrc = readFileSync(req.resolve("axe-core/axe.min.js"), "utf8");
+const base = process.argv[2] ?? "http://127.0.0.1:8000";
+const shots = process.argv[3] ?? "/tmp/tracelink-shots";
+mkdirSync(shots, { recursive: true });
+const exe = [
+  `${process.env.HOME}/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell`,
+  `${process.env.HOME}/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`,
+].find(existsSync);
+const wl = await (await fetch(`${base}/data/worklist.json`)).json();
+const meta = await (await fetch(`${base}/data/meta.json`)).json();
+const refs = new Set(wl.map((r) => r.ref));
+for (const r of wl) for (const m of r.members ?? []) refs.add(m);
+if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
+const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
+let bad = 0;
+for (const width of [1440, 390]) {
+  const ctx = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  // The graph explorer and saved views answer 503 until the server offers them; the browser logs each as a console
+  // error, which is expected and checked by the response handler below instead. Headless WebGL driver notes are
+  // noise from the test browser, not the page.
+  page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/status of 503|GL Driver Message/.test(m.text())) errs.push(`${m.type()}: ${m.text()}`); });
+  page.on("pageerror", (e) => errs.push(`pageerror: ${e.message}`));
+  page.on("requestfailed", (r) => errs.push(`requestfailed: ${r.url()}`));
+  page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/graph/") && !r.url().includes("/api/views")) errs.push(`http ${r.status()}: ${r.url()}`); });
+  for (const [name, hash] of screens) {
+    errs.length = 0;
+    await page.goto(`${base}/${hash}`);
+    await page.waitForSelector("main h1", { timeout: 15000 });
+    await page.waitForTimeout(1500);
+    const info = await page.evaluate(() => ({
+      h1: document.querySelector("main h1")?.textContent?.trim(),
+      rows: document.querySelectorAll("table tbody tr").length,
+      proof: document.querySelectorAll(".proof").length,
+      drawing: !!document.querySelector("canvas, svg.rel-svg, .rel-drawing, [class*='rel-draw']"),
+      rel: document.querySelector("#rel-h")?.parentElement?.innerText?.slice(0, 160).replace(/\s+/g, " "),
+      graph: document.querySelector("#graph-h")?.parentElement?.innerText?.slice(0, 120).replace(/\s+/g, " "),
+      worklistRows: document.querySelectorAll("a[href^='#/case/']").length,
+    }));
+    await page.addScriptTag({ content: axeSrc });
+    const ax = await page.evaluate(async () => {
+      // @ts-ignore
+      const r = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } });
+      return r.violations.map((v) => `${v.impact} ${v.id} (${v.nodes.length})`);
+    });
+    const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    if (["worklist", "checks", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
+      await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
+    const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
+    bad += problems.length;
+    console.log(`${width} ${name}: ${JSON.stringify(info)}`);
+    for (const p of problems) console.log(`   ! ${p}`);
+  }
+  await ctx.close();
+}
+await browser.close();
+console.log(`problems: ${bad}`);
+process.exitCode = bad ? 1 : 0;
