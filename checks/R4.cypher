@@ -6,10 +6,8 @@ MATCH (p:Person {id: s.via})-[ra:DIRECTS|OWNS]->(a), (p)-[rb:DIRECTS|OWNS]->(b)
 WHERE (type(ra) = 'DIRECTS' OR ra.sharePct >= 25) AND (type(rb) = 'DIRECTS' OR rb.sharePct >= 25)
   AND NOT EXISTS { MATCH (a)-[:FILED]->(:CitReturn)-[:DISCLOSES_RELATED]->(b) }
   AND NOT EXISTS { MATCH (b)-[:FILED]->(:CitReturn)-[:DISCLOSES_RELATED]->(a) }
-MATCH (a)-[:HOLDS]->(xa:BankAccount), (b)-[:HOLDS]->(xb:BankAccount)
-MATCH (pm:Payment)-[:PAID_FROM]->(x1:BankAccount), (pm)-[:PAID_TO]->(x2:BankAccount)
-WHERE ((x1 = xa AND x2 = xb) OR (x1 = xb AND x2 = xa))
-  AND pm.valueDate >= date($from) AND pm.valueDate <= date($to)
+MATCH (a)-[:HOLDS]->(xa:BankAccount)<-[r1:PAID_FROM|PAID_TO]-(pm:Payment)-[r2:PAID_FROM|PAID_TO]->(xb:BankAccount)<-[:HOLDS]-(b)
+WHERE type(r1) <> type(r2) AND pm.valueDate >= date($from) AND pm.valueDate <= date($to)
 WITH a, b, p, ra, rb, collect(DISTINCT pm) AS ps
 WITH a, b, p, ra, rb, ps, reduce(s = 0.0, q IN ps | s + q.amount) AS trade
 WHERE trade >= $floor

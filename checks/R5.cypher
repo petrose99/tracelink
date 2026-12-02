@@ -3,10 +3,8 @@
 // account (registers), and pay each other at least the floor in the window (bank feed).
 MATCH (a:Taxpayer)-[s:SHARES_ADDRESS|SHARES_ACCOUNT]->(b:Taxpayer)
 WHERE s.knownShared IS NULL
-MATCH (a)-[:HOLDS]->(xa:BankAccount), (b)-[:HOLDS]->(xb:BankAccount)
-MATCH (pm:Payment)-[:PAID_FROM]->(x1:BankAccount), (pm)-[:PAID_TO]->(x2:BankAccount)
-WHERE ((x1 = xa AND x2 = xb) OR (x1 = xb AND x2 = xa)) AND x1 <> x2
-  AND pm.valueDate >= date($from) AND pm.valueDate <= date($to)
+MATCH (a)-[:HOLDS]->(xa:BankAccount)<-[r1:PAID_FROM|PAID_TO]-(pm:Payment)-[r2:PAID_FROM|PAID_TO]->(xb:BankAccount)<-[:HOLDS]-(b)
+WHERE type(r1) <> type(r2) AND xa <> xb AND pm.valueDate >= date($from) AND pm.valueDate <= date($to)
 WITH a, b, s, collect(DISTINCT pm) AS ps
 WITH a, b, s, ps, reduce(t = 0.0, q IN ps | t + q.amount) AS trade
 WHERE trade >= $floor

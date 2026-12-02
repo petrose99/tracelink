@@ -53,6 +53,7 @@ def test_scripted_agent(g, monkeypatch):
 
 def test_offline_brief_cites_real_records(g, monkeypatch):
     monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setattr(B, "load_env", lambda *a, **k: None)   # a key in the local .env must not make this go live
     for h in g.hits():
         b = B.brief(g, h["members"][0])
         assert b["mode"] == "offline" and b["findings"] and not b["dropped"]

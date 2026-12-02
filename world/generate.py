@@ -9,6 +9,7 @@ check (R1-R9), and a lawful lookalike next to each that the checks must leave al
 What was planted goes to `planted.json` for the tests; the app and the agent never read it.
 
     python world/generate.py --seed 7 --out data/demo.rl
+    python world/generate.py --seed 7 --firms 2000 --out /tmp/big.rl     # the same nine cases among 2,000 firms
 """
 
 import argparse
@@ -17,6 +18,7 @@ import json
 import pathlib
 import random
 import shutil
+import time
 
 import relate
 
@@ -202,7 +204,11 @@ class World:
         return [total * x / sum(w) for x in w]
 
 
-def build(seed):
+def build(seed, firms=None):
+    """The world for a seed: 68 firms (36 ordinary, 32 in the planted cases and their lookalikes), or `firms` in
+    all, the rest an ordinary economy added by grow()."""
+    if firms is not None and firms < BASE_FIRMS:
+        raise ValueError(f"firms must be at least {BASE_FIRMS}")
     w = World(seed)
     r = w.r
     agents = [w.agent(n) for n in ("Portside Clearing", "Swift Customs Services", "Northbridge Forwarding",
@@ -347,10 +353,303 @@ def build(seed):
             w.pay(f["acc"], sup["acc"], cv * ratio, d0 + dt.timedelta(days=r.randint(3, 20)), remit=f"INV {num}")
         w.plant("R9", [f["tin"]], tag, f"paid {round((ratio - 1) * 100)}% more than the customs value, same invoices")
 
+    if firms and firms > BASE_FIRMS:
+        grow(w, firms - BASE_FIRMS)
     return w
 
 
-def write(w, out):
+# ---------- a bigger, busier background (--firms N) ----------
+# The 68-firm demo above stays exactly as it is for a seed. Asking for more firms adds an ordinary economy after it:
+# sectors with their own seasons, firms of three sizes, noisy names (typos, suffixes, capitals, namesakes), regular
+# domestic suppliers, importers, exporters, foreign-owned firms, groups under one owner, firms that went quiet.
+# None of it is planted. Where it comes close to a check's pattern it does so lawfully, the way real records do:
+# groups declare each other related, shared addresses are known shared ones (business park, agent's office),
+# foreign owners are declared, big importers of the same goods from the same supplier use different agents.
+
+BASE_FIRMS = 68
+MORE_FIRST = ["Alder", "Bramble", "Coral", "Dune", "Egret", "Flint", "Glen", "Hazel", "Iris", "Kudu", "Lark",
+              "Mesa", "Nectar", "Olive", "Pebble", "Reed", "Sorrel", "Thorn", "Vale", "Wild", "Ash", "Brook",
+              "Crest", "Drift", "Eagle", "Fable", "Grove", "Hollow", "Inlet", "Jade", "Knoll", "Lagoon", "Moss",
+              "North", "Oak", "Peak", "Ridge", "Stone", "Tide", "Union"]
+MID = ["", "", "", "", "Blue ", "Golden ", "New ", "Royal ", "United ", "Prime ", "Green ", "First ", "Twin "]
+MORE_LAST = {"Bakery": "food", "Transport": "transport", "Clinic": "health", "Farms": "agriculture",
+             "Construction": "construction", "Engineering": "manufacturing", "Supplies": "retail",
+             "Fisheries": "food", "Timber": "manufacturing", "Pharmacy": "health", "Hotels": "hospitality",
+             "Lodge": "hospitality", "Couriers": "transport", "Quarries": "mining", "Dairy": "agriculture",
+             "Furniture": "manufacturing", "Stores": "retail", "Plumbing": "construction"}
+SUFFIX = ["", "", "", " Ltd", " Ltd", " (Pty) Ltd", " & Sons", " Holdings", " Co", " Enterprises"]
+GIVEN = ["Abel", "Bongani", "Clara", "Dawit", "Esther", "Farid", "Gita", "Hana", "Isaac", "Joy", "Karim", "Lila",
+         "Mateo", "Naledi", "Oscar", "Pema", "Rahel", "Simon", "Thandi", "Ugo", "Vera", "Wei", "Xenia", "Yara",
+         "Zane", "Amir", "Bella", "Cyrus", "Delia", "Emeka", "Fatima", "Gabriel", "Hiro", "Ivy", "Jamal", "Kira",
+         "Leo", "Mira", "Nadia", "Otto"]
+FAMILY = ["Abara", "Becker", "Costa", "Dlamini", "Eze", "Fischer", "Gomez", "Horvat", "Ito", "Joshi", "Khan",
+          "Larsen", "Mbeki", "Nakamura", "Olsen", "Perez", "Qureshi", "Rossi", "Silva", "Tanaka", "Ueda", "Varga",
+          "Weber", "Xu", "Yilmaz", "Zulu", "Achebe", "Bianchi", "Chen", "Dubois", "Engel", "Frey", "Gupta",
+          "Hall", "Ivanova", "Jovanovic", "Kowalski", "Lopez", "Moreau", "Ndlovu"]
+TOWNS = ["Norvale", "Port Norvale", "Eastbrook", "Kelso", "Ridgeway", "Linden", "Ashford", "Millbrook"]
+MORE_STREETS = ["Main Road", "High Street", "Park Avenue", "Forest Drive", "Lake Road", "Ocean View", "Quarry Road",
+                "Factory Lane", "Depot Street", "Airport Road", "Mission Road", "Canal Street", "Union Avenue",
+                "Victoria Road", "Cross Street", "Orchard Lane", "Valley Road", "Sunset Drive", "Commerce Way",
+                "Industrial Road"]
+F_FIRST = ["Aldren", "Baxter", "Calloway", "Dorrance", "Everly", "Fenwick", "Garrick", "Hollis", "Ingram", "Kerrigan",
+           "Lockwood", "Marsden", "Norcross", "Ollerton", "Prescott", "Radley", "Stanmore", "Thorne", "Wexford",
+           "Yardley"]
+F_LAST = ["Trading", "Supply", "Industries", "Components", "Machinery", "Foods", "Chemicals", "Textiles",
+          "Software", "Consulting"]
+F_SUFFIX = [" Ltd", " Co", " GmbH", " SA", " Group", " Inc"]
+MORE_AGENTS = ["Harbour Clearing Co", "Lakeside Customs Brokers", "Meridian Freight", "Quayside Agents",
+               "Summit Logistics Clearing", "Border Link Services", "Overland Brokers", "Crossing Point Clearing"]
+SERVICE = ["Software licence", "Management fee", "Royalty", "Technical services", "Consulting"]
+SEASON = {   # relative activity by month, Jan..Dec
+    "agriculture": [6, 7, 12, 14, 12, 8, 5, 4, 5, 7, 8, 8],
+    "retail": [6, 6, 7, 7, 7, 7, 7, 7, 7, 8, 11, 16],
+    "food": [7, 7, 7, 8, 8, 7, 7, 7, 8, 8, 10, 14],
+    "construction": [5, 7, 9, 10, 10, 11, 11, 11, 10, 9, 8, 4],
+    "hospitality": [14, 7, 6, 8, 5, 6, 12, 10, 6, 6, 8, 15],
+    "mining": [8] * 12, "manufacturing": [7, 8, 9, 9, 9, 8, 8, 9, 9, 9, 9, 6], "transport": [7, 7, 8, 8, 8, 8, 8, 8, 8, 9, 10, 11],
+    "health": [8] * 12,
+}
+SIZE = {"micro": (0.6, 1, (2_000, 9_000)), "small": (0.3, 2, (6_000, 25_000)), "medium": (0.1, 4, (15_000, 60_000))}
+
+
+def typo(r, s):
+    """One slip of the pen: a swapped, dropped or doubled letter."""
+    i = r.randrange(1, max(2, len(s) - 2))
+    if not (s[i].isalpha() and s[i - 1].isalpha()):
+        return s
+    k = r.randrange(3)
+    return [s[:i - 1] + s[i] + s[i - 1] + s[i + 1:], s[:i] + s[i + 1:], s[:i] + s[i] + s[i:]][k]
+
+
+def noisy(r, s):
+    """How a name really arrives in a register: mostly clean, sometimes misspelt, shouted or abbreviated."""
+    x = r.random()
+    if x < 0.06:
+        return typo(r, s)
+    if x < 0.09:
+        return s.upper()
+    if x < 0.11:
+        return s.replace("Trading", "Trdg").replace("Construction", "Constr.").replace("Engineering", "Eng.")
+    return s
+
+
+def grow(w, extra):
+    """Add `extra` ordinary firms after the planted ones. Uses the world's own random stream, after everything else,
+    so the first 68 firms (and the nine planted cases) are the same as in the small demo for the same seed."""
+    r = w.r
+    st = w.stats = {"firms added": 0, "names misspelt or abbreviated": 0, "directors sharing a name": 0}
+    used = {t["label"] for t in w.nodes["Taxpayer"]}
+    lasts = {**SECTOR, **MORE_LAST}
+
+    def firm_name():
+        while True:
+            last = r.choice(list(lasts))
+            clean = f"{r.choice(FIRST + MORE_FIRST)} {r.choice(MID)}{last}{r.choice(SUFFIX)}"
+            label = noisy(r, clean)
+            if label not in used:
+                used.add(label)
+                st["names misspelt or abbreviated"] += label != clean
+                return label, lasts[last]
+
+    pnames = []
+
+    def person_name():
+        # About 3 in 100 directors share a name with someone else on the register: namesakes, not the same person.
+        if pnames and r.random() < 0.03:
+            st["directors sharing a name"] += 1
+            return r.choice(pnames)
+        n = noisy(r, f"{r.choice(GIVEN + [p.split()[0] for p in PEOPLE])} {r.choice(FAMILY)}")
+        pnames.append(n)
+        return n
+
+    def new_person():
+        pid = w.nid("P", "NV-P")
+        w.nodes["Person"].append({"id": pid, "label": person_name()})
+        return pid
+
+    addrs = set(w.addresses.values())
+
+    def new_address():
+        while True:
+            a = f"{r.randint(1, 400)} {r.choice(STREETS + MORE_STREETS)}, {r.choice(TOWNS)}"
+            if a not in addrs:
+                addrs.add(a)
+                return a
+
+    def when(sector, lo=0, hi=364):
+        """A day in the window, weighted by the sector's season."""
+        while True:
+            m = r.choices(range(12), weights=SEASON.get(sector, [8] * 12))[0]
+            d = w.start + dt.timedelta(days=sum(_MONTH_DAYS[:m]) + r.randrange(_MONTH_DAYS[m]))
+            if lo <= (d - w.start).days <= hi:
+                return d
+
+    # more clearing agents and foreign suppliers; the planted cases' foreign parties are never used here
+    agents = [w.agent(n) for n in MORE_AGENTS] + [a["id"] for a in w.nodes["ClearingAgent"][:4]]
+    fnames = r.sample([f"{a} {b}{c}" for a in F_FIRST for b in F_LAST for c in F_SUFFIX], 60)
+    foreign = []
+    for name in fnames:
+        fid = "FP-" + "".join(c for c in name.lower() if c.isalnum())
+        country = r.choice(["XA", "XB", "XC"])
+        w.nodes["ForeignParty"].append({"id": fid, "label": name, "country": country})
+        foreign.append({"id": fid, "acc": w.account("ForeignParty", fid, country=country), "label": name})
+    suppliers, providers, buyers, owners = foreign[:30], foreign[30:40], foreign[40:50], foreign[50:]
+    price = {}                                   # (supplier, hs) -> list price per unit
+    big_agents = {}                              # (supplier, hs) -> agents already used by a big importer
+
+    firms = []
+    # 4 in 100 firms go quiet during the year: half owe tax; of the others, half have a director who opens a new
+    # firm. Those new firms count towards `extra`, so the world has exactly the firms asked for.
+    n_quiet = round(extra * 0.04)
+    n_new = (n_quiet - n_quiet // 2) // 2
+    for _ in range(extra - n_new):
+        label, sector = firm_name()
+        size = r.choices(list(SIZE), weights=[v[0] for v in SIZE.values()])[0]
+        tin = w.nid("T", "NV-T")
+        reg = dt.date(r.randint(1998, 2024), r.randint(1, 12), r.randint(1, 28))
+        w.nodes["Taxpayer"].append({"id": tin, "label": label, "sector": sector, "status": "active",
+                                    "regDate": reg.isoformat()})
+        x = r.random()
+        addr = OFFICE_PARK if x < 0.05 else AGENT_OFFICE if x < 0.07 else new_address()
+        w.link("LOCATED_AT", "Taxpayer", tin, "Address", w.address(addr, w.known(addr)), sourcePk=f"taxpayer-register:{tin}")
+        accs = [w.account("Taxpayer", tin) for _ in range(2 if size == "medium" else 1)]
+        f = {"tin": tin, "name": label, "acc": accs[0], "accs": accs, "reg": reg, "sector": sector, "size": size,
+             "related": [], "payees": {}, "last": 202512}
+        for _ in range(r.choice([1, 1, 2]) if size != "micro" else 1):
+            w.role("Person", new_person(), f)
+        firms.append(f)
+
+    # groups: one owner over two or three firms that trade a lot with each other and declare each other related
+    pool = [f for f in firms if f["size"] != "micro"]
+    r.shuffle(pool)
+    groups = []
+    for i in range(0, int(len(pool) * 0.25) // 3 * 3, 3):
+        g = pool[i:i + r.choice([2, 3])]
+        owner = new_person()
+        for f in g:
+            w.role("Person", owner, f, kind="OWNS", pct=r.choice([51, 60, 100]))
+            f["related"] += [("Taxpayer", o["tin"]) for o in g if o is not f]
+        groups.append(g)
+        st["firms in declared groups (trade over the floor)"] = st.get("firms in declared groups (trade over the floor)", 0) + len(g)
+        for _ in range(r.randint(6, 14)):            # intra-group trade, well over the floor in a year
+            a, b = r.sample(g, 2)
+            w.pay(r.choice(a["accs"]), r.choice(b["accs"]), r.uniform(15_000, 45_000), when(a["sector"]),
+                  remit="Group recharge")
+
+    # regular domestic suppliers, paid through the year in the buyer's season; each payment under the floor
+    for f in firms:
+        _, n_sup, (lo, hi) = SIZE[f["size"]]
+        for s in r.sample(firms, n_sup + 1):
+            if s is f:
+                continue
+            for _ in range(r.randint(2, 4 * n_sup + 2)):
+                w.pay(r.choice(f["accs"]), r.choice(s["accs"]), r.uniform(lo, hi), when(f["sector"]),
+                      remit=f"Invoice {r.randint(10000, 99999)}")
+
+    # importers: declarations through an agent, paid at about the customs value quoting the invoice number
+    hs_all = HS + ["0901.21", "2523.29", "8429.52", "9403.60", "3808.91", "8703.23"]
+    for f in [x for x in firms if r.random() < 0.3]:
+        big = f["size"] == "medium" and r.random() < 0.6
+        for _ in range(r.randint(1, 2)):
+            while True:
+                sup, hs = r.choice(suppliers), r.choice(hs_all)
+                free = [a for a in agents if a not in big_agents.get((sup["id"], hs), ())]
+                if free:
+                    break
+            price.setdefault((sup["id"], hs), r.uniform(40, 400))
+            if big:                              # one big buyer of these goods from this supplier per agent
+                agent = r.choice(free)
+                big_agents.setdefault((sup["id"], hs), set()).add(agent)
+            else:
+                agent = r.choice(agents)
+            for _ in range(r.randint(2, 5) if big else r.randint(1, 3)):
+                # a small importer's line stays under the floor for the year (at most 3 x 25,750)
+                units = r.randint(400, 1200) if big else max(1, int(r.uniform(2_000, 25_000) / price[(sup["id"], hs)]))
+                cv = units * price[(sup["id"], hs)] * r.uniform(0.97, 1.03)
+                d0 = when(f["sector"], 10, 330)
+                num = f"{sup['id'][3:6].upper()}-{r.randint(100000, 999999)}"
+                w.declare(f, sup, agent, hs, units, cv, d0, invoice=num)
+                w.pay(f["acc"], sup["acc"], cv * r.uniform(1.0, 1.06), d0 + dt.timedelta(days=r.randint(3, 30)),
+                      remit=f"INV {num}")
+
+    # foreign-owned firms: the owner is declared; some buy their goods from the owner, some pay it a fee
+    for f in [x for x in firms if r.random() < 0.04]:
+        st["foreign-owned firms, owner declared"] = st.get("foreign-owned firms, owner declared", 0) + 1
+        o = r.choice(owners)
+        w.role("ForeignParty", o["id"], f, kind="OWNS", pct=r.choice([40, 51, 75, 100]))
+        f["related"].append(("ForeignParty", o["id"]))
+        if r.random() < 0.5:
+            for _ in range(3):
+                units = r.randint(300, 900)
+                d0 = when(f["sector"], 10, 330)
+                w.declare(f, o, r.choice(agents), r.choice(hs_all), units, units * r.uniform(150, 300), d0)
+        else:
+            fee = 0
+            for _ in range(4):
+                a = r.uniform(30_000, 70_000)
+                fee += a
+                w.pay(f["acc"], o["acc"], a, when(f["sector"]), remit="Management fee")
+            f["payees"][o["id"]] = fee
+
+    # foreign services (software, royalties): reported as payees on the withholding return, under the floor each
+    for f in [x for x in firms if r.random() < 0.12]:
+        p = r.choice(providers)
+        total = 0
+        for _ in range(r.randint(1, 4)):
+            a = r.uniform(3_000, 20_000)
+            total += a
+            w.pay(f["acc"], p["acc"], a, when(f["sector"]), remit=r.choice(SERVICE))
+        f["payees"][p["id"]] = f["payees"].get(p["id"], 0) + total
+
+    # exporters (not importers): paid from abroad, sometimes over the floor, money stays home
+    importers = {l[4] for l in w.links if l[0] == "IMPORTED_BY"}
+    for f in [x for x in firms if x["tin"] not in importers and r.random() < 0.08]:
+        b = r.choice(buyers)
+        for _ in range(r.randint(2, 6)):
+            w.pay(b["acc"], f["acc"], r.uniform(20_000, 160_000), when(f["sector"]), remit="Export proceeds")
+
+    # some firms went quiet during the year; some owe tax. A few owners start again, but only after settling up.
+    quiet = r.sample([f for f in firms if not f["related"]], n_quiet)
+    for f in quiet:
+        f["last"] = 202500 + r.randint(3, 10)
+    for f in firms:
+        w.returns(f, last_period=f["last"], discloses=f["related"], payees=[(k, round(v, 2)) for k, v in f["payees"].items()])
+    for i, f in enumerate(quiet):
+        f_owes = i < n_quiet // 2
+        w.ledger(f, "CIT", 202412, assessed=r.randint(60, 300) * 1000, unpaid=r.randint(100, 250) * 1000 if f_owes else 0)
+        if not f_owes and i < n_quiet // 2 + n_new:   # paid up, closed, and the director opened a new firm
+            label, sector = firm_name()
+            tin = w.nid("T", "NV-T")
+            reg = min(dt.date(2025, f["last"] % 100, 1) + dt.timedelta(days=r.randint(60, 120)), dt.date(2025, 11, 28))
+            w.nodes["Taxpayer"].append({"id": tin, "label": label, "sector": sector, "status": "active",
+                                        "regDate": reg.isoformat()})
+            w.link("LOCATED_AT", "Taxpayer", tin, "Address", w.address(new_address()), sourcePk=f"taxpayer-register:{tin}")
+            nf = {"tin": tin, "name": label, "acc": w.account("Taxpayer", tin), "reg": reg}
+            director = next(l[2] for l in w.links if l[0] == "DIRECTS" and l[4] == f["tin"])
+            w.role("Person", director, nf, since=reg)
+            w.returns(nf, first_period=reg.year * 100 + reg.month)
+    for f in quiet:
+        for t in w.nodes["Taxpayer"]:
+            if t["id"] == f["tin"]:
+                t["status"] = "dormant"
+    importers = {l[4] for l in w.links if l[0] == "IMPORTED_BY"}
+    tins = {f["tin"] for f in firms}
+    st["firms added"] = len(tins) + n_new
+    st["importers"] = len(importers & tins)
+    st["firms at a known shared address"] = sum(1 for l in w.links if l[0] == "LOCATED_AT" and l[2] in tins
+                                                and w.known(w.addresses[l[4]]))
+    st["firms gone quiet, tax unpaid"] = n_quiet // 2
+    st["new firms by a director of a firm that closed paid up"] = n_new
+    st["payments"] = len(w.nodes["Payment"])
+
+
+_MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+
+def write(w, out, timings=None):
+    """Write the world into a Relate store at `out`. `timings`, if given, gets the seconds spent loading the
+    records ('load') and working out the derived links ('derive')."""
+    t0 = time.perf_counter()
     out = pathlib.Path(out)
     if out.exists():
         shutil.rmtree(out) if out.is_dir() else out.unlink()
@@ -372,8 +671,11 @@ def write(w, out):
                    f"CREATE (a)-[x:{typ}]->(b) SET x = r.p", {"rows": rows})
     for q in DATES:
         db.execute(q)
+    t1 = time.perf_counter()
     for q in DERIVE.values():
         db.execute(q)
+    if timings is not None:
+        timings.update(load=t1 - t0, derive=time.perf_counter() - t1)
     db.execute("CREATE (:GraphMeta {synthetic: true, country: 'Norvale', currency: $cur, windowFrom: date($f), "
                "windowTo: date($t), floor: $floor})",
                {"cur": CUR, "f": w.start.isoformat(), "t": w.end.isoformat(), "floor": FLOOR})
@@ -414,17 +716,20 @@ DERIVE = {
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--firms", type=int, default=BASE_FIRMS,
+                    help=f"firms in all (default {BASE_FIRMS}, the demo); more adds an ordinary economy around the planted cases")
     ap.add_argument("--out", default="data/demo.rl")
     ap.add_argument("--planted", default=None, help="where to write planted.json (default: next to --out)")
     a = ap.parse_args(argv)
-    w = build(a.seed)
-    db = write(w, a.out)
+    w = build(a.seed, a.firms)
+    tm = {}
+    db = write(w, a.out, tm)
     planted = pathlib.Path(a.planted or pathlib.Path(a.out).with_name("planted.json"))
     planted.write_text(json.dumps({"seed": a.seed, "planted": w.planted}, indent=1))
     n = list(db.execute("MATCH (n) RETURN count(n) AS n"))[0]["n"]
     m = list(db.execute("MATCH ()-[r]->() RETURN count(r) AS n"))[0]["n"]
     print(f"Norvale world, seed {a.seed}: {len(w.nodes['Taxpayer'])} firms, {n} nodes, {m} links, "
-          f"{len(w.planted)} planted -> {a.out}")
+          f"{len(w.planted)} planted -> {a.out}  (load {tm['load']:.1f} s, derive {tm['derive']:.1f} s)")
 
 
 if __name__ == "__main__":
