@@ -31,11 +31,11 @@ export const REL_READS: Record<RelId, string> = {
 export type Lever = "no_action" | "info_request";
 export type Lane = "group";
 
-export const INFO_REQUEST = "Information request: ask the firm for facts and documents before any audit.";
+export const INFO_REQUEST = "A letter asking the firm for facts and documents, before any audit.";
 
 export const LEVERS: Record<Lever, { label: string; what: string }> = {
   no_action: { label: "No action", what: "No check fired on this firm. Nothing to send." },
-  info_request: { label: "Information request", what: INFO_REQUEST + " A pattern is a question, not a finding." },
+  info_request: { label: "Information request", what: INFO_REQUEST },
 };
 
 export const LANES: Record<Lane, { label: string; what: string }> = {
@@ -52,8 +52,6 @@ export const GLOSSARY: { term: string; def: string }[] = [
   { term: "Information request", def: INFO_REQUEST },
   { term: "Proof record", def: "A record in the graph that a check cites: a payment, a customs declaration, an invoice, a return, or a register entry. Every hit names its records, so an officer can check each claim." },
   { term: "Slot", def: "Officers can ask a few cases each month. Cases are ordered by the largest amount behind them; the first five take this month's slots, the rest wait." },
-  { term: "Outcome", def: "What checking found for a check: confirmed, explained (with the lawful reason), not found, no reply, or could not check. Each names the source used and the date." },
-  { term: "Random draw", def: "A case picked at random below the line, not because a check ranked it, so the checks can be compared with chance. Its outcomes are kept apart for that comparison." },
   { term: "Possible link", def: "A link a model suggests between two firms that no record shows. It is a question to ask, never a finding." },
 ];
 

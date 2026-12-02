@@ -6,8 +6,8 @@ import { REL_STATUS, relNamesOf } from "./Worklist";
 import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
 import { RelationshipsPanel } from "./Relationships";
-import { OutcomeBlock, OutcomesProvider } from "./Outcomes";
 import { BriefPanel } from "./BriefPanel";
+import { linkLines, recordName } from "../linkLines";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -43,7 +43,6 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
   const nothing = c.lever === "no_action";
 
   return (
-    <OutcomesProvider refId={c.ref} members={isGroup ? (c.members ?? []).map((m) => m.ref) : null} synthetic selectedBy={c.selectedBy}>
     <div className="stack">
       <nav aria-label="Breadcrumb" className="small">
         <a href="#/">Worklist</a> <span className="muted" aria-hidden="true">/</span> <span aria-current="page">{isGroup ? c.ref.split("+").join(" + ") : c.ref}</span>
@@ -64,7 +63,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           <>
             <p className="lede">
               {ordered.length === 1 ? "A relationship check links" : `${ordered.length} relationship checks link`} {nMembers === 1 ? "this firm with a party outside the register" : "these firms"}. One information request goes to{" "}
-              <span className="mono">{c.addressee}</span>{nMembers > 1 ? "; the others are not contacted for it" : ""}. A flag is a question, not a finding.
+              <span className="mono">{c.addressee}</span>{nMembers > 2 ? "; the others are not contacted for it" : nMembers === 2 ? "; the other firm is not contacted for it" : ""}. A flag is a question, not a finding.
             </p>
             <ul className="plain stack-sm" aria-label="What to ask">
               {ordered.map((h) => meta.relChecks?.[h.id]?.asks && (
@@ -92,7 +91,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
             <p className="small">
               {nothing
                 ? <><strong>Nothing to decide here.</strong> No check fired on this firm. It is shown as the ordinary case.</>
-                : "No check and no score closes a case: an officer decides. Decisions are not recorded on made-up firms."}
+                : "No check and no score closes a case. The officer reads the records, asks the firm, and decides; a lawful reason closes the question."}
             </p>
           </section>
         </aside>
@@ -120,7 +119,6 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </div>
       </div>
     </div>
-    </OutcomesProvider>
   );
 }
 
@@ -145,7 +143,6 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
       </dl>
       <ProofTable h={h} />
       {h.cypher && <ShowCypher id={h.id} cy={h.cypher} caseRef={caseRef} />}
-      <OutcomeBlock kind="check" subject={h.id} what={`${h.id} ${name}`} />
     </article>
   );
 }
@@ -202,7 +199,7 @@ function LaneLine({ c }: { c: CaseFile }) {
   if (!c.lane && !groups.length) return null;
   return (
     <div className="stack-sm" style={{ gap: 4 }}>
-      {c.lane && (
+      {c.lane && c.kind !== "group" && (
         <p className="lane-line small"><span className="badge outline">{LANES[c.lane].label}</span><span>{ownUnit ? OWN_UNIT : LANES[c.lane].what}</span></p>
       )}
       {groups.length > 0 && (
@@ -213,20 +210,6 @@ function LaneLine({ c }: { c: CaseFile }) {
       )}
     </div>
   );
-}
-
-/** A record's name in words: its id for a node (PAY-00061), or what the link joins for a register entry. */
-export function recordName(r: ProofRef): string {
-  const rec = r.rec ?? "";
-  const i = rec.indexOf(":");
-  if (i < 0) return rec;
-  const val = (k: string) => r.c.find(([col]) => col === k)?.[2];
-  const holder = val("holder"), role = val("role"), party = val("party");
-  if (typeof holder === "string" && typeof role === "string" && typeof party === "string") return `${holder}, ${role} of ${party}`;
-  const parts = rec.slice(i + 1).split(":");
-  if (parts[parts.length - 1] === "related") return `${parts[0]}, related parties`;
-  if (parts[parts.length - 1] === "payee") return `${parts[0]}, payees`;
-  return parts.join(" to ");
 }
 
 /** Proof: the records of the world (kind and id) that the check cites. */
@@ -306,6 +289,34 @@ function draft(c: CaseFile): { title: string; body: string } | null {
   };
 }
 
+
+/** One line in words with firm references as links to their cases. */
+function LinkText({ text, me }: { text: string; me: string }) {
+  const parts = text.split(/(NV-T-\d+)/);
+  return <>{parts.map((x, i) => (/^NV-T-\d+$/.test(x) && !me.split("+").includes(x) ? <a key={i} className="mono" href={`#/case/${x}`}>{x}</a> : /^NV-T-\d+$/.test(x) ? <span key={i} className="mono">{x}</span> : <span key={i}>{x}</span>))}</>;
+}
+
+function WhyLinked({ h, me }: { h: Hit; me: string }) {
+  const lines = linkLines(h.refs);
+  if (!lines.length) return null;
+  return (
+    <div className="band-top why-linked">
+      <h3 className="h-small" id="linked-h">Why these firms are linked</h3>
+      <ul className="why-linked-list" aria-labelledby="linked-h">
+        {lines.map((l) => (
+          <li key={l.key}>
+            <span><LinkText text={l.text} me={me} /></span>
+            <span className="why-linked-recs small muted">
+              {l.recs.length <= 3 ? l.recs.join(", ") : `${l.recs.slice(0, 2).join(", ")} +${l.recs.length - 2} more`}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {h.refsTotal > h.refs.length && <p className="note-line">From the first {h.refs.length} of {h.refsTotal} records; all are listed under the check below.</p>}
+    </div>
+  );
+}
+
 function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNames: Names }) {
   const lead = ordered.find((h) => h.id === c.top) ?? ordered[0];
   const lines = lead ? ordered.filter((h) => h !== lead).slice(0, 2) : [];
@@ -334,10 +345,10 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
           </p>
         )}
       </div>
+      {lead && <WhyLinked h={lead} me={c.ref} />}
       <div className="facts">
-        <div className="fact"><span className="k">Next step</span><span className="v">{LEVERS[c.lever].label}</span></div>
         <div className="fact"><span className="k">Place in the queue</span><span className="v">{c.relPos ? c.relPos : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "Not on the worklist"}</span></div>
-        <div className="fact"><span className="k">Status</span><span className="v">{status}</span></div>
+        {!(c.kind !== "group" && c.lane === "group" && !c.relPos) && <div className="fact"><span className="k">Status</span><span className="v">{status}</span></div>}
       </div>
       {lines.length > 0 && (
         <div className="band-top">

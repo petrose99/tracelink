@@ -11,6 +11,9 @@ const REFS_SHOWN = 6;
 /** "Brief me": the case agent reads this firm's records in Relate (read-only tools) and drafts a brief. Every claim
  * names its records, each one opens on the record itself, and a claim citing a record not in the graph is dropped
  * before it is shown. The agent prepares; the officer decides. */
+/** Asked when the officer presses Ask with the box empty, so the button always does something (4p). */
+const EXAMPLE_Q = "who else does its director run?";
+
 export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean }) {
   const [agent, setAgent] = useState<AgentInfo | null | "off">(null);
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
       ? <>This online demo has no language model, so Brief me shows the brief written offline from the nine checks. Run <span className="mono">python server.py</span> with a model key for the live agent and the ask box.</>
     : agent.live
       ? <>A language model (<span className="mono">{agent.model}</span>{agent.fallbacks.length ? ", or a backup when it is busy" : null}) reads this firm's records in Relate through {agent.tools.length} read-only tools.</>
-      : <>No model key is set, so the brief is written offline from the nine checks. Set <span className="mono">LLM_API_KEY</span> to let a model investigate.</>;
+      : <>Written from the nine checks.</>;
 
   return (
     <section className="card stack-sm brief" aria-labelledby="brief-h">
@@ -82,13 +85,13 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               </>
             )}
           </div>
-          {!isStaticSite && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); if (q.trim()) run(q.trim()); }}>
+          {!isStaticSite && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
             <label className="field">
               Ask the agent about this firm
               <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
-                placeholder="e.g. who else does its director run?" />
+                placeholder={`e.g. ${EXAMPLE_Q}`} />
             </label>
-            <button type="submit" className="btn" disabled={busy || !q.trim()}>Ask</button>
+            <button type="submit" className="btn" disabled={busy}>{q.trim() ? "Ask" : "Ask the example"}</button>
           </form>}
           {err && <p className="small" role="alert">{err}</p>}
           {b && <BriefOut b={b} at={out} />}

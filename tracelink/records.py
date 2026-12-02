@@ -55,7 +55,7 @@ RETURN n.id AS id, labels(n) AS labels, properties(n) AS p, payer.id AS payer, p
 LINKS = """
 UNWIND $pks AS k
 MATCH (a)-[r]->(b) WHERE r.sourcePk = k
-RETURN k AS pk, type(r) AS type, a.id AS a, labels(a) AS alabels, b.id AS b, b.label AS blabel, properties(r) AS p
+RETURN k AS pk, type(r) AS type, a.id AS a, a.label AS alabel, labels(a) AS alabels, b.id AS b, b.label AS blabel, properties(r) AS p
 """
 
 
@@ -131,7 +131,7 @@ def link_record(r):
     t = r["type"]
     if t in ("DIRECTS", "OWNS"):
         rec.update(party=r["b"], period=iso(p.get("validFrom")))
-        rec["extra"] = [("holder", r["a"]), ("role", "director" if t == "DIRECTS" else "owner"),
+        rec["extra"] = [("holder", r["a"]), ("holder name", r.get("alabel")), ("role", "director" if t == "DIRECTS" else "owner"),
                         ("share %", p.get("sharePct"))]
     elif t == "LOCATED_AT":
         rec["party"] = r["a"]

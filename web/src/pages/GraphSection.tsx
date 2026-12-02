@@ -69,7 +69,7 @@ function GraphBody({ g, c }: { g: GraphCase; c: CaseFile }) {
 
   return (
     <>
-      <p className="muted">What the Relate store holds for this firm, {isStaticSite ? "read from it when this site was built." : "read through the read-only API on this machine."}</p>
+      <p className="muted">What the Relate store holds for this firm, {isStaticSite ? "read from it when this site was built." : "read from the store, opened read-only."}</p>
 
       <h3 className="h-small">Records</h3>
       {g.records.length === 0 ? (

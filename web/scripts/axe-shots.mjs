@@ -21,20 +21,19 @@ const meta = await (await fetch(`${base}/data/meta.json`)).json();
 const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
-const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
   const ctx = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 } });
   const page = await ctx.newPage();
   const errs = [];
-  // Saved views and export answer 503 (this server keeps no workspace); the browser logs each as a console error, which
-  // is expected and checked by the response handler below instead. Headless WebGL driver notes are noise from the test
-  // browser, not the page.
-  page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/status of 503|GL Driver Message/.test(m.text())) errs.push(`${m.type()}: ${m.text()}`); });
+  // 4p: the app asks for nothing it does not serve, so any 4xx/5xx or console error is a problem. Headless WebGL driver
+  // notes are noise from the test browser, not the page.
+  page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/GL Driver Message/.test(m.text())) errs.push(`${m.type()}: ${m.text()}`); });
   page.on("pageerror", (e) => errs.push(`pageerror: ${e.message}`));
   page.on("requestfailed", (r) => errs.push(`requestfailed: ${r.url()}`));
-  page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/views") && !r.url().includes("/api/graph/export")) errs.push(`http ${r.status()}: ${r.url()}`); });
+  page.on("response", (r) => { if (r.status() >= 400) errs.push(`http ${r.status()}: ${r.url()}`); });
   for (const [name, hash] of screens) {
     errs.length = 0;
     await page.goto(`${base}/${hash}`);
@@ -57,6 +56,24 @@ for (const width of [1440, 390]) {
       graph: document.querySelector("#graph-h")?.parentElement?.innerText?.slice(0, 120).replace(/\s+/g, " "),
       worklistRows: document.querySelectorAll("a[href^='#/case/']").length,
     }));
+    // 4p: nothing on screen is switched off: no disabled control and no "off in the demo" wording.
+    const off = await page.evaluate(() => ({
+      disabled: [...document.querySelectorAll("button[disabled], button[aria-disabled='true'], input[disabled], select[disabled]")].map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
+      words: /off in the demo|not recorded on made-up|analyst workspace/i.test(document.body.innerText),
+    }));
+    if (off.disabled.length) errs.push(`disabled controls: ${off.disabled.join(" | ")}`);
+    if (off.words) errs.push("an 'off' or analyst phrase is on screen");
+    // 4p: a flagged case opens with one line per link, each with its records.
+    if (hash.startsWith("#/case/") && info.proof > 0) {
+      info.linked = await page.evaluate(() => document.querySelectorAll(".why-linked-list li").length);
+      if (!info.linked) errs.push("case: no 'Why these firms are linked' lines");
+    }
+    // 4p: a bare #/graph and #/graph?q=<starter> open with a starter already run.
+    if (name === "graph" || name === "graph-starter") {
+      await page.waitForFunction(() => /\d+ rows?[:,]|Query result/.test(document.querySelector(".rel-query")?.textContent ?? ""), null, { timeout: 20000 }).catch(() => {});
+      info.starter = await page.evaluate(() => /(\d+) rows?[:,]/.exec(document.querySelector(".rel-query")?.textContent ?? "")?.[1] ?? null);
+      if (info.starter === null) errs.push(`${name}: no starter query was run on open`);
+    }
     // 4h: open every "Show the Cypher" so axe and the screenshot see the query text and the Run link.
     info.showCypher = await page.evaluate(() => {
       const ds = [...document.querySelectorAll("details.hit-more")].filter((d) => d.querySelector("summary")?.textContent === "Show the Cypher");
@@ -121,7 +138,7 @@ for (const width of [1440, 390]) {
       if (info.cypherStatus !== 200 || ans.rows?.length !== 1) errs.push(`graph-finding: answer ${info.cypherStatus}, ${ans.rows?.length} rows`);
       await page.waitForTimeout(1500);
     }
-    if (["worklist", "checks", "graph", "graph-finding", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
+    if (["worklist", "checks", "graph", "graph-starter", "graph-finding", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
       await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
     const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
     bad += problems.length;

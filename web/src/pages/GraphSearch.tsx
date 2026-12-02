@@ -111,7 +111,7 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
             </li>
           ))}
         </ul>
-        {words && <p className="note-line rel-search-words">{words}</p>}
+        {words && <p className="note-line rel-search-words" aria-hidden="true">{words}</p>}
       </div>
       <span id={`${id}-words`} className="sr-only" role="status">{expanded ? words : ""}</span>
     </div>

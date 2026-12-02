@@ -1,20 +1,20 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  createView, deleteView, listViews, loadCase, loadDrawing, loadNodeInfo, loadRelationships, openView,
+  loadCase, loadDrawing, loadRelationships,
   type CaseRelationships, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNode, type GraphAnswer,
-  type CypherAnswer, type RelGroup, type RelQuestion, type SavedView, type ViewSummary,
+  type CypherAnswer, type RelGroup, type RelQuestion,
 } from "../data";
 import { Term } from "../components";
 import { GraphPanel, Overview, RelDrawing, RelTable, SelDetail, StyleEditor, loadStyles, nodeText, saveStyles, selNodes, visiblePart, withoutTypes, type Placement, type Sel, type TypeSwitches } from "./RelDrawing";
-import { PALETTE, PHONE_MEDIA, type KindKey, type KindStyle, type StyleRules } from "../graphStyle";
+import { PHONE_MEDIA, type KindKey, type StyleRules } from "../graphStyle";
 import type { LayoutMode, NeoGraphView } from "../graphView";
 import { CLOSED, expandNode, fromCypher, graphId, keyOfId, localNeighbours, opens, toDrawNode } from "../graphSource";
-import { queryForExpand, queryForPath, queryForPick } from "../cypherTeach";
-import { exportKey, lastingKey, outsideAt, PATH_MAX, shortestPath, timeline } from "../graphTools";
+import { STARTERS, queryForExpand, queryForPath, queryForPick } from "../cypherTeach";
+import { lastingKey, outsideAt, PATH_MAX, shortestPath, timeline } from "../graphTools";
 import { nodeName } from "../relLayout";
 import { GraphSearch } from "./GraphSearch";
 import { CypherTable, GraphCypher, type CypherHow } from "./GraphCypher";
-import { ExportPanel, TimeStrip, ViewsPanel } from "./GraphTools";
+import { TimeStrip } from "./GraphTools";
 
 /* The Relationships panel (DESIGN.md: The Relationship View Rule, The Question Rule). One plain sentence, and possible
  * links folded into "questions to ask". A fired R-check is a card in "Checks that fired". The drawing goes here. A
@@ -138,29 +138,17 @@ type Before = { qbase: Drawing | null; added: { nodes: DrawNode[]; edges: DrawEd
  * an expand of a dot (its lasting key, with the menu's filter) or a search pick (the graph id). */
 type Replay = { e: string; f?: ExpandFilter } | { p: string };
 
-/** A saved view's style rules: each kind's palette colour by name (#hex, the server checks it) and its index. */
-function styleRules(s: StyleRules) {
-  return { rules: Object.entries(s).filter((x): x is [string, KindStyle] => !!x[1]).map(([kind, st]) => ({ kind, colour: PALETTE[st.color]?.fill ?? PALETTE[0].fill, ...st })) };
-}
-function stylesOf(v: SavedView): StyleRules {
-  const out: StyleRules = {};
-  for (const r of (v.style?.rules ?? []) as Record<string, unknown>[]) {
-    if (typeof r.kind !== "string" || typeof r.color !== "number" || !PALETTE[r.color]) continue;
-    out[r.kind] = { color: r.color, diameter: Number(r.diameter) || 65, caption: (r.caption as KindStyle["caption"]) ?? "name", sizeByCount: !!r.sizeByCount };
-  }
-  return out;
-}
-
 /** Toolbar → drawing beside its inspector (desktop; phones: the table first, "Show drawing") → "Show more" (one source
  * family a step). Selection is one state, so a row and a dot stay in step both ways. Expand (double-click) and Hide are
  * undoable (P14, P16). Screen readers always get the table: when it is not on screen it is kept as a visually hidden
  * copy. */
 /** The graph page (#/graph): one firm's drawing to start from, with search and the Cypher box on top. Every dot, line and
  * query answer comes from the Relate store through the server's read-only connection. */
-export function GraphExplorer({ seed, finding }: { seed: string; finding?: { caseRef: string; check: string } | null }) {
+export function GraphExplorer({ seed, finding, starter }: { seed: string; finding?: { caseRef: string; check: string } | null; starter?: number | null }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   // From a case page's "Run it in the Cypher box": the finding's own query, put in the box (not run).
-  const [fill0, setFill0] = useState<{ text: string; words: string } | null>(null);
+  // From #/graph?q=<n> (or a bare #/graph, which opens on the first starter): that starter, put in the box and run (4p).
+  const [fill0, setFill0] = useState<{ text: string; words: string; run?: boolean } | null>(null);
   const fCase = finding?.caseRef, fCheck = finding?.check;
   useEffect(() => {
     setD(null);
@@ -170,14 +158,18 @@ export function GraphExplorer({ seed, finding }: { seed: string; finding?: { cas
   }, [seed]);
   useEffect(() => {
     setFill0(null);
-    if (!fCase || !fCheck) return;
+    if (!fCase || !fCheck) {
+      const st = starter != null ? STARTERS[starter - 1] : undefined;
+      if (st) setFill0({ text: st.query, words: `Starter query “${st.title}”: ${st.finds}`, run: true });
+      return;
+    }
     let live = true;
     loadCase(fCase).then((c) => {
       const h = c.hits.find((x) => x.id === fCheck);
       if (live) setFill0(h?.cypher ? { text: h.cypher.run, words: `${fCheck} on ${fCase.split("+").join(" + ")}: the check's own query from ${h.cypher.file}, narrowed to this finding. Press Run or Ctrl+Enter to run it on Relate.` } : null);
     }).catch(() => live && setFill0(null));
     return () => { live = false; };
-  }, [fCase, fCheck]);
+  }, [fCase, fCheck, starter]);
   if (d === null) return <p className="muted" role="status">Reading the graph from Relate…</p>;
   if (d.state !== "ok") return <p className="muted">The graph did not answer ({d.state === "error" ? d.message : d.state}). Is <code>python server.py</code> running?</p>;
   return <DrawingBlock d={d.data} cypher startWith="cypher" fill0={fill0} />;
@@ -186,7 +178,7 @@ export function GraphExplorer({ seed, finding }: { seed: string; finding?: { cas
 function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null }: {
   d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
   /** Text to put in the Cypher box when the page opens (a finding's query from the case page). */
-  fill0?: { text: string; words: string } | null;
+  fill0?: { text: string; words: string; run?: boolean } | null;
 }) {
   // cypher: the graph page's Cypher box (read-only). The case page never passes it.
   const withCypher = cypher && caseBase.mode === "demo";
@@ -196,7 +188,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
   const [qtable, setQtable] = useState<CypherAnswer | null>(null);
   // "Show the query": the read query behind the last click (search pick, expand, Expand by, a source's Show, a path).
   const [behind, setBehind] = useState<{ text: string; what: string } | null>(null);
-  const [fillQ, setFillQ] = useState<{ text: string; words: string; n: number } | null>(null);
+  const [fillQ, setFillQ] = useState<{ text: string; words: string; n: number; run?: boolean } | null>(null);
   useEffect(() => {
     if (!fill0) return;
     setAsk("cypher");
@@ -229,18 +221,11 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
   const [off, setOff] = useState<string[]>([]);   // link types switched off in the side panel (step 15)
   // Step 11 (research 86): the time strip, saved views, export and shortest path.
   const [replay, setReplay] = useState<Replay[]>([]);
-  const [panel, setPanel] = useState<"views" | "export" | null>(null);
   const [timeOpen, setTimeOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [at, setAt] = useState(-1);                // index into the timeline's months; -1 = the last
-  const [views, setViews] = useState<ViewSummary[] | "off" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [place, setPlace] = useState<Placement | null>(null);
+  const [place] = useState<Placement | null>(null);
   const engine = useRef<NeoGraphView | null>(null);
-  useEffect(() => {
-    let live = true;
-    listViews().then((a) => live && setViews(a.state === "ok" ? a.data.views : "off"));
-    return () => { live = false; };
-  }, []);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
     const m = matchMedia(PHONE);
@@ -361,7 +346,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
     setUndo((u) => [...u, { kind: "cypher-replace", keys: [], before: snapshot() }]);
     restore({ qbase: null, added: { nodes: [], edges: [] }, extra: [], hidden: [], off: [], upTo: 0, replay: [], qtable: null });
     setGrewFrom(null);
-    setNote(`Back to the drawing of ${caseBase.ref}. Undo brings the query result back.`);
+    setNote(`Back to the drawing of ${caseBase.ref}; the query is still in the box to run again.`);
   };
   const onCypher = (a: CypherAnswer, how: CypherHow): string => {
     const rows = a.shown === 1 ? "1 row" : `${a.shown} rows`;
@@ -370,7 +355,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
     const inTable = a.table && a.rows.length ? " The values are in the query table under the drawing." : "";
     if (!a.graph) {
       const words = a.shown ? `${rows}, nothing to draw.${inTable}${tail ? ` ${tail}` : ""}` : "No rows: nothing matched.";
-      setNote(words);
+      setNote("");   // the Cypher box shows these words (role=status); not twice (4p)
       return words;
     }
     setGrewFrom(null);
@@ -380,8 +365,8 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
       setUndo((u) => [...u, { kind: "cypher-replace", keys: [], before: snapshot() }]);
       setQbase({ ...caseBase, nodes: x.nodes, edges: x.edges, steps: [], total: x.edges.length, capped: false });
       setAdded({ nodes: [], edges: [] }); setExtra([]); setHidden([]); setOff([]); setUpTo(0); setReplay([]);
-      const words = `${rows}: ${x.nodes.length === 1 ? "1 dot" : `${x.nodes.length} dots`} and ${x.edges.length === 1 ? "1 line" : `${x.edges.length} lines`} drawn in place of the drawing.${inTable}${tail ? ` ${tail}` : ""} Undo brings the drawing before back.`;
-      setNote(words);
+      const words = `${rows}: ${x.nodes.length === 1 ? "1 dot" : `${x.nodes.length} dots`} and ${x.edges.length === 1 ? "1 line" : `${x.edges.length} lines`} drawn in place of the drawing.${inTable}${tail ? ` ${tail}` : ""} “Clear the query result” shows ${caseBase.ref}'s links instead.`;
+      setNote("");   // the Cypher box shows these words (role=status); not twice (4p)
       return words;
     }
     const x = fromCypher(a.nodes, a.relationships, d);
@@ -395,7 +380,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
     setReplay((r) => [...r, { e: "" }]);
     setUndo((u) => [...u, { kind: "cypher", keys: ext, nodes: fresh, edges: x.edges.map((e) => e.key), unhid }]);
     const words = `${rows}: ${show.length === 1 ? "1 dot" : `${show.length} dots`} and ${x.edges.length === 1 ? "1 line" : `${x.edges.length} lines`} added to the drawing${show.length || x.edges.length ? "" : " (all already drawn)"}.${inTable}${tail ? ` ${tail}` : ""}`;
-    setNote(words);
+    setNote("");   // the Cypher box shows these words (role=status); not twice (4p)
     return words;
   };
   const onKey = (ev: KeyboardEvent<HTMLDivElement>) => {
@@ -440,91 +425,6 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
     setBehind({ text: queryForPath(p.nodes.map(graphId)), what: "the shortest path" });
     setNote(`Shortest path, ${p.edges.length === 1 ? "1 step" : `${p.edges.length} steps`}: ${walk}.${p.possible ? ` It uses ${p.possible === 1 ? "a possible link" : `${p.possible} possible links`}: a question to ask, not a finding.` : ""}`);
   };
-
-  /* ---------- Saved views (research 86 §3; contract "Workspace") ---------- */
-  const refreshViews = () => listViews().then((a) => setViews(a.state === "ok" ? a.data.views : "off"));
-  const lasting = (ks: string[]) => [...new Set(ks.map((k) => lastingKey(k, d.mode)).filter((k): k is string => !!k))];
-  const saveView = async (name: string) => {
-    const v = engine.current;
-    const keep = new Set(nodes.map((n) => n.key));
-    const pos: Record<string, [number, number]> = {};
-    if (v) for (const [k, xy] of Object.entries(v.positions())) { const lk = keep.has(k) && lastingKey(k, d.mode); if (lk) pos[lk] = xy; }
-    setBusy(true);
-    const x = await createView({
-      name, caseRef: d.ref, dataAsAt: d.dataAsAt ?? undefined,
-      nodes: lasting(nodes.map((n) => n.key)), relationships: lasting(edges.map((e) => e.key)),
-      positions: pos, pinned: lasting((v?.getPinned() ?? []).filter((k) => keep.has(k))), hidden: lasting(hidden),
-      style: styleRules(styles), layout: mode === "tree" ? "hierarchy" : "force",
-      timeRanges: atMonth ? [{ to: atMonth }] : [],
-      seed: { upTo, replay: replay.filter((r) => !("e" in r) || r.e) },
-    });
-    setBusy(false);
-    setNote(x.ok ? `Saved the view “${name}”.` : `The view was not saved: ${x.message}.`);
-    if (x.ok) refreshViews();
-  };
-  const openSaved = async (s: ViewSummary) => {
-    setBusy(true);
-    setNote(`Opening the view “${s.name}”…`);
-    const a = await openView(s.id);
-    if (a.state !== "ok") { setBusy(false); setNote(`The view did not open: ${a.state === "absent" ? "it is no longer there" : "the server did not answer"}.`); return; }
-    const v = a.data.view;
-    const seed = (v.seed ?? {}) as { upTo?: number; replay?: Replay[] };
-    // Ask the graph again, step by step, as the view was made (V4: lasting keys, today's records).
-    const fromLasting = (id: string, cur: Drawing) => (d.mode === "real" ? keyOfId(cur, id) ?? `g:${id}` : id);
-    const upTo0 = Math.max(0, Math.min(Number(seed.upTo) || 0, Math.max(0, ...base.steps.map((x) => x.step))));
-    let nodesAdd: DrawNode[] = [], edgesAdd: DrawEdge[] = [], ext: string[] = [], failed = 0;
-    const cur = () => ({ ...base, nodes: [...base.nodes, ...nodesAdd], edges: [...base.edges, ...edgesAdd] });
-    const rp = (Array.isArray(seed.replay) ? seed.replay : []).slice(0, 100);
-    for (const r of rp) {
-      const c = cur();
-      if ("p" in r && typeof r.p === "string") {
-        const have = keyOfId(c, r.p);
-        if (have) { if (!ext.includes(have)) ext.push(have); continue; }
-        const info = await loadNodeInfo(r.p);
-        if (info.state !== "ok") { failed++; continue; }
-        const n = toDrawNode(info.data.node);
-        nodesAdd = [...nodesAdd, n]; ext.push(n.key);
-      } else if ("e" in r && typeof r.e === "string" && r.e) {
-        const on = new Set(visiblePart(c, upTo0, new Set(ext)).nodes.map((n) => n.key));
-        const x = await expandNode(c, fromLasting(r.e, c), on, r.f);
-        if (x.source === "none") { failed++; continue; }
-        nodesAdd = [...nodesAdd, ...x.nodes]; edgesAdd = [...edgesAdd, ...x.edges];
-        ext = [...new Set([...ext, ...x.keys, ...x.nodes.map((n) => n.key)])];
-      }
-    }
-    const c = cur();
-    const hid = (v.hidden ?? []).map((k) => fromLasting(k, c));
-    const pos: Record<string, [number, number]> = {};
-    for (const [k, xy] of Object.entries(v.positions ?? {})) pos[fromLasting(k, c)] = xy;
-    setAdded({ nodes: nodesAdd, edges: edgesAdd });
-    setExtra(ext); setHidden(hid); setUpTo(upTo0); setUndo([]); setReplay(rp); setSel(null); setGrewFrom(null);
-    setStyles(stylesOf(v));
-    setMode(v.layout === "hierarchy" ? "tree" : "force");
-    const to = v.timeRanges?.[0]?.to;
-    const visible = visiblePart(c, upTo0, new Set(ext), new Set(hid));
-    const tlv = timeline(visible.edges);
-    if (to && tlv.months.length) { setTimeOpen(true); setAt(Math.max(0, tlv.months.findIndex((m) => m >= to.slice(0, 7)))); } else { setTimeOpen(false); setAt(-1); }
-    setPlace((p) => ({ n: (p?.n ?? 0) + 1, positions: pos, pinned: (v.pinned ?? []).map((k) => fromLasting(k, c)) }));
-    const back = new Set(visible.nodes.map((n) => lastingKey(n.key, d.mode)));
-    const gone = (v.nodes ?? []).filter((k) => !back.has(k)).length;
-    setBusy(false);
-    setPanel(null);
-    setNote(`Opened the view “${v.name}” (saved ${v.updatedAt.slice(0, 10)}).${gone ? ` ${gone === 1 ? "1 dot" : `${gone} dots`} in it ${gone === 1 ? "is" : "are"} no longer in the records.` : ""}${failed ? ` ${failed === 1 ? "1 step" : `${failed} steps`} could not be asked again.` : ""}`);
-  };
-  const removeView = async (s: ViewSummary) => {
-    setBusy(true);
-    const x = await deleteView(s.id);
-    setBusy(false);
-    setNote(x.ok ? `Deleted the view “${s.name}”.` : `The view was not deleted: ${x.message}.`);
-    if (x.ok) refreshViews();
-  };
-
-  /* ---------- Export: what is drawn, less hidden and out-of-window items (off on this server) ---------- */
-  const exportSel = useMemo(() => ({
-    nodes: [...new Set(nodes.filter((n) => !outSet.has(n.key)).map((n) => exportKey(n.key)).filter((k): k is string => !!k))],
-    relationships: [...new Set(edges.filter((e) => !outSet.has(e.key)).map((e) => exportKey(e.key)).filter((k): k is string => !!k))],
-  }), [nodes, edges, outSet]);
-  const canExport = false;   // this server keeps no export log
 
   const next = d.steps.find((s) => s.step === upTo + 1);
   const notYet = d.nodes.filter((n) => n.step > upTo && !extraSet.has(n.key)).length;
@@ -573,49 +473,42 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
       {tableOpen ? "Hide the table" : "Show as a table"}
     </button>
   );
+  // The drawing's toolbar (4p): layout, then only what can act now; the rarer tools sit behind one "More".
+  const hasMore = tl.months.length > 0 || lone.length > 0;
   const toolbar = showDrawing && (
-    <div className="rel-toolbar" role="toolbar" aria-label="Drawing">
-      <div className="seg" role="group" aria-label="Layout">
-        <button type="button" aria-pressed={mode === "force"} onClick={() => setMode("force")}>Force</button>
-        <button type="button" aria-pressed={mode === "tree"} onClick={() => setMode("tree")}>Tree</button>
+    <div className="stack-sm">
+      <div className="rel-toolbar" role="toolbar" aria-label="Drawing">
+        <div className="seg" role="group" aria-label="Layout">
+          <button type="button" aria-pressed={mode === "force"} onClick={() => setMode("force")}>Force</button>
+          <button type="button" aria-pressed={mode === "tree"} onClick={() => setMode("tree")}>Tree</button>
+        </div>
+        {undo.length > 0 && <button type="button" className="btn" onClick={undoLast}>Undo</button>}
+        {hidden.length > 0 && (
+          <button type="button" className="btn" onClick={() => { setUndo((u) => [...u, { kind: "hide", keys: [] }]); setHidden([]); setNote("All hidden dots shown again."); }}>
+            Show {hidden.length === 1 ? "1 hidden dot" : `${hidden.length} hidden dots`}
+          </button>
+        )}
+        {two && <button type="button" className="btn" onClick={findPath}>Shortest path</button>}
+        {hasMore && (
+          <button type="button" className="btn" aria-expanded={moreOpen} aria-controls={`${loneId}-more`} onClick={() => setMoreOpen((o) => !o)}>
+            {moreOpen ? "Fewer tools" : "More tools"}
+          </button>
+        )}
+        <span className="sr-only" role="status">{note}</span>
       </div>
-      <button type="button" className="btn" disabled={!undo.length} onClick={undoLast}>Undo</button>
-      {/* Step 19: says what it does and how many; with none it stays focusable and says why (aria-disabled + visible reason). */}
-      <button
-        type="button" className="btn" aria-disabled={lone.length ? undefined : true}
-        aria-describedby={lone.length ? undefined : `${loneId}-why`}
-        onClick={() => (lone.length ? hide(lone) : setNote("No dots without lines right now: every dot drawn has at least one line."))}
-      >
-        {lone.length ? `Hide ${lone.length === 1 ? "1 dot" : `${lone.length} dots`} with no lines` : "Hide dots with no lines"}
-      </button>
-      {!lone.length && <span className="rel-tool-why small muted" id={`${loneId}-why`}>No dots without lines right now</span>}
-      {hidden.length > 0 && (
-        <button type="button" className="btn" onClick={() => { setUndo((u) => [...u, { kind: "hide", keys: [] }]); setHidden([]); setNote("All hidden dots shown again."); }}>
-          Show {hidden.length === 1 ? "1 hidden dot" : `${hidden.length} hidden dots`}
-        </button>
+      {hasMore && moreOpen && (
+        <div className="rel-toolbar" id={`${loneId}-more`} role="group" aria-label="More drawing tools">
+          {tl.months.length > 0 && (
+            <button type="button" className="btn" aria-expanded={timeOpen} onClick={() => { setTimeOpen((o) => !o); setAt(-1); }}>{timeOpen ? "Hide the time strip" : "Time strip"}</button>
+          )}
+          {lone.length > 0 && (
+            <button type="button" className="btn" onClick={() => hide(lone)}>
+              Hide {lone.length === 1 ? "1 dot" : `${lone.length} dots`} with no lines
+            </button>
+          )}
+        </div>
       )}
-      {tl.months.length > 0 && (
-        <button type="button" className="btn" aria-expanded={timeOpen} onClick={() => { setTimeOpen((o) => !o); setAt(-1); }}>Time</button>
-      )}
-      <button type="button" className="btn" disabled={!two} onClick={findPath}>Shortest path{two ? "" : " (pick 2 dots)"}</button>
-      {views !== null && views !== "off" && (
-        <button type="button" className="btn" aria-expanded={panel === "views"} onClick={() => setPanel((p) => (p === "views" ? null : "views"))}>Views{views.length ? ` (${views.length})` : ""}</button>
-      )}
-      {d.mode === "demo" ? (
-        <button type="button" className="btn" disabled>Export CSV: off in the demo</button>
-      ) : canExport && (
-        <button type="button" className="btn" aria-expanded={panel === "export"} onClick={() => setPanel((p) => (p === "export" ? null : "export"))}>Export CSV</button>
-      )}
-      <span className="sr-only" role="status">{note}</span>
     </div>
-  );
-  const panels = showDrawing && (
-    <>
-      {panel === "views" && views !== null && views !== "off" && (
-        <ViewsPanel views={views} me={d.ref} busy={busy} defaultName={`${d.ref}: ${nodes.length} dots`} onSave={saveView} onOpen={openSaved} onDelete={removeView} onClose={() => setPanel(null)} />
-      )}
-      {panel === "export" && canExport && <ExportPanel sel={exportSel} onDone={setNote} onClose={() => setPanel(null)} />}
-    </>
   );
   // The graph page's one bar on top of the drawing: Search (as before) or Cypher.
   const queryBar = withCypher && showDrawing && (
@@ -627,14 +520,14 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
         </div>
         {ask === "search" && <GraphSearch mode={d.mode} onPick={pick} />}
         {behind && <button type="button" className="btn ghost rel-cypher-link" onClick={showQuery}>Show the query</button>}
-        {qbase && <button type="button" className="btn" onClick={backToCase}>Back to the drawing of {caseBase.ref}</button>}
+        {qbase && <button type="button" className="btn" onClick={backToCase}>Clear the query result</button>}
       </div>
       {ask === "cypher" && <GraphCypher onAnswer={onCypher} fill={fillQ} />}
     </div>
   );
   return (
     <div className="stack-sm" onKeyDown={onKey}>
-      {queryBar}{toolbar}{panels}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}
+      {queryBar}{toolbar}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}
       {note && <p className="note-line" aria-hidden="true">{note}</p>}
       {(next || notYet > 0 || d.capped) && (
         <p className="small">
@@ -644,7 +537,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
             </button>
           )}
           {notYet > 0 && <span className="muted"> and {notYet} more not shown yet</span>}
-          {d.capped && <span className="muted"> · more than 200 links: open the analyst workspace to narrow them</span>}
+          {d.capped && <span className="muted"> · more than 200 links: search or Cypher on the Graph page narrows them</span>}
         </p>
       )}
     </div>

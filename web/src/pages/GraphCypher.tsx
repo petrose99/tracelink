@@ -39,7 +39,7 @@ type Status = { t: "idle" } | { t: "busy" } | { t: "ok"; words: string } | { t: 
 export function GraphCypher({ onAnswer, fill }: {
   onAnswer: (a: CypherAnswer, how: CypherHow, query: string) => string;
   /** "Show the query": text to put in the box (not run); a new `n` puts it in again. */
-  fill?: { text: string; words: string; n: number } | null;
+  fill?: { text: string; words: string; n: number; run?: boolean } | null;
 }) {
   const id = useId();
   const [text, setText] = useState("");
@@ -59,9 +59,12 @@ export function GraphCypher({ onAnswer, fill }: {
   useEffect(() => {
     if (!fill) return;
     setText(fill.text);
+    // A deep link's starter: run it and leave the focus where the page put it; the cheat sheet folds away so the drawing
+    // of the answer is on the first screen (4p). It is one click away.
+    if (fill.run) { setCheatOpen(false); run(fill.text); return; }
     setSt({ t: "note", words: fill.words });
     requestAnimationFrame(() => box.current?.focus());
-  }, [fill]);
+  }, [fill]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const put = (q: string, words: string) => {
     setText(q);
@@ -198,8 +201,8 @@ export function GraphCypher({ onAnswer, fill }: {
           </ul>
         </details>
         {history.length > 0 && (
-          <div className="rel-cypher-history">
-            <h3 className="h-small">Past queries</h3>
+          <details className="rel-cypher-pop rel-cypher-history">
+            <summary>Past queries ({history.length})</summary>
             <ol>
               {shownHistory.map((q) => (
                 <li key={q}>
@@ -214,7 +217,7 @@ export function GraphCypher({ onAnswer, fill }: {
                 {allHistory ? "Show fewer" : `Show all ${history.length}`}
               </button>
             )}
-          </div>
+          </details>
         )}
       </div>
       <details className="rel-cypher-side" open={cheatOpen} onToggle={(e) => setCheatOpen((e.currentTarget as HTMLDetailsElement).open)}>

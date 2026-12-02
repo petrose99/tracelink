@@ -1,7 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
 import { loadNodeInfo, loadSchema, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNodeInfo, type GSchema, type GraphAnswer } from "../data";
 import { CLOSED, graphId, kindKeyOfLabel, opens } from "../graphSource";
-import { OutcomeBlock } from "./Outcomes";
 import { hubCount, kindWord, nodeName, ringLayout, tableOrder } from "../relLayout";
 import {
   KIND_ORDER, PALETTE, kindName as kindWordOf, noteLabel, SIZE_STEPS, radiusOf, styleOf, swatchOf,
@@ -420,9 +419,9 @@ function MoreAbout({ n, part, loaded, expandBy }: {
           return (
             <li key={f}>
               <span id={rid}><span className="rel-source">{familyName(f)}</span>: {words}</span>
-              <button type="button" className="btn rel-source-show" disabled={off} aria-describedby={rid}
+              {!off && <button type="button" className="btn rel-source-show" aria-describedby={rid}
                 aria-label={`Show the ${familyName(f).toLowerCase()} links of ${n.seed ? `this firm, ${nodeName(n)}` : nodeName(n)}`}
-                onClick={() => expandBy(n.key, { family: f }, `${familyName(f).toLowerCase()} links of ${name}`)}>Show</button>
+                onClick={() => expandBy(n.key, { family: f }, `${familyName(f).toLowerCase()} links of ${name}`)}>Show</button>}
             </li>
           );
         })}
@@ -705,7 +704,6 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
           </p>
         </>
       )}
-      <OutcomeBlock kind="link" subject={e.key} what={`the line ${a ? nodeText(a) : "?"}, ${e.label}, ${b ? nodeText(b) : "?"}`} />
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { STARTERS } from "./cypherTeach";
 import { isStaticSite } from "./relate/client";
 import { useEffect, useState } from "react";
 import { loadGraphHealth, loadMeta, NoData, type GraphHealth, type Meta } from "./data";
@@ -121,7 +122,8 @@ export function App() {
             </div>
             <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")! : "NV-T-047"}
               finding={/^NV-T-\d+(\+NV-T-\d+)*$/.test(route.query.get("case") ?? "") && /^R[1-9]$/.test(route.query.get("check") ?? "")
-                ? { caseRef: route.query.get("case")!, check: route.query.get("check")! } : null} />
+                ? { caseRef: route.query.get("case")!, check: route.query.get("check")! } : null}
+              starter={route.query.get("from") && !route.query.get("q") ? null : starterOf(route.query.get("q"))} />
           </section>
         ) : route.page === "about" ? (
           <AboutPage />
@@ -163,4 +165,15 @@ function RelateLine() {
       </span>
     </p>
   );
+}
+
+/** #/graph?q=<n> runs starter n (1-based) or the starter whose title starts with the words given; a bare #/graph runs
+ * the first, so the page never opens empty (4p). */
+function starterOf(q: string | null): number {
+  if (!q) return 1;
+  const n = Number(q);
+  if (Number.isInteger(n) && n >= 1 && n <= STARTERS.length) return n;
+  const w = q.toLowerCase().replace(/[-_+]/g, " ").trim();
+  const i = STARTERS.findIndex((s) => s.title.toLowerCase().startsWith(w));
+  return i >= 0 ? i + 1 : 1;
 }
