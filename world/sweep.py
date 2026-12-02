@@ -23,8 +23,9 @@ import tempfile
 import time
 
 from world.scale import one
+from world.usualpick import LABEL, METHODS
 
-SCHEMA = "tracelink.sweep/1"
+SCHEMA = "tracelink.sweep/2"
 
 
 def parse_seeds(text):
@@ -76,6 +77,12 @@ def summarise(rows):
         "loadS": spread("loadS"),
         "deriveS": spread("deriveS"),
         "checksS": spread("checksS"),
+        "usualPick": {m: {"label": LABEL[m],
+                          "picked": sum(r["usualPick"]["n"] for r in rows),
+                          "reached": sum(r["usualPick"][m]["reached"] for r in rows),
+                          "allFirms": sum(r["usualPick"][m]["allFirms"] for r in rows),
+                          "plantedFirmsPicked": sum(r["usualPick"][m]["plantedFirmsPicked"] for r in rows)}
+                      for m in METHODS},
     }
 
 
@@ -128,6 +135,8 @@ def main(argv=None):
     print(f"{s['worlds']} worlds, {s['firmsScanned']:,} firms: caught {s['caught']}/{s['planted']}, lookalikes flagged "
           f"{s['lookalikesFlagged']}/{s['lookalikes']}, other flags {s['otherFlags']}; median load {s['loadS']['median']} s, "
           f"derive {s['deriveS']['median']} s, nine checks {s['checksS']['median']} s; wall {res['wallS']} s")
+    print("usual audit pick, same number of firms as the worklist: " + "; ".join(
+        f"{u['label'].lower()} reaches {u['reached']}/{s['planted']}" for u in s["usualPick"].values()))
     out = pathlib.Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(res, indent=1) + "\n")

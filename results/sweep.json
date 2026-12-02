@@ -1,5 +1,5 @@
 {
- "schema": "tracelink.sweep/1",
+ "schema": "tracelink.sweep/2",
  "config": {
   "seeds": [
    1,
@@ -53,8 +53,8 @@
   "cores": 4,
   "host": "kaggle"
  },
- "at": "2026-12-02T11:51:34+00:00",
- "wallS": 394.9,
+ "at": "2026-12-02T12:54:36+00:00",
+ "wallS": 436.6,
  "summary": {
   "worlds": 40,
   "firmsScanned": 80000,
@@ -77,19 +77,49 @@
   "proofRecords": 2280,
   "worldsAllCaughtNothingElse": 40,
   "loadS": {
-   "median": 22.455,
-   "min": 20.53,
-   "max": 23.84
+   "median": 24.27,
+   "min": 22.64,
+   "max": 26.21
   },
   "deriveS": {
-   "median": 9.9,
-   "min": 7.71,
-   "max": 11.32
+   "median": 11.355,
+   "min": 9.22,
+   "max": 13.26
   },
   "checksS": {
-   "median": 0.831,
-   "min": 0.456,
-   "max": 1.332
+   "median": 1.007,
+   "min": 0.534,
+   "max": 1.627
+  },
+  "usualPick": {
+   "turnover": {
+    "label": "Largest turnover",
+    "picked": 640,
+    "reached": 0,
+    "allFirms": 0,
+    "plantedFirmsPicked": 0
+   },
+   "claims": {
+    "label": "Largest refund or input-credit claims",
+    "picked": 640,
+    "reached": 0,
+    "allFirms": 0,
+    "plantedFirmsPicked": 0
+   },
+   "sector": {
+    "label": "Sector rotation",
+    "picked": 640,
+    "reached": 5,
+    "allFirms": 1,
+    "plantedFirmsPicked": 5
+   },
+   "random": {
+    "label": "Random draw",
+    "picked": 640,
+    "reached": 8,
+    "allFirms": 2,
+    "plantedFirmsPicked": 8
+   }
   }
  },
  "rows": [
@@ -98,168 +128,928 @@
    "firms": 2000,
    "nodes": 71172,
    "links": 155078,
-   "loadS": 23.74,
-   "deriveS": 10.76,
-   "checksS": 0.865,
+   "loadS": 24.64,
+   "deriveS": 12.07,
+   "checksS": 1.073,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "agriculture",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 2,
    "firms": 2000,
    "nodes": 71009,
    "links": 155382,
-   "loadS": 23.11,
-   "deriveS": 11.32,
-   "checksS": 0.865,
+   "loadS": 24.97,
+   "deriveS": 12.25,
+   "checksS": 1.057,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 3,
    "firms": 2000,
    "nodes": 70824,
    "links": 151762,
-   "loadS": 23.37,
-   "deriveS": 10.08,
-   "checksS": 1.332,
+   "loadS": 24.26,
+   "deriveS": 11.76,
+   "checksS": 1.627,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 4,
    "firms": 2000,
    "nodes": 71161,
    "links": 155779,
-   "loadS": 23.62,
-   "deriveS": 10.99,
-   "checksS": 0.888,
+   "loadS": 25.3,
+   "deriveS": 12.0,
+   "checksS": 1.065,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 5,
    "firms": 2000,
    "nodes": 70008,
    "links": 147133,
-   "loadS": 21.21,
-   "deriveS": 9.45,
-   "checksS": 0.769,
+   "loadS": 22.64,
+   "deriveS": 11.39,
+   "checksS": 1.21,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "health",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 6,
    "firms": 2000,
    "nodes": 71730,
    "links": 161050,
-   "loadS": 22.75,
-   "deriveS": 11.16,
-   "checksS": 0.894,
+   "loadS": 24.89,
+   "deriveS": 13.26,
+   "checksS": 1.025,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "transport",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 7,
    "firms": 2000,
    "nodes": 70697,
    "links": 149423,
-   "loadS": 22.07,
-   "deriveS": 9.9,
-   "checksS": 0.846,
+   "loadS": 23.69,
+   "deriveS": 10.85,
+   "checksS": 0.932,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "transport",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 8,
    "firms": 2000,
    "nodes": 69843,
    "links": 145753,
-   "loadS": 22.55,
-   "deriveS": 9.9,
-   "checksS": 0.921,
+   "loadS": 23.89,
+   "deriveS": 10.96,
+   "checksS": 0.885,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "hospitality",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 9,
    "firms": 2000,
    "nodes": 71611,
    "links": 151594,
-   "loadS": 22.78,
-   "deriveS": 10.0,
-   "checksS": 0.772,
+   "loadS": 23.67,
+   "deriveS": 11.51,
+   "checksS": 1.183,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "retail",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    }
+   }
   },
   {
    "seed": 10,
    "firms": 2000,
    "nodes": 70181,
    "links": 153360,
-   "loadS": 22.09,
-   "deriveS": 10.45,
-   "checksS": 1.039,
+   "loadS": 23.8,
+   "deriveS": 11.83,
+   "checksS": 1.184,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 11,
    "firms": 2000,
    "nodes": 71475,
    "links": 152791,
-   "loadS": 23.06,
-   "deriveS": 9.62,
+   "loadS": 24.94,
+   "deriveS": 11.27,
+   "checksS": 1.184,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "food",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 1,
+     "plantedFirmsPicked": 1
+    }
+   }
+  },
+  {
+   "seed": 12,
+   "firms": 2000,
+   "nodes": 71228,
+   "links": 149681,
+   "loadS": 25.59,
+   "deriveS": 10.29,
+   "checksS": 0.946,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "mining",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 13,
+   "firms": 2000,
+   "nodes": 72336,
+   "links": 153125,
+   "loadS": 24.51,
+   "deriveS": 11.96,
+   "checksS": 1.08,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "hospitality",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 14,
+   "firms": 2000,
+   "nodes": 70850,
+   "links": 147356,
+   "loadS": 23.11,
+   "deriveS": 11.24,
+   "checksS": 1.035,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "mining",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 15,
+   "firms": 2000,
+   "nodes": 70564,
+   "links": 147944,
+   "loadS": 24.14,
+   "deriveS": 10.42,
+   "checksS": 0.929,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "food",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 16,
+   "firms": 2000,
+   "nodes": 70195,
+   "links": 147605,
+   "loadS": 24.58,
+   "deriveS": 11.04,
+   "checksS": 0.981,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "hospitality",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 17,
+   "firms": 2000,
+   "nodes": 71086,
+   "links": 148617,
+   "loadS": 23.42,
+   "deriveS": 11.32,
+   "checksS": 0.889,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "retail",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    }
+   }
+  },
+  {
+   "seed": 18,
+   "firms": 2000,
+   "nodes": 70775,
+   "links": 145575,
+   "loadS": 23.61,
+   "deriveS": 10.56,
+   "checksS": 0.924,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "retail",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 1,
+     "allFirms": 1,
+     "plantedFirmsPicked": 1
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 19,
+   "firms": 2000,
+   "nodes": 70640,
+   "links": 152439,
+   "loadS": 23.8,
+   "deriveS": 12.08,
+   "checksS": 0.976,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "mining",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    }
+   }
+  },
+  {
+   "seed": 20,
+   "firms": 2000,
+   "nodes": 71545,
+   "links": 155435,
+   "loadS": 26.15,
+   "deriveS": 11.42,
+   "checksS": 0.947,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 21,
+   "firms": 2000,
+   "nodes": 70455,
+   "links": 150102,
+   "loadS": 24.01,
+   "deriveS": 12.39,
+   "checksS": 1.518,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 22,
+   "firms": 2000,
+   "nodes": 71596,
+   "links": 156142,
+   "loadS": 24.59,
+   "deriveS": 12.55,
+   "checksS": 1.125,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "agriculture",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 23,
+   "firms": 2000,
+   "nodes": 70573,
+   "links": 150821,
+   "loadS": 24.17,
+   "deriveS": 10.89,
+   "checksS": 0.969,
+   "planted": 9,
+   "caught": 9,
+   "lookalikes": 9,
+   "lookalikesFlagged": 0,
+   "otherFlags": 0,
+   "firmsFlagged": 16,
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "hospitality",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
+  },
+  {
+   "seed": 24,
+   "firms": 2000,
+   "nodes": 71404,
+   "links": 152208,
+   "loadS": 25.95,
+   "deriveS": 10.59,
    "checksS": 0.983,
    "planted": 9,
    "caught": 9,
@@ -267,471 +1057,671 @@
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 12,
-   "firms": 2000,
-   "nodes": 71228,
-   "links": 149681,
-   "loadS": 23.09,
-   "deriveS": 9.12,
-   "checksS": 0.8,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 13,
-   "firms": 2000,
-   "nodes": 72336,
-   "links": 153125,
-   "loadS": 22.94,
-   "deriveS": 9.94,
-   "checksS": 1.078,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 14,
-   "firms": 2000,
-   "nodes": 70850,
-   "links": 147356,
-   "loadS": 21.8,
-   "deriveS": 9.5,
-   "checksS": 1.134,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 15,
-   "firms": 2000,
-   "nodes": 70564,
-   "links": 147944,
-   "loadS": 21.76,
-   "deriveS": 10.06,
-   "checksS": 0.808,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 16,
-   "firms": 2000,
-   "nodes": 70195,
-   "links": 147605,
-   "loadS": 21.79,
-   "deriveS": 9.13,
-   "checksS": 0.876,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 17,
-   "firms": 2000,
-   "nodes": 71086,
-   "links": 148617,
-   "loadS": 21.4,
-   "deriveS": 9.84,
-   "checksS": 0.816,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 18,
-   "firms": 2000,
-   "nodes": 70775,
-   "links": 145575,
-   "loadS": 21.26,
-   "deriveS": 9.69,
-   "checksS": 0.778,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 19,
-   "firms": 2000,
-   "nodes": 70640,
-   "links": 152439,
-   "loadS": 21.34,
-   "deriveS": 10.37,
-   "checksS": 0.762,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 20,
-   "firms": 2000,
-   "nodes": 71545,
-   "links": 155435,
-   "loadS": 23.27,
-   "deriveS": 10.31,
-   "checksS": 0.812,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 21,
-   "firms": 2000,
-   "nodes": 70455,
-   "links": 150102,
-   "loadS": 21.85,
-   "deriveS": 10.21,
-   "checksS": 1.2,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 22,
-   "firms": 2000,
-   "nodes": 71596,
-   "links": 156142,
-   "loadS": 22.24,
-   "deriveS": 10.71,
-   "checksS": 0.878,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 23,
-   "firms": 2000,
-   "nodes": 70573,
-   "links": 150821,
-   "loadS": 22.23,
-   "deriveS": 9.36,
-   "checksS": 0.82,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
-  },
-  {
-   "seed": 24,
-   "firms": 2000,
-   "nodes": 71404,
-   "links": 152208,
-   "loadS": 23.36,
-   "deriveS": 9.94,
-   "checksS": 0.83,
-   "planted": 9,
-   "caught": 9,
-   "lookalikes": 9,
-   "lookalikesFlagged": 0,
-   "otherFlags": 0,
-   "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 25,
    "firms": 2000,
    "nodes": 72135,
    "links": 160454,
-   "loadS": 22.54,
-   "deriveS": 11.22,
-   "checksS": 0.96,
+   "loadS": 24.26,
+   "deriveS": 12.24,
+   "checksS": 1.11,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    }
+   }
   },
   {
    "seed": 26,
    "firms": 2000,
    "nodes": 70416,
    "links": 150633,
-   "loadS": 22.37,
-   "deriveS": 10.05,
-   "checksS": 0.818,
+   "loadS": 24.0,
+   "deriveS": 12.26,
+   "checksS": 1.02,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 27,
    "firms": 2000,
    "nodes": 70483,
    "links": 146129,
-   "loadS": 22.2,
-   "deriveS": 9.72,
-   "checksS": 0.855,
+   "loadS": 23.88,
+   "deriveS": 11.42,
+   "checksS": 0.984,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    }
+   }
   },
   {
    "seed": 28,
    "firms": 2000,
    "nodes": 71169,
    "links": 152661,
-   "loadS": 23.84,
-   "deriveS": 9.39,
-   "checksS": 0.833,
+   "loadS": 26.21,
+   "deriveS": 10.7,
+   "checksS": 1.004,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "health",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 29,
    "firms": 2000,
    "nodes": 70507,
    "links": 146616,
-   "loadS": 21.46,
-   "deriveS": 9.32,
-   "checksS": 0.896,
+   "loadS": 23.57,
+   "deriveS": 11.2,
+   "checksS": 0.975,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "retail",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 30,
    "firms": 2000,
    "nodes": 70390,
    "links": 149225,
-   "loadS": 21.82,
-   "deriveS": 10.58,
-   "checksS": 0.777,
+   "loadS": 24.28,
+   "deriveS": 11.91,
+   "checksS": 1.02,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "hospitality",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 31,
    "firms": 2000,
    "nodes": 70984,
    "links": 149046,
-   "loadS": 22.61,
-   "deriveS": 9.2,
-   "checksS": 0.915,
+   "loadS": 24.37,
+   "deriveS": 11.78,
+   "checksS": 0.954,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "transport",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    }
+   }
   },
   {
    "seed": 32,
    "firms": 2000,
    "nodes": 70748,
    "links": 152283,
-   "loadS": 23.06,
-   "deriveS": 10.1,
-   "checksS": 0.792,
+   "loadS": 25.73,
+   "deriveS": 11.11,
+   "checksS": 1.01,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 33,
    "firms": 2000,
    "nodes": 72264,
    "links": 153237,
-   "loadS": 22.93,
-   "deriveS": 10.6,
-   "checksS": 0.803,
+   "loadS": 24.51,
+   "deriveS": 11.77,
+   "checksS": 1.225,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "health",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 34,
    "firms": 2000,
    "nodes": 71650,
    "links": 151794,
-   "loadS": 23.29,
-   "deriveS": 9.43,
-   "checksS": 0.85,
+   "loadS": 25.68,
+   "deriveS": 11.11,
+   "checksS": 0.941,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "retail",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 35,
    "firms": 2000,
    "nodes": 68515,
    "links": 142374,
-   "loadS": 20.53,
-   "deriveS": 9.09,
-   "checksS": 0.803,
+   "loadS": 23.0,
+   "deriveS": 11.23,
+   "checksS": 0.948,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "construction",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 1,
+     "allFirms": 0,
+     "plantedFirmsPicked": 1
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 36,
    "firms": 2000,
    "nodes": 71361,
    "links": 153818,
-   "loadS": 23.76,
-   "deriveS": 9.37,
-   "checksS": 0.803,
+   "loadS": 26.21,
+   "deriveS": 10.77,
+   "checksS": 0.95,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 37,
    "firms": 2000,
    "nodes": 70594,
    "links": 144584,
-   "loadS": 21.29,
-   "deriveS": 7.73,
-   "checksS": 0.81,
+   "loadS": 23.29,
+   "deriveS": 10.02,
+   "checksS": 1.192,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "manufacturing",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 38,
    "firms": 2000,
    "nodes": 69954,
    "links": 147515,
-   "loadS": 21.43,
-   "deriveS": 9.49,
-   "checksS": 0.749,
+   "loadS": 23.25,
+   "deriveS": 11.47,
+   "checksS": 1.02,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "retail",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 39,
    "firms": 2000,
    "nodes": 70856,
    "links": 144419,
-   "loadS": 21.97,
-   "deriveS": 9.17,
-   "checksS": 0.486,
+   "loadS": 24.53,
+   "deriveS": 10.64,
+   "checksS": 0.55,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "agriculture",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    }
+   }
   },
   {
    "seed": 40,
    "firms": 2000,
    "nodes": 69713,
    "links": 143135,
-   "loadS": 23.33,
-   "deriveS": 7.71,
-   "checksS": 0.456,
+   "loadS": 25.14,
+   "deriveS": 9.22,
+   "checksS": 0.534,
    "planted": 9,
    "caught": 9,
    "lookalikes": 9,
    "lookalikesFlagged": 0,
    "otherFlags": 0,
    "firmsFlagged": 16,
-   "proofRecords": 57
+   "proofRecords": 57,
+   "usualPick": {
+    "n": 16,
+    "focusSector": "agriculture",
+    "turnover": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "claims": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "sector": {
+     "reached": 0,
+     "allFirms": 0,
+     "plantedFirmsPicked": 0
+    },
+    "random": {
+     "reached": 1,
+     "allFirms": 1,
+     "plantedFirmsPicked": 1
+    }
+   }
   }
  ]
 }

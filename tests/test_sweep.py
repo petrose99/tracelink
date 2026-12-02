@@ -24,12 +24,27 @@ def test_parse_seeds():
 def test_small_sweep_catches_all_and_nothing_else():
     res = sweep([5, 9], 120, say=lambda *_: None)
     s = res["summary"]
-    assert res["schema"] == "tracelink.sweep/1" and s["worlds"] == 2 and s["firmsScanned"] == 240
+    assert res["schema"] == "tracelink.sweep/2" and s["worlds"] == 2 and s["firmsScanned"] == 240
     assert s["caught"] == s["planted"] == 18
     assert s["lookalikesFlagged"] == 0 and s["otherFlags"] == 0 and s["worldsAllCaughtNothingElse"] == 2
     assert [r["seed"] for r in res["rows"]] == [5, 9]
     assert all("background" not in r for r in res["rows"])
     assert "members" not in json.dumps(res)  # counts only, never which firms were planted
+    u = s["usualPick"]
+    assert list(u) == ["turnover", "claims", "sector", "random"]
+    assert all(v["picked"] == s["firmsFlagged"] for v in u.values())
+    assert all(0 <= v["allFirms"] <= v["reached"] <= s["planted"] for v in u.values())
+
+
+def test_usual_pick_is_repeatable_and_its_own_draw():
+    from world.generate import build
+    from world.usualpick import picks
+    w = build(5, 120)
+    a, fa = picks(w, 16, 5)
+    b, fb = picks(w, 16, 5)
+    assert a == b and fa == fb
+    assert all(len(v) == 16 for v in a.values())
+    assert build(5, 120).nodes == w.nodes  # picking draws nothing from the world's own stream
 
 
 def test_kaggle_bundle_holds_only_code():
@@ -47,8 +62,10 @@ def test_kaggle_bundle_holds_only_code():
 def test_committed_sweep_result():
     res = json.loads((ROOT / "results/sweep.json").read_text())
     s = res["summary"]
-    assert res["schema"] == "tracelink.sweep/1" and res["env"]["host"] == "kaggle"
+    assert res["schema"] == "tracelink.sweep/2" and res["env"]["host"] == "kaggle"
     assert res["config"]["firms"] == 2000 and s["worlds"] == len(res["rows"]) >= 30
     assert s["caught"] == s["planted"] and s["lookalikesFlagged"] == 0 and s["otherFlags"] == 0
     assert s["firmsScanned"] == sum(r["firms"] for r in res["rows"])
+    assert set(s["usualPick"]) == {"turnover", "claims", "sector", "random"}
+    assert all(v["reached"] < s["caught"] for v in s["usualPick"].values())
     assert "members" not in json.dumps(res)

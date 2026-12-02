@@ -17,6 +17,7 @@ import relate
 
 from checks.run import run
 from world.generate import build, write
+from world.usualpick import reach
 
 
 def one(seed, firms, where):
@@ -40,7 +41,8 @@ def one(seed, firms, where):
             "loadS": round(tm["load"], 2), "deriveS": round(tm["derive"], 2), "checksS": round(tm["checks"], 3),
             "planted": len(want), "caught": len(want & got), "lookalikes": len(look), "lookalikesFlagged": len(look & got),
             "otherFlags": len(got - want), "firmsFlagged": len(flagged),
-            "proofRecords": sum(len(h["refs"]) for h in hits), "background": getattr(w, "stats", {})}
+            "proofRecords": sum(len(h["refs"]) for h in hits), "background": getattr(w, "stats", {}),
+            "usualPick": reach(w, len(flagged), seed)}
 
 
 def main(argv=None):

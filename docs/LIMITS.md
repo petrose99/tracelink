@@ -1,0 +1,86 @@
+# What a flag does not tell you
+
+A flag is a question, not a finding. Tracelink puts a firm on the worklist because the records the office already
+holds link it to another firm in a way neither declared. It does not say the firm owes tax, and it does not say a
+firm without a flag is clean. This page says what the numbers show, what they cannot show, and what to do in the two
+situations where the checks are wrong.
+
+## What the numbers show
+
+- **The planted cases are found.** In 40 made-up economies of 2,000 firms each, the nine checks raised all 360 hidden
+  arrangements as cases, each with the records behind it.
+- **Lawful firms in the background we built are left alone.** The same economies hold 360 lookalikes (firms that look
+  linked but declared the link, or differ in the one detail a check turns on) and 78,720 ordinary firms. None was flagged.
+- **The usual audit pick would not have reached them.** Choosing the same number of firms (16 in each economy) by largest
+  turnover or largest claims reached none of the 360 hidden arrangements; sector rotation reached 5 and a random draw
+  8 (README, "Would the usual audit pick have found them?"). Reaching one firm is not finding the link: an audit of
+  one firm's own books does not show a link it left off its return.
+
+## What the numbers cannot show
+
+- **Accuracy on a real register.** The background economy was written by a script, and it was written lawful: groups
+  declare each other, big importers of the same goods use different agents, single payments between strangers stay
+  under the floor. Real firms are messier. On a real register some lawful firms will be flagged, and some arrangements
+  will not be.
+- **Anything the records do not hold.** The checks see only links that a record shows: a director in the company
+  register, an address, a bank account, a customs agent, a payment. Family ties, friendships and side agreements are
+  in no record, so no check can see them.
+- **Intent.** Two firms sharing a director is lawful. What the check asks is why the link was left off the return.
+
+## Example 1: a lawful pair the checks would question
+
+Cobalt Foods (NV-T-069) and Gale Hardware (NV-T-070) are two ordinary firms with their own directors, addresses and
+bank accounts. Both buy steel racking (HS 7308.90) from Northgate Metals abroad at its list price of 2,350 XTS a rack,
+and both clear it through Portside Clearing, the agent most importers at the port use.
+
+Check R3 flags them: *"Cobalt Foods and Gale Hardware both import HS 7308.90 from Northgate Metals through Portside
+Clearing at 2,350.0 and 2,350.0 XTS a unit (246,750 XTS in all)"*. R3 is there because importers that buy the same goods from one supplier, through one agent, at one price may be one
+business, or related. Here the records look exactly like that, and the check cannot tell the two apart.
+
+**What to do.** Before writing to either firm, look for the ordinary explanation the records can confirm:
+
+1. Does the supplier sell at a published price? If other importers of the same goods pay the same, the matching
+   price is the market's, not the pair's.
+2. Does the agent clear for many importers of this supplier? One agent at a busy port is not a link.
+3. Do the firms share anything else (director, address, bank account, payments to each other)? In this example
+   nothing: close the case with that reason noted.
+
+If the answers stay unclear, the information request asks each firm for its purchase orders and the supplier's price
+list, not for an explanation of a relationship it may not have.
+
+## Example 2: a planted arrangement the checks miss when one fact changes
+
+Rosa Lima (NV-P-047) directs both Elm Minerals (NV-T-047) and Zephyr Pharma (NV-T-048). The two paid each other
+278,722 XTS in six bank payments marked "Goods supplied", and neither return declares the other. Check R4 flags them.
+
+Now change one fact: the company register names Rosa's brother, Tomas Lima, as the director of Zephyr Pharma instead
+of Rosa. The money, the payments and the returns are exactly the same. **No check fires.** No record says that Rosa
+and Tomas are family, so to the graph they are two strangers, and two firms with different directors paying each other
+is ordinary trade.
+
+**What to do.** The checks are a list of questions worth asking, not a list of every firm worth asking about:
+
+1. Keep the usual sources of cases (tip-offs, risk scores, audits of the firm's own books) alongside the worklist.
+2. When a case is open, look at the firm's largest counterparties by hand (the graph page: open the firm, expand
+   its payments). A large, regular flow to one domestic firm that is not declared related is worth a question even
+   without a shared director.
+3. When a firm's director changes to someone with the same family name, note it: the register shows the change,
+   even if the checks do not read it as a link.
+
+## Try it
+
+Both examples are built from the demo world in memory (the demo store is not changed):
+
+```sh
+python -m world.limits
+```
+
+```text
+1. Lawful pair: Cobalt Foods (NV-T-069) and Gale Hardware (NV-T-070)
+   R3 fires: Cobalt Foods and Gale Hardware both import HS 7308.90 from Northgate Metals through Portside Clearing at 2,350.0 and 2,350.0 XTS a unit (246,750 XTS in all)
+2. Changed director: Elm Minerals (NV-T-047) and Zephyr Pharma (NV-T-048)
+   with Rosa Lima directing both: R4 fires
+   with Tomas Lima directing Zephyr Pharma: no check fires
+```
+
+`tests/test_limits.py` runs both and fails if either example stops behaving as written here.

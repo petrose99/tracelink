@@ -44,7 +44,7 @@ push`, then `wait`); its output is `results/sweep.json` and the About page reads
 | lawful lookalikes flagged | 0 of 360 |
 | ordinary firms flagged | 0 |
 | firms on the worklist per economy | 16 of 2,000, every case with its records (2,280 cited in all) |
-| Relate, median per economy | load 22 s, derive links 9.9 s, nine checks 0.83 s |
+| Relate, median per economy | load 24 s, derive links 11 s, nine checks 1.0 s |
 
 Timings are from a 4-core Kaggle machine running four economies at once. Try a small run here:
 `python -m world.sweep --seeds 1-3 --firms 2000 --out /tmp/sweep.json` (about 25 s an economy on one core).
@@ -52,7 +52,7 @@ Timings are from a 4-core Kaggle machine running four economies at once. Try a s
 What this shows, and what it doesn't: the checks find what they were written for and do not misfire on ordinary,
 lawful records at this size. The background economy is made up and built lawful, so this is not a measured
 accuracy on real data. One gap is known: ordinary customers of one supplier who all use one customs agent at list
-price would be flagged by R3.
+price would be flagged by R3 (worked through in [docs/LIMITS.md](docs/LIMITS.md)).
 
 ## Would the usual audit pick have found them?
 
@@ -71,6 +71,22 @@ firm's own bank lines and customs entries.
 The draws use their own seed (`usual-pick:<economy seed>`), never the world's. A hidden pattern counts as reached
 when the pick includes at least one of its firms. That is generous: auditing one firm on its own records does not
 show a link it left off its return. The result is counted next to the checks' 360 of 360.
+
+Result (the same Kaggle run, `results/sweep.json` → `summary.usualPick`; 640 firms picked by each way, 16 in each of 40
+economies):
+
+| Way of picking | Hidden patterns reached |
+|---|---|
+| Tracelink's nine checks | 360 of 360 |
+| Largest turnover | 0 of 360 |
+| Largest refund or input-credit claims | 0 of 360 |
+| Sector rotation | 5 of 360 (all of the pattern's firms in 1) |
+| Random draw | 8 of 360 (all of the pattern's firms in 2) |
+
+In these economies none of the firms behind the hidden patterns is among the largest by money received or by
+purchases, so picks by size pass them by; a draw reaches about what chance gives (16 of 2,000 firms). These are made-up economies; see
+[docs/LIMITS.md](docs/LIMITS.md), "What a flag does not tell you", for what the numbers can and cannot show, and two
+worked examples where the checks are wrong.
 
 ## Open the store with the relate CLI
 

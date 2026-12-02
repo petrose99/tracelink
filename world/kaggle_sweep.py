@@ -23,9 +23,11 @@ import tarfile
 import tempfile
 import time
 
+from world.sweep import SCHEMA
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SLUG = "tracelink-seed-sweep"
-FILES = ["world/generate.py", "world/scale.py", "world/sweep.py", "checks/__init__.py", "checks/run.py",
+FILES = ["world/generate.py", "world/scale.py", "world/sweep.py", "world/usualpick.py", "checks/__init__.py", "checks/run.py",
          *[f"checks/R{i}.cypher" for i in range(1, 10)]]
 KAGGLE = os.environ.get("KAGGLE_CLI") or shutil.which("kaggle") or "kaggle"
 
@@ -114,7 +116,7 @@ def fetch(out=ROOT / "results/sweep.json"):
             tail = logs[0].read_text()[-2000:] if logs else "(no log)"
             raise SystemExit(f"no sweep.json in the kernel output; log tail:\n{tail}")
         res = json.loads(src.read_text())
-        if res.get("schema") != "tracelink.sweep/1":
+        if res.get("schema") != SCHEMA:
             raise SystemExit("unexpected sweep.json")
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(res, indent=1) + "\n")

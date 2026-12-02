@@ -40,6 +40,10 @@ export function AboutPage() {
 
       <Payoff />
 
+      <UsualPick />
+
+      <Limits />
+
       <section className="card stack-sm" aria-labelledby="how-h">
         <h2 id="how-h">How it works</h2>
         <div className="grid-3">
@@ -170,3 +174,97 @@ function Payoff() {
   );
 }
 
+
+/** The usual ways of picking firms for audit, without linked records, given as many firms as the worklist. From results/sweep.json. */
+function UsualPick() {
+  const s = sweep.summary;
+  const perWorld = Math.round(s.firmsFlagged / s.worlds);
+  const rows: { label: string; how: string; reached: number }[] = [
+    { label: "Largest turnover", how: "the firms with the most money received into their own accounts", reached: s.usualPick.turnover.reached },
+    { label: "Largest refund or input-credit claims", how: "the firms with the most purchases: money paid out plus the customs value of imports", reached: s.usualPick.claims.reached },
+    { label: "Sector rotation", how: "this year's sector, drawn by lot; firms drawn at random within it", reached: s.usualPick.sector.reached },
+    { label: "Random draw", how: "firms drawn at random from the whole register", reached: s.usualPick.random.reached },
+  ];
+  return (
+    <section className="card stack-sm" aria-labelledby="usual-h">
+      <h2 id="usual-h">Compared with the usual audit pick</h2>
+      <p>
+        Would a tax office have found these firms without joining the records? In each of the {n(s.worlds)} economies, four common ways of
+        choosing firms for audit each picked {n(perWorld)} firms, as many as the worklist holds. Each looks at one firm's own records only. A
+        hidden pattern counts as reached if the pick includes any one of its firms, which is generous: auditing one firm on its own books does
+        not show a link it left off its return.
+      </p>
+      <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Hidden patterns reached by each way of picking">
+        <table>
+          <caption className="sr-only">Hidden patterns reached by each way of picking {n(perWorld)} firms per economy</caption>
+          <thead>
+            <tr>
+              <th scope="col">Way of picking</th>
+              <th scope="col" className="usual-how">How the firms are chosen</th>
+              <th scope="col" className="num">Hidden patterns reached</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Tracelink's nine checks<span className="usual-how-inline">firms linked by records they did not declare</span></th>
+              <td className="usual-how">firms linked by records they did not declare</td>
+              <td className="num"><strong>{n(s.caught)} of {n(s.planted)}</strong></td>
+            </tr>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}<span className="usual-how-inline">{r.how}</span></th>
+                <td className="usual-how">{r.how}</td>
+                <td className="num">{n(r.reached)} of {n(s.planted)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">
+        The four picks were written down before the run (README, "Would the usual audit pick have found them?"). In these economies none of the firms
+        behind the hidden patterns is among the largest by money received or by purchases, and a draw reaches about what chance gives.
+      </p>
+    </section>
+  );
+}
+
+/** What a flag cannot tell the officer, with the two worked examples from docs/LIMITS.md (python -m world.limits). */
+function Limits() {
+  return (
+    <section className="card stack-sm" aria-labelledby="limits-h">
+      <h2 id="limits-h">What a flag does not tell you</h2>
+      <p>
+        A flag is a question, not a finding. The numbers above show that the hidden patterns are found and that lawful firms in a background we
+        built are left alone. They cannot show accuracy on a real register, and the checks see only links some record holds. Two worked
+        examples:
+      </p>
+      <div className="grid-2">
+        <div className="panel stack-sm">
+          <h3>A lawful pair the checks would question</h3>
+          <p className="small">
+            Cobalt Foods and Gale Hardware, two unrelated firms, both buy steel racking from Northgate Metals at its list price through Portside
+            Clearing, the agent most importers at the port use. Check R3 flags them: same goods, same supplier, same agent, same price.
+          </p>
+          <p className="small">
+            <strong>What to do:</strong> confirm the supplier's published price and that the agent clears for many importers; if the firms share
+            nothing else, close the case with that reason.
+          </p>
+        </div>
+        <div className="panel stack-sm">
+          <h3>A hidden pattern the checks miss</h3>
+          <p className="small">
+            Rosa Lima directs Elm Minerals and Zephyr Pharma, which pay each other 278,722 XTS and declare nothing: R4 flags them. Put her brother
+            in as Zephyr Pharma's director and every payment stays the same, but no check fires. No record says they are family.
+          </p>
+          <p className="small">
+            <strong>What to do:</strong> keep tip-offs and the usual sources of cases; on an open case, look at the firm's largest counterparties
+            on the graph page.
+          </p>
+        </div>
+      </div>
+      <p className="small muted">
+        The full text is <span className="mono">docs/LIMITS.md</span>; both examples rebuild with <span className="mono">python -m world.limits</span>.
+      </p>
+    </section>
+  );
+}

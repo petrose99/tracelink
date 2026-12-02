@@ -549,3 +549,10 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 .morning { margin: 0; padding-left: 22px; display: grid; gap: 10px; max-width: 78ch; }
 .morning li { padding-left: 4px; }
 .morning li::marker { font-weight: 600; color: var(--ink-2); }
+.usual-pick tbody th[scope="row"] { text-transform: none; letter-spacing: 0; font: 600 13px/1.4 var(--sans); color: var(--ink); background: var(--surface); white-space: normal; border-bottom: 1px solid var(--line-2); padding: 10px 12px; vertical-align: top; }
+.usual-pick tbody tr:last-child th { border-bottom: 0; }
+.usual-how-inline { display: none; }
+@media (max-width: 640px) {
+  .usual-pick .usual-how { display: none; }
+  .usual-how-inline { display: block; font-weight: 400; color: var(--ink-2); margin-top: 2px; }
+}
