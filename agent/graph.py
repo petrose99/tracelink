@@ -171,10 +171,12 @@ class Graph:
             for r in self.rows("""UNWIND $ids AS i MATCH (p:Payment {id: i})-[:PAID_FROM]->(a:BankAccount)
                     MATCH (p)-[:PAID_TO]->(b:BankAccount)
                     OPTIONAL MATCH (x)-[:HOLDS]->(a) OPTIONAL MATCH (y)-[:HOLDS]->(b)
-                    RETURN i AS id, x.id AS fromId, x.label AS fromName, y.id AS toId, y.label AS toName""",
+                    RETURN i AS id, x.id AS fromId, x.label AS fromName, y.id AS toId, y.label AS toName,
+                           a.id AS fromAcc, b.id AS toAcc""",
                                {"ids": pays}):
                 out[r["id"]]["link"] = {"type": "PAID", "from": r["fromId"], "fromName": r["fromName"],
-                                        "to": r["toId"], "toName": r["toName"]}
+                                        "to": r["toId"], "toName": r["toName"], "fromAccount": r["fromAcc"],
+                                        "toAccount": r["toAcc"]}
         rest = [i for i in ids if i not in out]
         if rest:
             for r in self.rows("""UNWIND $ids AS i MATCH (a)-[r]->(b) WHERE r.sourcePk = i

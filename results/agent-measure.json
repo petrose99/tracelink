@@ -1,0 +1,1513 @@
+{
+ "date": "2026-12-02",
+ "store": "demo.rl",
+ "seed": 7,
+ "configured": {
+  "model": "gemma-4-31b-it",
+  "fallbacks": [
+   "gemini-3.5-flash-lite"
+  ]
+ },
+ "endpoint": "generativelanguage.googleapis.com",
+ "retryBudget": 10,
+ "summary": {
+  "firms": 22,
+  "answered": 22,
+  "notAnswered": 0,
+  "claims": 73,
+  "kept": 67,
+  "dropped": {
+   "unknownRecord": 0,
+   "noRecord": 0,
+   "wrongFact": 6
+  },
+  "models": [
+   "gemini-3.5-flash-lite"
+  ],
+  "modelAnswered": {
+   "gemini-3.5-flash-lite": 22
+  },
+  "case": {
+   "firms": 9,
+   "answered": 9,
+   "raisedQuestion": 8
+  },
+  "lookalike": {
+   "firms": 9,
+   "answered": 9,
+   "raisedQuestion": 0
+  },
+  "ordinary": {
+   "firms": 4,
+   "answered": 4,
+   "raisedQuestion": 0
+  },
+  "casesQuestioned": 8,
+  "wronglyQuestioned": 0
+ },
+ "firms": [
+  {
+   "tin": "NV-T-037",
+   "group": "case",
+   "check": "R1",
+   "answered": true,
+   "tries": 1,
+   "seconds": 3.4,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 5,
+   "claims": 4,
+   "facts": 5,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Fern Agri made payments totaling 177,222 XTS to foreign payee Juno Advisory, which are reported on its withholding tax returns but not declared as a related party.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Fern Agri made 4 outgoing payments totaling 177,222 XTS to foreign advisory firm Juno Advisory in jurisdiction XA.",
+     "refs": [
+      "PAY-00064",
+      "PAY-00063",
+      "PAY-00062",
+      "PAY-00061"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "Juno Advisory provided arms-length consulting services to Fern Agri, and the lack of declared related party status is due to independent ownership.",
+     "refs": [
+      "FP-junoadvisory"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "Please provide the underlying consulting agreements and invoices detailing the nature of services provided by Juno Advisory.",
+     "refs": [
+      "PAY-00064",
+      "PAY-00063",
+      "PAY-00062",
+      "PAY-00061",
+      "RET-00482"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Juno Advisory is included as a payee on Fern Agri's withholding tax return RET-00482, but is not declared as a related party alongside taxpayer NV-T-038.",
+     "refs": [
+      "RET-00482",
+      "FP-junoadvisory"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 177222
+      }
+     ],
+     "reason": "says 177,222 XTS; the checks' money floor is 100,000 XTS"
+    }
+   ],
+   "findings": 2,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-041",
+   "group": "case",
+   "check": "R2",
+   "answered": true,
+   "tries": 1,
+   "seconds": 30.1,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 6,
+   "claims": 3,
+   "facts": 2,
+   "kept": 3,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Quartz Pharma imported goods from its 60% foreign parent Atlas Holdings Ltd without declaring a related-party relationship. No tax or revenue figures appear on its 2025 returns.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Atlas Holdings Ltd owns 60% of Quartz Pharma and supplied goods worth 257,896 XTS across three customs declarations, but no related party was declared.",
+     "refs": [
+      "company-register:NV-T-041:FP-atlasholdingsltd",
+      "CUS-00025",
+      "CUS-00026",
+      "CUS-00027"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The omission of related party disclosures on customs filings was an administrative oversight by the clearing agents, and tax returns were submitted with zero values due to pending adjustments.",
+     "refs": [
+      "CUS-00025"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "Please clarify the ownership structure with Atlas Holdings Ltd and provide the documentation supporting the related-party disclosures and 2025 tax returns.",
+     "refs": [
+      "CUS-00025",
+      "CUS-00026",
+      "CUS-00027"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-043",
+   "group": "case",
+   "check": "R3",
+   "answered": true,
+   "tries": 1,
+   "seconds": 5.1,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 8,
+   "claims": 3,
+   "facts": 2,
+   "kept": 3,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Kite Motors (NV-T-043) is an active retail taxpayer directed by Hugo Quinn, filing regular tax returns and sharing customs clearing agent NV-A-002 with several other firms. It triggered a relationship check (R3) for importing identical goods (HS 6204.62) from Bluewater Supply Co through the same agent at matching unit prices as Acacia Agri.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Kite Motors shares customs clearing agent Swift Customs Services (NV-A-002) with multiple companies and matches Acacia Agri in importing HS 6204.62 from Bluewater Supply Co at matching unit values.",
+     "refs": [
+      "NV-A-002",
+      "CUS-00031",
+      "CUS-00032",
+      "NV-T-044"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The matching import parameters and shared agent reflect common industry supply chain routing via Swift Customs Services for standard retail goods.",
+     "refs": [
+      "CUS-00031",
+      "CUS-00032"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "Please provide commercial invoices and purchase contracts for imports CUS-00031 and CUS-00032 supplied by Bluewater Supply Co.",
+     "refs": [
+      "CUS-00031",
+      "CUS-00032"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-047",
+   "group": "case",
+   "check": "R4",
+   "answered": true,
+   "tries": 1,
+   "seconds": 3.9,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 3,
+   "claims": 3,
+   "facts": 6,
+   "kept": 3,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Elm Minerals is an active mining company sharing a common director with Zephyr Pharma, with whom it engaged in undeclared transactions totalling 278,722 XTS. These flows suggest unrecorded related-party dealings that require clarification.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Elm Minerals shares director Rosa Lima with Zephyr Pharma, and both companies conducted six bank payments between them amounting to 278,722 XTS without disclosing the relationship.",
+     "refs": [
+      "company-register:NV-T-047:NV-P-047",
+      "company-register:NV-T-048:NV-P-047",
+      "PAY-00077",
+      "PAY-00078",
+      "PAY-00079",
+      "PAY-00080",
+      "PAY-00081",
+      "PAY-00082"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The transactions between Elm Minerals and Zephyr Pharma represent commercial trade at arm's length, which would be substantiated by corresponding invoices and delivery records.",
+     "refs": [
+      "PAY-00077",
+      "PAY-00078",
+      "PAY-00079",
+      "PAY-00080",
+      "PAY-00081",
+      "PAY-00082"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "What is the commercial nature of the transactions between Elm Minerals and Zephyr Pharma, and why was the common directorship not disclosed as a related-party link?",
+     "refs": [
+      "company-register:NV-T-047:NV-P-047",
+      "company-register:NV-T-048:NV-P-047",
+      "PAY-00077",
+      "PAY-00078",
+      "PAY-00079",
+      "PAY-00080",
+      "PAY-00081",
+      "PAY-00082"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-051",
+   "group": "case",
+   "check": "R5",
+   "answered": true,
+   "tries": 1,
+   "seconds": 3.5,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 8,
+   "claims": 2,
+   "facts": 2,
+   "kept": 2,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Tamarind Agri shares its registered address at 7 Quarry Lane, Norvale with Saffron Packaging and engaged in five reciprocal bank payments totaling 230,869 XTS for services.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Tamarind Agri and Saffron Packaging share the address 7 Quarry Lane, Norvale and have conducted five bank transactions with each other totaling 230,869 XTS.",
+     "refs": [
+      "taxpayer-register:NV-T-051",
+      "taxpayer-register:NV-T-052",
+      "PAY-00089",
+      "PAY-00090",
+      "PAY-00091",
+      "PAY-00092",
+      "PAY-00093"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The shared address and mutual payments reflect standard commercial transactions and co-location arrangements between allied agricultural and packaging operations.",
+     "refs": [
+      "taxpayer-register:NV-T-051",
+      "taxpayer-register:NV-T-052"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-055",
+   "group": "case",
+   "check": "R6",
+   "answered": true,
+   "tries": 1,
+   "seconds": 3.0,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 6,
+   "claims": 4,
+   "facts": 6,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Delta Foods participates in a circular payment chain of 316,067 XTS involving Maple Foods and Yarrow Pharma over 24 days. The transactions are remitted as consulting fees.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Delta Foods paid 316,067 XTS to Maple Foods described as consulting.",
+     "refs": [
+      "PAY-00099"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Delta Foods received 309,746 XTS from Yarrow Pharma closing a circular flow loop.",
+     "refs": [
+      "PAY-00101"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The payments correspond to legitimate intercompany management consulting and advisory services delivered across the network.",
+     "refs": [
+      "PAY-00099",
+      "PAY-00101"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "What business services were provided and received in connection with the circular fund transfers between Delta Foods, Maple Foods, and Yarrow Pharma?",
+     "refs": [
+      "PAY-00099",
+      "PAY-00100",
+      "PAY-00101"
+     ]
+    }
+   ],
+   "findings": 2,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-061",
+   "group": "case",
+   "check": "R7",
+   "answered": true,
+   "tries": 1,
+   "seconds": 32.6,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 3,
+   "claims": 4,
+   "facts": 5,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Nimbus Trading operates as a retail taxpayer and triggered a pass-through check (R7) by receiving substantial funds from a foreign entity and immediately transferring almost the entirety abroad.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Nimbus Trading received 478,267 XTS from foreign counterparty Corvid Industrial across two incoming payments.",
+     "refs": [
+      "PAY-00107",
+      "PAY-00105"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Nimbus Trading transferred 472,528 XTS abroad to Fairhaven Textiles within ten days of receipt, retaining only 1.2% of the incoming funds.",
+     "refs": [
+      "PAY-00108",
+      "PAY-00106"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The transactions could represent acting as a purchasing or trading agent on behalf of international clients where margins or commissions are retained.",
+     "refs": [
+      "PAY-00107"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "What commercial contracts or agreements explain the rapid transfer of funds received from Corvid Industrial to Fairhaven Textiles?",
+     "refs": [
+      "PAY-00107",
+      "PAY-00108"
+     ]
+    }
+   ],
+   "findings": 2,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-063",
+   "group": "case",
+   "check": "R8",
+   "answered": true,
+   "tries": 1,
+   "seconds": 137.0,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 8,
+   "claims": 4,
+   "facts": 4,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Larch Packaging is a dormant manufacturing firm with 240,000 XTS in unpaid corporate income tax. It shares its director, Priya Torres, with a newly registered company, Pine Electrics.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Larch Packaging left 240,000 XTS unpaid on its 202412 corporate income tax assessment.",
+     "refs": [
+      "LED-00064"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Larch Packaging shares its director, Priya Torres, with Pine Electrics, which was registered shortly after Larch Packaging became dormant.",
+     "refs": [
+      "company-register:NV-T-063:NV-P-061",
+      "company-register:NV-T-064:NV-P-061"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The tax arrears of Larch Packaging may be settled through ongoing liquidation or asset realization.",
+     "refs": [
+      "LED-00064"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "How does the director intend to settle the remaining 240,000 XTS corporate income tax liability for Larch Packaging, and what is the relationship between the assets of Larch Packaging and Pine Electrics?",
+     "refs": [
+      "LED-00064",
+      "company-register:NV-T-063:NV-P-061",
+      "company-register:NV-T-064:NV-P-061"
+     ]
+    }
+   ],
+   "findings": 2,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-067",
+   "group": "case",
+   "check": "R9",
+   "answered": true,
+   "tries": 1,
+   "seconds": 27.6,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 14,
+   "claims": 4,
+   "facts": 4,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": true,
+   "saidSo": true,
+   "summaryText": "Pine Trading paid 622,379 XTS to Highmark Foods across three invoices that were declared at customs for a total value of 401,534 XTS, representing a 55% premium over the declared customs values.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Pine Trading paid 622,379 XTS in total for three import transactions with Highmark Foods.",
+     "refs": [
+      "PAY-00113",
+      "PAY-00114",
+      "PAY-00115"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The corresponding customs declarations for the same invoice numbers list a total customs value of 401,534 XTS.",
+     "refs": [
+      "CUS-00039",
+      "CUS-00040",
+      "CUS-00041"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The payments included freight, insurance, or other non-customable costs not captured in the basic customs value, as supported by the invoice amounts.",
+     "refs": [
+      "INV-00001"
+     ]
+    },
+    {
+     "section": "ask",
+     "text": "Why do the amounts paid to Highmark Foods significantly exceed the declared customs values for the same invoice numbers?",
+     "refs": [
+      "CUS-00039",
+      "CUS-00040",
+      "CUS-00041",
+      "PAY-00113",
+      "PAY-00114",
+      "PAY-00115",
+      "INV-00001",
+      "INV-00002",
+      "INV-00003"
+     ]
+    }
+   ],
+   "findings": 2,
+   "asks": 1
+  },
+  {
+   "tin": "NV-T-039",
+   "group": "lookalike",
+   "check": "R1",
+   "answered": true,
+   "tries": 1,
+   "seconds": 27.6,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 2,
+   "facts": 3,
+   "kept": 2,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Harbor Textiles is an active manufacturing taxpayer directed by Quinn Okafor, with clean relationship checks and standard filing history. Outbound payments total 219690 XTS to foreign counterparty Mosaic Trade.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Harbor Textiles made four outbound payments totaling 219690 XTS to foreign counterparty Mosaic Trade.",
+     "refs": [
+      "PAY-00069",
+      "PAY-00070",
+      "PAY-00071",
+      "PAY-00072"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The payments to Mosaic Trade represent ordinary commercial transactions for raw materials or services imported from abroad.",
+     "refs": [
+      "PAY-00069"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-042",
+   "group": "lookalike",
+   "check": "R2",
+   "answered": true,
+   "tries": 1,
+   "seconds": 8.8,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 4,
+   "facts": 5,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Raven Textiles (NV-T-042) is an active manufacturing company directed by Dara Haddad and 60% owned by foreign party Goldcrest Machinery. It regularly files VAT and CIT returns and holds account ACC-0050.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Raven Textiles is registered at 197 Garden Row, Norvale, with Dara Haddad as director and Goldcrest Machinery holding a 60% ownership stake.",
+     "refs": [
+      "company-register:NV-T-042:NV-P-042",
+      "company-register:NV-T-042:FP-goldcrestmachinery"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The taxpayer holds a bank account (ACC-0050) and has filed regular monthly VAT returns and annual CIT returns, such as return RET-00550.",
+     "refs": [
+      "bank-registry:ACC-0050",
+      "tax-returns:RET-00550"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Raven Textiles has recorded customs import declarations including CUS-00028, CUS-00029, and CUS-00030.",
+     "refs": [
+      "customs:CUS-00028",
+      "customs:CUS-00029",
+      "customs:CUS-00030"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The firm could explain that import declarations and shared agents reflect standard international trade operations, which can be verified against customs records.",
+     "refs": [
+      "customs:CUS-00029"
+     ]
+    }
+   ],
+   "findings": 3,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-045",
+   "group": "lookalike",
+   "check": "R3",
+   "answered": true,
+   "tries": 1,
+   "seconds": 4.1,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 4,
+   "facts": 4,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Nova Electrics is an active retail taxpayer directed by Zara Patel, sharing customs agent NV-A-002 with multiple other entities and showing two import declarations. No bank payments are recorded.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Nova Electrics is registered as an active retail company at 39 Mill Road, Norvale, directed by Zara Patel.",
+     "refs": [
+      "company-register:NV-T-045:NV-P-045",
+      "taxpayer-register:NV-T-045"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The company filed 13 tax returns (VAT and CIT) and maintains a bank account ACC-0055, with no recorded incoming or outgoing bank payments.",
+     "refs": [
+      "bank-registry:ACC-0055",
+      "tax-returns:RET-00589",
+      "tax-returns:RET-00588"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Nova Electrics has two recorded import declarations via customs agent NV-A-002 with customs values of 88,512 XTS and 120,569 XTS.",
+     "refs": [
+      "customs:CUS-00035",
+      "customs:CUS-00036"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The absence of bank payment records in our database could be due to transactions occurring through cash or unmonitored accounts, which would be verified by company bank statements.",
+     "refs": [
+      "bank-registry:ACC-0055"
+     ]
+    }
+   ],
+   "findings": 3,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-049",
+   "group": "lookalike",
+   "check": "R4",
+   "answered": true,
+   "tries": 1,
+   "seconds": 10.8,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 3,
+   "facts": 2,
+   "kept": 1,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 2
+   },
+   "droppedReasons": [
+    "says 13 returns; the line cites 2",
+    "says 6 payments; the line cites 2"
+   ],
+   "droppedLines": [
+    {
+     "section": "findings",
+     "text": "Umber Builders is registered as an active construction company and filed its required tax returns regularly.",
+     "refs": [
+      "taxpayer-register:NV-T-049",
+      "RET-00640",
+      "RET-00641"
+     ],
+     "facts": [
+      {
+       "kind": "count",
+       "n": 13,
+       "of": "returns"
+      }
+     ],
+     "reason": "says 13 returns; the line cites 2",
+     "kind": "wrongFact"
+    },
+    {
+     "section": "findings",
+     "text": "The company shares a common director, Nora Demir, with Orchid Textiles and has recorded bank transactions with them.",
+     "refs": [
+      "company-register:NV-T-049:NV-P-048",
+      "company-register:NV-T-050:NV-P-048",
+      "PAY-00087",
+      "PAY-00088"
+     ],
+     "facts": [
+      {
+       "kind": "count",
+       "n": 6,
+       "of": "payments"
+      }
+     ],
+     "reason": "says 6 payments; the line cites 2",
+     "kind": "wrongFact"
+    }
+   ],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Umber Builders is an active construction firm directed by Nora Demir that maintains regular tax filings and conducts transactions with a related entity, Orchid Textiles.",
+   "keptLines": [
+    {
+     "section": "may_say",
+     "text": "Transactions with Orchid Textiles represent normal inter-company trade or loan arrangements, supported by commercial invoices.",
+     "refs": [
+      "PAY-00087"
+     ]
+    }
+   ],
+   "findings": 0,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-053",
+   "group": "lookalike",
+   "check": "R5",
+   "answered": true,
+   "tries": 1,
+   "seconds": 3.4,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 8,
+   "claims": 2,
+   "facts": 3,
+   "kept": 2,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Zephyr Hardware is an active retail taxpayer directed by Grace Sethi, sharing an address and making ordinary commercial payments to Raven Builders.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Zephyr Hardware made 5 outgoing payments totaling 235,810 XTS to Raven Builders for services.",
+     "refs": [
+      "PAY-00094",
+      "PAY-00095",
+      "PAY-00096",
+      "PAY-00097",
+      "PAY-00098"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "Payments to Raven Builders were for building maintenance or contractor services at their shared business location, which can be verified by service contracts or invoices.",
+     "refs": [
+      "PAY-00098"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-058",
+   "group": "lookalike",
+   "check": "R6",
+   "answered": true,
+   "tries": 1,
+   "seconds": 4.4,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 3,
+   "facts": 3,
+   "kept": 3,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Wattle Hardware is an active retail taxpayer directed by Eli Osei, with clean filing and payment histories. No risk checks were triggered.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Wattle Hardware is an active retail company registered in February 2011, directed by Eli Osei and located at 9 Station Road, Norvale.",
+     "refs": [
+      "company-register:NV-T-058:NV-P-056",
+      "taxpayer-register:NV-T-058"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The company holds bank account ACC-0068 and recorded two bank payments: one outgoing to Upland Textiles and one incoming from Valley Agri.",
+     "refs": [
+      "ACC-0068",
+      "PAY-00102",
+      "PAY-00104"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Wattle Hardware has regularly filed its required tax returns and settled its tax ledger obligations.",
+     "refs": [
+      "LED-00058",
+      "RET-00758"
+     ]
+    }
+   ],
+   "findings": 3,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-062",
+   "group": "lookalike",
+   "check": "R7",
+   "answered": true,
+   "tries": 1,
+   "seconds": 27.6,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 3,
+   "facts": 3,
+   "kept": 3,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Delta Builders is an active construction taxpayer directed by Priya Quinn with ordinary trade payments and regular tax filings. No relationship checks have been triggered.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Delta Builders holds active bank account ACC-0074 and engaged in ordinary commercial transactions with Corvid Industrial and Fairhaven Textiles.",
+     "refs": [
+      "ACC-0074",
+      "PAY-00109",
+      "PAY-00110",
+      "PAY-00111",
+      "PAY-00112"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The taxpayer filed regular VAT and CIT returns and cleared its ledger balance for the 202512 period.",
+     "refs": [
+      "RET-00810",
+      "RET-00809",
+      "LED-00062"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The transactions represent standard business operations and trade receipts or supplier payments.",
+     "refs": [
+      "ACC-0074"
+     ]
+    }
+   ],
+   "findings": 2,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-065",
+   "group": "lookalike",
+   "check": "R8",
+   "answered": true,
+   "tries": 1,
+   "seconds": 6.2,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 9,
+   "claims": 4,
+   "facts": 2,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Jasper Packaging is a dormant manufacturing company directed by Zara Osei, sharing a director with Marula Electrics. It has filed periodic VAT returns and settled ledger assessments without bank payment records.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Jasper Packaging is registered as a dormant manufacturing company at 52 Mill Road, Norvale, and directed by Zara Osei.",
+     "refs": [
+      "company-register:NV-T-065:NV-P-062"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The company shares its director with Marula Electrics.",
+     "refs": [
+      "company-register:NV-T-065:NV-P-062",
+      "company-register:NV-T-066:NV-P-062"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "The dormant status and lack of bank transactions reflect a temporary halt in operations while corporate tax and VAT obligations are kept up to date.",
+     "refs": [
+      "LED-00066"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Jasper Packaging filed VAT returns for early 2025 and has fully paid its assessed ledger balances for CIT and VAT.",
+     "refs": [
+      "RET-00822",
+      "RET-00823",
+      "RET-00824",
+      "LED-00066",
+      "LED-00067"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 106000
+      }
+     ],
+     "reason": "says 106,000 XTS; the records show 26,000 XTS"
+    }
+   ],
+   "findings": 3,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-068",
+   "group": "lookalike",
+   "check": "R9",
+   "answered": true,
+   "tries": 1,
+   "seconds": 20.9,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 15,
+   "claims": 4,
+   "facts": 4,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Cedar Pharma imports goods via clearing agent Northbridge Forwarding and makes outward payments to Keystone Chemicals, with all tax returns filed up to December 2025.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Cedar Pharma imported goods across three customs declarations with total customs value of 391,632 XTS.",
+     "refs": [
+      "CUS-00042",
+      "CUS-00043",
+      "CUS-00044"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Cedar Pharma made three outward payments totaling 407,297 XTS to Keystone Chemicals.",
+     "refs": [
+      "PAY-00116",
+      "PAY-00117",
+      "PAY-00118"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Cedar Pharma filed 13 tax returns covering periods up to December 2025.",
+     "refs": [
+      "RET-00846",
+      "RET-00847",
+      "RET-00848",
+      "RET-00849",
+      "RET-00850",
+      "RET-00851",
+      "RET-00852",
+      "RET-00853",
+      "RET-00854",
+      "RET-00855",
+      "RET-00856",
+      "RET-00857",
+      "RET-00858"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "Discrepancies between customs values and invoice amounts can be explained by shipping, insurance, and currency conversion adjustments.",
+     "refs": [
+      "CUS-00042"
+     ]
+    }
+   ],
+   "findings": 3,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-004",
+   "group": "ordinary",
+   "check": null,
+   "answered": true,
+   "tries": 1,
+   "seconds": 31.8,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 4,
+   "facts": 6,
+   "kept": 2,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 2
+   },
+   "droppedReasons": [
+    "says 50,000 XTS; the checks' money floor is 100,000 XTS",
+    "says 47,991 XTS; the 5 cited payments total 61,621 XTS"
+   ],
+   "droppedLines": [
+    {
+     "section": "findings",
+     "text": "Juniper Logistics filed its regular monthly VAT and CIT returns through period 202512.",
+     "refs": [
+      "RET-00051",
+      "RET-00052"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 50000
+      },
+      {
+       "kind": "date",
+       "date": "2026-01-15"
+      }
+     ],
+     "reason": "says 50,000 XTS; the checks' money floor is 100,000 XTS",
+     "kind": "wrongFact"
+    },
+    {
+     "section": "findings",
+     "text": "The company holds a bank account at Norvale Bank and has recorded standard inbound and outbound commercial payments.",
+     "refs": [
+      "ACC-0004",
+      "PAY-00004",
+      "PAY-00011",
+      "PAY-00035",
+      "PAY-00049",
+      "PAY-00054"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 47991
+      },
+      {
+       "kind": "count",
+       "n": 5,
+       "of": "payments"
+      }
+     ],
+     "reason": "says 47,991 XTS; the 5 cited payments total 61,621 XTS",
+     "kind": "wrongFact"
+    }
+   ],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Juniper Logistics is an active transport firm directed by Ines Reyes that regularly files its tax returns and maintains clean compliance checks. Its operations include customs declarations shared via agent NV-A-004 and routine business bank payments.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Customs records show import declaration CUS-00003 associated with agent NV-A-004.",
+     "refs": [
+      "CUS-00003"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "Shared customs agents like NV-A-004 handle logistics filings for multiple clients concurrently in the ordinary course of transport business.",
+     "refs": [
+      "CUS-00003"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-010",
+   "group": "ordinary",
+   "check": null,
+   "answered": true,
+   "tries": 1,
+   "seconds": 17.3,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 5,
+   "facts": 8,
+   "kept": 4,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 1
+   },
+   "droppedReasons": [
+    "says 13 returns; the line cites 2"
+   ],
+   "droppedLines": [
+    {
+     "section": "findings",
+     "text": "The taxpayer filed its required CIT and VAT returns up to period 202512.",
+     "refs": [
+      "RET-00130",
+      "RET-00129"
+     ],
+     "facts": [
+      {
+       "kind": "count",
+       "n": 13,
+       "of": "returns"
+      }
+     ],
+     "reason": "says 13 returns; the line cites 2",
+     "kind": "wrongFact"
+    }
+   ],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Sable Foods is an active food sector taxpayer directed by Omar Lim, showing regular tax filings and ordinary bank and customs activity. Relationship checks find no compliance hits.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Sable Foods is registered in the food sector, directed by Omar Lim, and operates from Unit 4, Norvale Business Park.",
+     "refs": [
+      "taxpayer-register:NV-T-010",
+      "company-register:NV-T-010:NV-P-010"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Bank account ACC-0010 recorded incoming payment PAY-00030 of 8471 XTS from Harbor Packaging and outgoing payment PAY-00003 of 3250 XTS to Rowan Minerals.",
+     "refs": [
+      "ACC-0010",
+      "PAY-00030",
+      "PAY-00003"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "Customs declarations CUS-00007, CUS-00008, and CUS-00009 were recorded via customs agent NV-A-002, sharing the agent with several other local firms.",
+     "refs": [
+      "CUS-00007",
+      "CUS-00008",
+      "CUS-00009"
+     ]
+    },
+    {
+     "section": "may_say",
+     "text": "Shared address and shared customs agent arrangements are standard business park and logistics practices.",
+     "refs": [
+      "taxpayer-register:NV-T-010",
+      "CUS-00009"
+     ]
+    }
+   ],
+   "findings": 3,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-021",
+   "group": "ordinary",
+   "check": null,
+   "answered": true,
+   "tries": 1,
+   "seconds": 5.0,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 2,
+   "facts": 3,
+   "kept": 2,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "droppedReasons": [],
+   "droppedLines": [],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Falcon Pharma is an active health sector taxpayer directed by Wanjiru Reyes, showing normal banking transactions with various local entities and no flags from compliance checks.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Falcon Pharma is registered as an active health sector company directed by Wanjiru Reyes.",
+     "refs": [
+      "company-register:NV-T-021:NV-P-021"
+     ]
+    },
+    {
+     "section": "findings",
+     "text": "The taxpayer engaged in incoming and outgoing bank payments with multiple counterparties totalling 121,947 XTS.",
+     "refs": [
+      "PAY-00024",
+      "PAY-00017",
+      "PAY-00021",
+      "PAY-00005",
+      "PAY-00040",
+      "PAY-00031",
+      "PAY-00059"
+     ]
+    }
+   ],
+   "findings": 2,
+   "asks": 0
+  },
+  {
+   "tin": "NV-T-026",
+   "group": "ordinary",
+   "check": null,
+   "answered": true,
+   "tries": 1,
+   "seconds": 31.9,
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "toolCalls": 4,
+   "claims": 2,
+   "facts": 3,
+   "kept": 1,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 1
+   },
+   "droppedReasons": [
+    "says 13 returns; the line cites 2"
+   ],
+   "droppedLines": [
+    {
+     "section": "findings",
+     "text": "The company maintains regular tax filings, including VAT and CIT returns through December 2025.",
+     "refs": [
+      "RET-00338",
+      "RET-00337"
+     ],
+     "facts": [
+      {
+       "kind": "count",
+       "n": 13,
+       "of": "returns"
+      }
+     ],
+     "reason": "says 13 returns; the line cites 2",
+     "kind": "wrongFact"
+    }
+   ],
+   "raisesQuestion": false,
+   "saidSo": true,
+   "summaryText": "Rowan Minerals is an active mining company directed by Femi Duarte, with regular tax filings and three incoming payments from local commercial entities. No relationship check hits or compliance flags were identified.",
+   "keptLines": [
+    {
+     "section": "findings",
+     "text": "Rowan Minerals received incoming bank payments totaling 38,134 XTS from three local taxpayers.",
+     "refs": [
+      "PAY-00046",
+      "PAY-00055",
+      "PAY-00003"
+     ]
+    }
+   ],
+   "findings": 1,
+   "asks": 0
+  }
+ ],
+ "rescored": "2026-12-02",
+ "run": 4,
+ "rescoredNote": "Run 4's lines checked again, without the model, by the checker after all five fixes (python -m agent.measure --rescore).",
+ "earlierRuns": [
+  {
+   "run": 1,
+   "checker": "before the five checker fixes",
+   "answered": 21,
+   "firms": 22,
+   "claims": 71,
+   "kept": 67,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 4
+   },
+   "casesQuestioned": "9 of 9",
+   "wronglyQuestioned": "0 of 12"
+  },
+  {
+   "run": 2,
+   "checker": "after fix 1 (bank accounts)",
+   "answered": 22,
+   "firms": 22,
+   "claims": 79,
+   "kept": 73,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 6
+   },
+   "casesQuestioned": "9 of 9",
+   "wronglyQuestioned": "0 of 13"
+  },
+  {
+   "run": 3,
+   "checker": "after fix 2 (return period)",
+   "answered": 22,
+   "firms": 22,
+   "claims": 77,
+   "kept": 71,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 6
+   },
+   "casesQuestioned": "8 of 9",
+   "wronglyQuestioned": "1 of 13"
+  },
+  {
+   "run": 5,
+   "checker": "after all five fixes; stopped by the key's daily quota (HTTP 429) after 7 briefs",
+   "answered": 7,
+   "firms": 22,
+   "claims": 25,
+   "kept": 25,
+   "dropped": {
+    "unknownRecord": 0,
+    "noRecord": 0,
+    "wrongFact": 0
+   },
+   "casesQuestioned": "6 of 7",
+   "wronglyQuestioned": "0 of 0"
+  }
+ ]
+}

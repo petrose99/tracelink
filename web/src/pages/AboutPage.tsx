@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { GLOSSARY } from "../checks";
 import sweep from "../../../results/sweep.json";
+import measured from "../../../results/agent-measure.json";
 
 const n = (x: number) => x.toLocaleString("en-GB");
 const ms = (s: number) => `${n(Math.round(s * 1000))} ms`;
@@ -41,6 +42,8 @@ export function AboutPage() {
       <Payoff />
 
       <UsualPick />
+
+      <AgentMeasure />
 
       <Limits />
 
@@ -223,6 +226,86 @@ function UsualPick() {
       <p className="small muted">
         The four picks were written down before the run (README, "Would the usual audit pick have found them?"). In these economies none of the firms
         behind the hidden patterns is among the largest by money received or by purchases, and a draw reaches about what chance gives.
+      </p>
+    </section>
+  );
+}
+
+/** One measured run of the live case agent on the demo world. Numbers from results/agent-measure.json (python -m agent.measure). */
+function AgentMeasure() {
+  const s = measured.summary;
+  const d = s.dropped;
+  const removed = d.unknownRecord + d.noRecord + d.wrongFact;
+  const quiet = s.lookalike.answered + s.ordinary.answered;
+  const runs = measured.earlierRuns.filter((r) => r.run < measured.run).map((r) => r.casesQuestioned.split(" ")[0]).concat([String(s.case.raisedQuestion)]);
+  const wrong = measured.earlierRuns.filter((r) => r.run < measured.run).map((r) => r.wronglyQuestioned.split(" ")[0]).concat([String(s.wronglyQuestioned)]);
+  const date = new Date(measured.date + "T12:00:00Z").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const models = Object.entries(s.modelAnswered).map(([m, k]) => `${m} (${n(k as number)} brief${k === 1 ? "" : "s"})`).join(" and ");
+  const rows = [
+    { label: "Planted cases", what: "firms behind the nine hidden patterns", g: s.case, good: "a question is right" },
+    { label: "Lookalikes", what: "the same pattern, but declared or within lawful bounds", g: s.lookalike, good: "a question is wrong" },
+    { label: "Ordinary firms", what: "no check flags them", g: s.ordinary, good: "a question is wrong" },
+  ];
+  return (
+    <section className="card stack-sm" aria-labelledby="measure-h">
+      <h2 id="measure-h">How the case agent did</h2>
+      <p>
+        The checks are measured above; the agent that drafts the brief is measured here. On {date} it briefed {n(s.answered)} firms of the
+        demo, one brief each: the {n(s.case.answered)} planted cases (firms behind the hidden patterns), their {n(s.lookalike.answered)} lookalikes and {n(s.ordinary.answered)}{" "}
+        ordinary firms. Every line it wrote went through the same record and fact check as on the case page.
+      </p>
+      <div className="card strip" role="list" aria-label="The agent's claims">
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.claims)}</span>
+          <span className="metric-label">claims written</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.kept)}</span>
+          <span className="metric-label">kept: every record exists and every fact matches</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(removed)}</span>
+          <span className="metric-label">
+            removed before the officer saw them: {n(d.unknownRecord)} cited a record that is not there, {n(d.wrongFact)} had a wrong fact
+            {d.noRecord ? `, ${n(d.noRecord)} cited nothing` : ""}
+          </span>
+        </div>
+      </div>
+      <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Which firms the agent put a question to">
+        <table>
+          <caption className="sr-only">Firms the agent said had something to explain, by kind of firm</caption>
+          <thead>
+            <tr>
+              <th scope="col">Firms briefed</th>
+              <th scope="col" className="usual-how">What they are</th>
+              <th scope="col" className="num">Agent raises a question</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}<span className="usual-how-inline">{r.what}</span></th>
+                <td className="usual-how">{r.what}</td>
+                <td className="num">{n(r.g.raisedQuestion)} of {n(r.g.answered)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        {s.wronglyQuestioned === 0
+          ? `It put no question to any of the ${n(quiet)} lookalike or ordinary firms. `
+          : `It put a question to ${n(s.wronglyQuestioned)} of the ${n(quiet)} lookalike or ordinary firms. `}
+        {s.case.raisedQuestion < s.case.answered &&
+          "The planted case it let pass is two firms at one address that pay each other: the brief lists the shared address and every payment, with their records, and then calls it ordinary trade. "}
+        The officer reads the records either way; that is why a brief is a draft.
+      </p>
+      <p className="small muted">
+        These are run {n(measured.run)}'s {n(s.firms)} briefs, checked again after five fixes to the checker (each fix restored a line the agent had
+        right). The configured model, Gemma 4 31B, was busy every time, so {models} answered. A small sample: one made-up world, built the
+        same way each time. A language model does not answer the same way twice: in runs 1 to {n(measured.run)} it questioned {runs.join(", ")} of
+        the 9 planted cases, and wrongly questioned {wrong.join(", ")} lookalike or ordinary firms. Run it with your own key:{" "}
+        <span className="mono">python -m agent.measure</span> (README, "How the case agent did").
       </p>
     </section>
   );

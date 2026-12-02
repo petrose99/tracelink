@@ -68,6 +68,47 @@ def test_wrong_party_is_dropped(g):
                                     "Elm Minerals to Zephyr Pharma")
 
 
+def test_payer_and_payee_by_bank_account(g):
+    """Found by the 4x measure: the agent named the payer and payee by their bank accounts, which is right."""
+    kept, _ = one(g, {"text": "ACC-0057 paid ACC-0058.", "refs": [P78],
+                      "facts": [{"kind": "paid", "from": "ACC-0057", "to": "ACC-0058"}]})
+    assert kept
+    kept, dropped = one(g, {"text": "ACC-0058 paid ACC-0057.", "refs": [P78],
+                            "facts": [{"kind": "paid", "from": "ACC-0058", "to": "ACC-0057"}]})
+    assert not kept and "go from Elm Minerals to Zephyr Pharma" in dropped[0]["reason"]
+
+
+def test_return_period_end_is_a_date_of_the_return(g):
+    """Found by the 4x measure: "the return for the period ending 2025-12-31" cites a return filed 2026-01-15."""
+    kept, _ = one(g, {"text": "Its CIT return for the period ending 2025-12-31 was filed on 2026-01-15.",
+                      "refs": ["RET-00013"]})
+    assert kept
+    kept, dropped = one(g, {"text": "Its CIT return for the period ending 2025-11-30.", "refs": ["RET-00013"]})
+    assert not kept and dropped[0]["reason"].startswith("says 2025-11-30")
+
+
+def test_source_row_brings_its_record(g):
+    """Found by the 4x measure: citing customs:CUS-00035 (the source row behind the declaration's links) checks the
+    amount against declaration CUS-00035 itself."""
+    v = g.cards(["CUS-00035"])["CUS-00035"]["values"]["customsValue"]
+    kept, _ = one(g, {"text": f"Imported goods worth {v:,.0f} XTS.", "refs": ["customs:CUS-00035"]})
+    assert kept
+    kept, dropped = one(g, {"text": "Imported goods worth 900,000 XTS.", "refs": ["customs:CUS-00035"]})
+    assert not kept and "900,000" in dropped[0]["reason"]
+
+
+def test_return_payee_amount_and_ledger_totals(g):
+    """Found by the 4x measure: a withholding return reports what it paid each payee (on its link), and two ledger
+    entries' assessments add up; both were right and both were dropped by the old checker."""
+    kept, _ = one(g, {"text": "Its withholding return lists Juno Advisory as a payee for 177,222 XTS.",
+                      "refs": ["RET-00482", "FP-junoadvisory"]})
+    assert kept
+    kept, _ = one(g, {"text": "It has paid its assessed balances of 106,000 XTS in full.", "refs": ["LED-00066", "LED-00067"]})
+    assert kept
+    kept, dropped = one(g, {"text": "It paid 150,000 XTS.", "refs": ["LED-00066", "LED-00067"]})
+    assert not kept and "150,000" in dropped[0]["reason"]
+
+
 def test_reversed_direction_is_dropped(g):
     kept, dropped = one(g, {"text": "Zephyr paid Elm.", "refs": [P78],
                             "facts": [{"kind": "paid", "from": "NV-T-048", "to": "NV-T-047"}]})

@@ -53,13 +53,16 @@ Rules:
 
 When you are done, reply with JSON only, no prose around it. Three parts, and every line cites records:
 {"summary": "two sentences at most",
+ "raises_question": true or false,
  "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."], "facts": [{"kind": "..."}]}],
  "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"],
               "facts": []}],
  "ask": [{"question": "a question to put to the firm", "documents": ["a document to request"], "refs": ["id"],
           "facts": []}]}
 `may_say` lines are possibilities, not findings. `ask` lines go into an information request to the firm, so each one
-names the records it is about. A line citing a record a tool did not return is removed before the officer sees it."""
+names the records it is about. `raises_question` is true only when the records leave something the firm must
+explain (a link it did not declare, money that does not add up); false when every link is declared or ordinary
+trade, and then `ask` may be empty. A line citing a record a tool did not return is removed before the officer sees it."""
 
 
 def tool_specs():
@@ -216,7 +219,9 @@ def llm_run(g, user, cfg, log=None):
 
 def done(g, msg, cfg, steps):
     out = verify(g, parse_final(msg.get("content")))
-    return {"summary": str(out.get("summary") or ""), "findings": out["findings"], "may_say": out["may_say"],
+    rq = out.get("raises_question")
+    return {"summary": str(out.get("summary") or ""), "raisesQuestion": rq if isinstance(rq, bool) else None,
+            "findings": out["findings"], "may_say": out["may_say"],
             "ask": out["ask"], "dropped": out["dropped"], "checked": out["checked"], "demo": out["demo"],
             "next_steps": [str(x) for x in out.get("next_steps") or []],
             "mode": "agent", "model": cfg["model"], "tried": cfg.get("tried", []), "steps": steps}
@@ -226,7 +231,8 @@ def offline(g, tin):
     """The briefing without a language model: the check hits and the direct connections, each with its records."""
     t = g.taxpayer(tin)
     if "error" in t:
-        return {"summary": t["error"], "findings": [], "may_say": [], "ask": [], "dropped": [], "next_steps": [],
+        return {"summary": t["error"], "raisesQuestion": False, "findings": [], "may_say": [], "ask": [], "dropped": [],
+                "next_steps": [],
                 "checked": {"claims": 0, "facts": 0, "kept": 0}, "demo": None, "mode": "offline",
                 "model": None, "tried": [], "steps": []}
     name = t["taxpayer"]["label"]
@@ -245,8 +251,7 @@ def offline(g, tin):
                if n else f"{name} ({tin}): no relationship check fired.")
     may_say, ask = parts(g, tin, hits)
     return {**verify(g, {"summary": summary, "findings": findings, "may_say": may_say, "ask": ask, "next_steps": []}),
-            "mode": "offline",
-            "model": None, "tried": [], "steps": []}
+            "raisesQuestion": n > 0, "mode": "offline", "model": None, "tried": [], "steps": []}
 
 
 def brief(g, tin, question=None, log=None):
