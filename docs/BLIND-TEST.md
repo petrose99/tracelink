@@ -104,3 +104,68 @@ A score below 100% is expected. The point of the test is to see where the checks
   and per check), with the plant script, and on the About page and README as the blind result. The self-test figure
   (the demo's planted cases found in all 40 economies) is shown at most once, labelled as a self-test.
 - The data stays synthetic: no open tax, customs or bank data of this kind exists.
+
+## Blind run 2, written down before its plants exist (3 Dec 2026)
+
+Blind run 1 (seeds 201–205, `results/blind.json`) caught 55 of 100 schemes and wrongly questioned 9 of 100 lawful
+lookalikes, all of them importers buying from one supplier through one agent. Under the rules above, the checks were
+then changed and are graded again only on **new plants**. The changes used only run 1's per-family explanation of
+each miss (the `explained` sentences in `results/blind.json`) and an officer's reasoning about what the arrangement
+looks like; the run-1 plant script was not used to shape them. They were committed (fe66de9) before this
+section, and this section is committed on its own before any run-2 plant exists.
+
+### What changed in the checks
+
+| Check | Run 1 | Run 2 |
+|---|---|---|
+| R2 | a foreign owner that ships goods in through customs | a foreign owner that ships goods in **or is paid by the firm** (fees, royalties, charges), together at least the floor |
+| R3 | same agent, supplier, goods and price | the same, **unless a third importer pays that supplier the same price** for the same goods (then it is a list price) |
+| R4 | one person on the register of both firms | the same, **or two register entries whose names are one slip of the pen apart** (a letter dropped, doubled, added or two letters swapped, in a name part of five letters or more), said as "perhaps one person entered twice" |
+| R6 | a ring of exactly three local firms, 90 days | a ring of **three to five** accounts, **one may be abroad**, at least two local firms, at most 45 days between legs and 120 days in all |
+| R7 | one firm passes money from abroad to abroad, keeping under 2% | the same, **or the money passes through one or two more local firms** first, each step within 10 days, each keeping under 2% |
+| R8 | the new firm registered after the old firm's last return, at least the floor unpaid | the new firm registered **within 6 months before or after** the last return, **at least half the floor** unpaid |
+| R9 | payments matched to imports by the invoice number quoted on them | **everything the importer paid that supplier** in the year against the customs value of everything that supplier sent it, invoice number quoted or not |
+| R1, R5 | — | unchanged |
+| F10 | no check | still no check |
+
+The checks as they were for run 1 are kept in `checks/run1/`.
+
+### What stays the same
+
+The ten families and their lawful lookalikes (the table above, given to the planter word for word), the planter's
+isolation (a fresh session in a scratch copy holding only the world generator with the demo's planted cases taken
+out; it never sees the checks, the tests, the results, this page, run 1's plant script or answer key), two schemes and
+two lookalikes per family per world, `--firms 2000`, the grading rule, and the rules after the run.
+
+### New
+
+- **Seeds 301, 302, 303, 304, 305.** Unused so far (the self-test sweep used 1–40, run 1 used 201–205, the tests
+  7, 11 and 23).
+- **A new planter**: a different fresh session from run 1's, writing `world/blind/plants_b.py` and its own sealed key
+  (only the key's sha256 is committed before any check runs).
+- **The same plants graded twice**: by the checks in use and by the run-1 checks (`checks/run1/`). The difference
+  is what the changes did on plants neither set of checks was written against.
+- **Reported as it comes out**, even if worse than run 1. The checks are not changed on run 2's plants; a further
+  change would need a run 3 under the same rules.
+
+### The prediction, made now
+
+| Family | Check expected to catch it | Schemes caught (of 10) | Lookalikes wrongly flagged (of 10) |
+|---|---|---|---|
+| F1 Foreign owner, undeclared | R2 | 6–10 | 0–2 |
+| F2 Common control, undeclared | R4 | 6–10 | 0–2 |
+| F3 Fees to a related party abroad | R1 | 5–10 | 0–2 |
+| F4 Shared premises or bank account | R5 | 5–10 | 1–7 |
+| F5 Money going round | R6 | 4–9 | 0–4 |
+| F6 Through a firm and out again | R7 | 4–9 | 1–6 |
+| F7 Successor firm | R8 | 4–9 | 0–3 |
+| F8 Customs value below what was paid | R9 | 5–9 | 0–5 |
+| F9 Importers moving together | R3 | 3–8 | 1–6 |
+| F10 Split invoices | none | 0–3 | 0–1 |
+| **All, checks in use** | | **55–85 of 100** | **5–35 of 100** |
+| **All, run-1 checks on the same plants** | | **35–70 of 100** | **5–40 of 100** |
+
+- **Ordinary flags:** 0–3 over the five worlds. The 40-economy self-test after the changes had
+  2 ordinary flags (run 1's checks: 0), both R4: two different people whose names are one typo apart and whose firms trade (`results/sweep-after-fixes.json`, seeds 6 and 17).
+- **The demo's self-planted cases:** all 9 caught in each world and their lookalikes left alone (the 40-economy
+  self-test after the changes: 360 of 360, lookalikes 0 of 360).
