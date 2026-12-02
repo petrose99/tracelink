@@ -653,12 +653,13 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
           ...(n.ref ? [["Case reference", <span className="mono" key="r">{n.ref}</span>] as [string, ReactNode]] : []),
           ["Kind", n.seed ? "This case" : kindOfNode(n)],
           ...(n.country ? [["Country", n.country] as [string, ReactNode]] : []),
-          ...(n.count != null ? [["Other taxpayers linked", hub ?? String(n.count)] as [string, ReactNode]] : []),
+          ...(n.count != null ? [[n.kind === "account" ? "Other holders" : n.kind === "address" ? "Other firms registered here" : n.kind === "person" ? "Other firms directed" : "Other taxpayers linked", hub ?? String(n.count)] as [string, ReactNode]] : []),
           ...(n.group.length ? [["Group case", n.group.join(", ")] as [string, ReactNode]] : []),
           ["Lines", String(lines.length)],
         ]} />
         <p className="small">{nodeAbout(n, hub)}</p>
-        {dealsWith(n) && <DealingsPanel n={n} me={me} onDraw={actions.drawDealings ? (a) => actions.drawDealings!(n.key, a) : undefined} />}
+        {dealsWith(n) && <DealingsPanel n={n} me={me} drawn={(id) => d.nodes.some((m) => graphId(m.key) === id)}
+          onDraw={actions.drawDealings ? (a) => actions.drawDealings!(n.key, a) : undefined} />}
         {opens(n) ? <NodeGraph n={n} expandBy={actions.expandBy} /> : !n.hub && !more && <p className="small">This dot {CLOSED}.</p>}
         {lines.length > 0 && (
           <ul className="plain small">
@@ -737,13 +738,19 @@ export function whenText(e: DrawEdge): string {
   return "";
 }
 
+/** What a count of 0 means for a shared thing, in register terms only: payments into an account do not share it
+ * ("Who else does it deal with?" lists those). */
+const ALONE: Partial<Record<DrawNode["kind"], string>> = {
+  account: " (no other holder)", address: " (no other firm registered here)", person: " (directs no other firm)",
+};
+
 function nodeAbout(n: DrawNode, hub: string | null): string {
   const where = n.country && n.country !== "LS" ? ` (${n.country})` : "";
   if (n.seed) return "The firm this case is about.";
   if (hub) return `${kindOfNode(n)}${where} shared by ${hub}. Shared by so many that on its own it says little, so it is counted, not opened.`;
   const group = n.group.length ? ` It is in this firm's group case (${n.group.join(", ")}).` : "";
   if (n.kind === "firm") return `Another firm.${group}`;
-  const others = n.count == null ? "" : n.count === 0 ? ", held by this firm only" : n.count === 1 ? ", also linked to 1 other taxpayer" : `, also linked to ${n.count} other taxpayers`;
+  const others = n.count == null ? "" : n.count === 0 ? (ALONE[n.kind] ? `, ${ALONE[n.kind]!.slice(2, -1)}` : "") : n.count === 1 ? ", also linked to 1 other taxpayer" : `, also linked to ${n.count} other taxpayers`;
   return `${kindOfNode(n)}${where}${others}.${group}`;
 }
 
@@ -795,7 +802,7 @@ function RelTableBody({ d, part, sel, onSelect, interactive }: {
     const n = byKey.get(k);
     if (!n) return "?";
     if (n.seed) return "This case";
-    const about = n.kind === "firm" ? "" : n.hub ? "" : n.count === 0 ? " (this firm only)" : "";
+    const about = n.kind === "firm" ? "" : n.hub ? "" : n.count === 0 ? ALONE[n.kind] ?? "" : "";
     return `${nodeText(n)}${about}`;
   };
   const end = (k: string) => {

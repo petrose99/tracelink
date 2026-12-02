@@ -208,9 +208,7 @@ async function firstPicture(): Promise<[GraphAnswer<Drawing>, string | null]> {
   });
   const name = (ref: string) => d.nodes.find((n) => n.ref === ref)?.label ?? ref;
   const who = members.map((m) => `${name(m)} (${m})`).join(" and ");
-  const firms = d.nodes.filter((n) => n.kind === "firm" && !n.seed).length;
-  const it = members.length > 1 ? "them" : "it";
-  const words = `Top of today's worklist: ${who}, highlighted. Around ${it}: the people, address, accounts and parties abroad on ${members.length > 1 ? "their" : "its"} records; one step further, the other firms those deal with (${firms === 1 ? "1 firm" : `${firms} firms`}${more ? `, ${more} more not drawn` : ""}). Pick a dot and press “Who else does it deal with?”, or search or type Cypher to draw something else.`;
+  const words = `Top of today's worklist: ${who}, highlighted, with the parties on ${members.length > 1 ? "their" : "its"} records and the other firms those deal with (two steps out${more ? `; ${more} more not drawn` : ""}). Pick a dot, then “Who else does it deal with?”.`;
   return [{ state: "ok", data: { ...d, total: d.edges.length } }, words];
 }
 
@@ -580,11 +578,12 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
     </div>
   );
   // A query that draws several unconnected groups: name each, so a newcomer does not read them as one picture (4u).
-  const groups = useMemo(() => (qbase ? drawnGroups(nodes, edges) : []), [qbase, nodes, edges]);
+  // On the graph page any drawing counts (a search pick can start a second group); on a case page only a query's.
+  const groups = useMemo(() => (qbase || withCypher ? drawnGroups(nodes, edges) : []), [qbase, withCypher, nodes, edges]);
   const GROUPS_SHOWN = 6;
   const groupList = groups.length > 1 && (
     <div className="rel-groups stack-sm">
-      <p className="small"><strong>{groups.length} separate groups</strong>: each is one pattern; firms in different groups are not linked.</p>
+      <p className="small"><strong>{groups.length} separate groups</strong>: nothing drawn links one group to another, so firms in different groups are not linked here.</p>
       <ul className="plain small">
         {groups.slice(0, GROUPS_SHOWN).map((g) => (
           <li key={g.nodes[0]}>
@@ -595,10 +594,11 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
       </ul>
     </div>
   );
-  const firstCaption = caption && !qbase && <p className="small rel-caption">{caption}</p>;
+  // The first picture's caption holds only while the drawing is that picture.
+  const firstCaption = caption && !qbase && !added.nodes.length && <p className="small rel-caption">{phone ? caption.replace(/, highlighted, with the parties.*\)\./, " in purple, and who it deals with, two steps out.") : caption}</p>;
   return (
     <div className="stack-sm" onKeyDown={onKey}>
-      {queryBar}{toolbar}{firstCaption}{groupList}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}
+      {queryBar}{firstCaption}{toolbar}{groupList}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}
       {note && <p className="note-line" aria-hidden="true">{note}</p>}
       {(next || notYet > 0 || d.capped) && (
         <p className="small">

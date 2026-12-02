@@ -116,8 +116,8 @@ export function App() {
             <div className="stack-sm">
               <h1 id="graph-page-h">Graph</h1>
               <p className="lede">
-                Ask the Relate store yourself. Type Cypher or pick an example, search for a firm, person or record, and
-                double-click a dot to open its links. {isStaticSite ? "Relate runs here in your browser on a copy of the store; a query that would change it is refused and the copy is reloaded." : "The store is opened read-only, so nothing here can change it."}
+                Ask the Relate store yourself: search for a firm, person or record, or type Cypher. Pick a dot to see it;
+                double-click to open its links. {isStaticSite ? "Relate runs in your browser on a copy; nothing shared can change." : "Read-only: nothing here can change the store."}
               </p>
             </div>
             <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")!

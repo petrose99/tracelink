@@ -35,6 +35,9 @@ for (const w of [1440, 390]) {
   await page.waitForSelector("main h1", { timeout: 15000 });
   await page.getByRole("button", { name: "Brief me", exact: true }).click();
   await page.waitForSelector(".brief-out .claim-point", { timeout: 180000 });
+  // A kept brief comes back at once, under the pointer that pressed "Brief me": move it off so no line is hovered.
+  await page.mouse.move(1, 1);
+  await page.waitForTimeout(200);
   const lines = page.locator(".claim-point");
   const n = await lines.count();
   if (w > 1000) {

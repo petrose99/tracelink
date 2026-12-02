@@ -11,7 +11,7 @@ const FIRST = 8;
 
 export const dealsWith = (n: DrawNode) => DEAL_KINDS.has(n.kind) && !n.seed;
 
-export function DealingsPanel({ n, me, onDraw }: { n: DrawNode; me?: string; onDraw?: (a: DealAnswer) => void }) {
+export function DealingsPanel({ n, me, onDraw, drawn }: { n: DrawNode; me?: string; onDraw?: (a: DealAnswer) => void; drawn?: (id: string) => boolean }) {
   const id = graphId(n.key);
   const [open, setOpen] = useState(false);
   const [a, setA] = useState<DealAnswer | null | "error">(null);
@@ -64,9 +64,10 @@ export function DealingsPanel({ n, me, onDraw }: { n: DrawNode; me?: string; onD
                 </button>
               )}
               <p className="note-line">
-                Every firm here shares this {n.kind === "person" ? "person" : n.kind === "agent" ? "agent" : n.kind === "address" ? "address" : n.kind === "account" ? "account" : "party"} on its own records. That alone is no finding: it tells you whether one information request could go to several firms.
+                Each firm is tied to it by its own records: a register entry, a customs entry, a tax return or a payment, as listed. That alone is no finding: it tells you whether one information request could go to several firms.
               </p>
-              {onDraw && <p className="small"><button type="button" className="btn" onClick={() => onDraw(a)}>Draw {firms.length === 1 ? "this firm" : `these ${Math.min(firms.length, 40)} firms`}</button></p>}
+              {onDraw && drawn && firms.every((f) => drawn(f.id)) && <p className="note-line">All of them are already in the drawing.</p>}
+              {onDraw && !(drawn && firms.every((f) => drawn(f.id))) && <p className="small"><button type="button" className="btn" onClick={() => onDraw(a)}>Draw {firms.length === 1 ? "this firm" : `these ${Math.min(firms.length, 40)} firms`}</button></p>}
             </>
           )}
         </div>
