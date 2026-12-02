@@ -179,12 +179,19 @@ export interface BriefFinding { text: string; refs: string[]; unknownRefs?: stri
 export interface BriefAsk { question: string; documents: string[]; refs: string[] }
 export type BriefSection = "findings" | "may_say" | "ask";
 /** A line removed before the officer saw it: its part, and why (no record cited, or records not in the store). */
-export type BriefDropped = Partial<BriefFinding & BriefAsk> & { refs: string[]; section: BriefSection; unknownRefs: string[]; reason: string };
+export type BriefDropped = Partial<BriefFinding & BriefAsk> & { refs: string[]; section: BriefSection; unknownRefs: string[]; reason: string; wrongFact?: boolean };
+/** How many lines (claims) and facts (amounts, dates, payer → payee, register links, counts) were checked against the
+ * records each line cites (agent/facts.py), and how many lines were kept. */
+export interface BriefChecked { claims: number; facts: number; kept: number }
+/** A made-up claim citing real records with the wrong amount, removed by the same fact check: for "Check the brief's
+ * sources" only, never part of the brief. */
+export interface BriefDemo { text: string; refs: string[]; section: BriefSection; reason: string }
 /** `POST /api/case/<ref>/brief`: the agent's briefing on one firm, in three parts. Every kept line cites records that
  * exist: what our records show, what the firm may say (possibilities), what to ask the firm. */
 export interface Brief {
   ref: string; name?: string | null; question: string | null; summary: string;
   findings: BriefFinding[]; may_say?: BriefFinding[]; ask?: BriefAsk[]; dropped: BriefDropped[]; next_steps: string[];
+  checked?: BriefChecked; demo?: BriefDemo | null;
   mode: "agent" | "offline"; model: string | null; tried: { model: string; error: string }[];
   steps: { tool: string; args: Record<string, unknown> }[];
   note?: string; records: Record<string, BriefRecord>; seconds: number; kept: boolean;

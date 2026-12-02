@@ -97,14 +97,18 @@ for (const width of [1440, 390]) {
       if (!b.may_say?.length || !b.ask?.length) errs.push(`brief: parts 2/3 missing (${b.may_say?.length}, ${b.ask?.length})`);
       await page.evaluate(() => document.querySelectorAll("details.brief-request").forEach((d) => { d.open = true; }));
       await page.getByRole("button", { name: "Check the sources", exact: true }).click();
-      await page.waitForSelector(".brief-checked li", { timeout: 60000 });
+      await page.waitForSelector(".brief-check .brief-checked li", { timeout: 60000 });
       const chk = await page.evaluate(() => ({
-        ok: document.querySelectorAll(".brief-checked li.ok").length,
-        gone: [...document.querySelectorAll(".brief-checked li.gone")].map((l) => l.textContent ?? ""),
+        ok: document.querySelectorAll(".brief-check .brief-checked li.ok").length,
+        gone: [...document.querySelectorAll(".brief-check .brief-checked li.gone")].map((l) => l.textContent ?? ""),
+        facts: document.querySelector(".brief-facts h3")?.textContent ?? "",
       }));
-      info.sources = { kept: chk.ok, removed: chk.gone.length };
-      if (chk.gone.length !== 1 || !chk.gone[0].includes("Demonstration") || !chk.gone[0].includes("PAY-99999"))
-        errs.push(`sources: expected only the demonstration removed, got ${JSON.stringify(chk.gone)}`);
+      info.sources = { kept: chk.ok, removed: chk.gone.length, facts: chk.facts };
+      // 4r + 4w: the two demonstrations are removed (a record not in the store; a wrong amount for real records), nothing else.
+      if (chk.gone.length !== 2 || !chk.gone.every((g) => g.includes("Demonstration"))
+          || !chk.gone[0].includes("PAY-99999") || !chk.gone[1].includes("says "))
+        errs.push(`sources: expected only the two demonstrations removed, got ${JSON.stringify(chk.gone)}`);
+      if (!/claims? checked against the records/.test(chk.facts)) errs.push(`facts: no "claims checked" heading (${chk.facts})`);
     }
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {

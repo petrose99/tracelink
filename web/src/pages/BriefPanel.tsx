@@ -74,7 +74,8 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
           <p className="small">
             {forGroup ? <>A brief on <a className="mono" href={`#/case/${firm}`}>{firm}</a>, the firm the request goes to. </> : null}
             {how} The brief has three parts: what our records show, what the firm may say, and what to ask the firm. Every
-            line names the records it rests on; a line citing a record that is not in the graph is removed.
+            line names the records it rests on and is checked against them: a line citing a record that is not in the graph, or
+            stating an amount, date, payer or register link its records do not show, is removed.
           </p>
           <div className="row">
             <button type="button" className="btn primary" onClick={() => run()} disabled={busy}>
@@ -170,11 +171,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
         </section>
       )}
 
-      {b.dropped.length > 0 && (
-        <p className="note-line">
-          Removed before you saw it: {b.dropped.map((d, i) => <span key={i}>{i ? "; " : ""}a line in “{PART[d.section] ?? d.section}” ({d.reason})</span>)}.
-        </p>
-      )}
+      <FactCheck b={b} />
       {b.next_steps.length > 0 && (
         <>
           <h3 className="h-small">Also worth checking</h3>
@@ -183,6 +180,36 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       )}
       <SourcesCheck b={b} />
     </div>
+  );
+}
+
+/** "N claims checked against the records": every line's facts were compared with the records it cites (agent/facts.py)
+ * before the officer saw it; the lines removed are listed with their part and the reason. */
+function FactCheck({ b }: { b: Brief }) {
+  const c = b.checked;
+  const gone = b.dropped;
+  if (!c && !gone.length) return null;
+  return (
+    <section className="brief-part stack-sm brief-facts" aria-labelledby="bp-facts">
+      <h3 className="h-small" id="bp-facts">
+        {c ? `${c.claims} claim${c.claims === 1 ? "" : "s"} checked against the records` : "Checked against the records"}
+      </h3>
+      <p className="small">
+        {c ? <>{c.kept === c.claims ? <>All {c.claims} kept: </> : <>{c.kept} kept, {c.claims - c.kept} removed: </>}
+          every record they cite is in the store, and every amount, date, payment and register link they state matches those records ({c.facts} fact{c.facts === 1 ? "" : "s"} checked).</> : null}
+      </p>
+      {gone.length > 0 && (
+        <ul className="brief-checked">
+          {gone.map((d, i) => (
+            <li key={i} className="gone">
+              <span className="small muted">Removed from “{PART[d.section] ?? d.section}”</span>
+              {(d.text || d.question) && <span className="small">{d.text || d.question}</span>}
+              <span className="small"><strong>Why:</strong> {d.reason}.</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -213,7 +240,7 @@ function RequestText({ text }: { text: string }) {
 const DEMO_REF = "PAY-99999";
 const DEMO_TEXT = `The firm paid 50,000 XTS to an undeclared party (payment ${DEMO_REF}).`;
 
-interface CheckedLine { part: string; text: string; refs: string[]; demo?: boolean }
+interface CheckedLine { part: string; text: string; refs: string[]; demo?: boolean; why?: string }
 
 /** "Check the brief's sources": every record the brief cites is opened again from the store (server.py's Relate, or
  * Relate in this browser on the static site), plus one labelled demonstration claim citing a record that is not there. */
@@ -226,6 +253,7 @@ function SourcesCheck({ b }: { b: Brief }) {
     ...(b.may_say ?? []).map((f) => ({ part: PART.may_say, text: f.text, refs: f.refs })),
     ...(b.ask ?? []).map((a) => ({ part: PART.ask, text: a.question, refs: a.refs })),
     { part: PART.findings, text: DEMO_TEXT, refs: [DEMO_REF], demo: true },
+    ...(b.demo ? [{ part: PART.findings, text: b.demo.text, refs: b.demo.refs, demo: true, why: b.demo.reason }] : []),
   ];
   useEffect(() => { setRes(null); setErr(null); }, [b]);
   const run = async () => {
@@ -241,7 +269,7 @@ function SourcesCheck({ b }: { b: Brief }) {
   return (
     <section className="brief-part stack-sm brief-check" aria-labelledby="bp-check">
       <h3 className="h-small" id="bp-check">Check the brief's sources</h3>
-      <p className="small muted">Opens every record the brief cites from the store, and runs one made-up claim through the same check, so you can see that nothing reaches the request without a record.</p>
+      <p className="small muted">Opens every record the brief cites from the store, and shows made-up claims removed by the same checks (one cites a record that is not there, one states the wrong amount for real records), so you can see that nothing reaches the request without a record that bears it out.</p>
       <div className="row">
         <button type="button" className="btn" onClick={run} disabled={busy}>{res ? "Check again" : "Check the sources"}</button>
         {busy && <span className="small" role="status">Opening the records…</span>}
@@ -250,19 +278,22 @@ function SourcesCheck({ b }: { b: Brief }) {
       {res && (
         <div className="stack-sm" role="status">
           <p className="small"><strong>{n === nCited ? `All ${nCited} records the brief cites were found` : `${n} of ${nCited} cited records found`}</strong>{" "}
-            in {res.engine}, {res.ms} ms; the made-up record was not.</p>
+            in {res.engine}, {res.ms} ms; the made-up record was not{b.demo ? ", and the made-up amount did not match its records" : ""}.</p>
           <ul className="brief-checked">
             {lines.map((l, i) => {
               const missing = l.refs.filter((r) => !found.get(r)?.found);
+              const madeUp = l.demo ? " This claim was made up to show the check; it is not part of the brief." : "";
               const kinds = count(l.refs.map((r) => found.get(r)?.kind).filter((k): k is string => !!k));
               return (
-                <li key={i} className={missing.length ? "gone" : "ok"}>
+                <li key={i} className={missing.length || l.why ? "gone" : "ok"}>
                   {l.demo && <span className="badge amber">Demonstration</span>}
                   <span className="small muted">{l.part}</span>
                   <span className="small">{l.text}</span>
                   <span className="small">
                     {missing.length
-                      ? <><strong>Removed:</strong> <span className="mono">{missing.join(", ")}</span> {missing.length === 1 ? "is" : "are"} not in the store.{l.demo ? " This claim was made up to show the check; it is not part of the brief." : ""}</>
+                      ? <><strong>Removed:</strong> <span className="mono">{missing.join(", ")}</span> {missing.length === 1 ? "is" : "are"} not in the store.{madeUp}</>
+                      : l.why
+                      ? <><strong>Removed:</strong> its records are in the store, but it {l.why}.{madeUp}</>
                       : <><strong>Kept:</strong> {l.refs.length === 1 ? "its record" : `its ${l.refs.length} records`} opened ({kinds}).</>}
                   </span>
                 </li>

@@ -104,6 +104,15 @@ that cites no record, or any record that is not in the store, is removed with th
 on the static site) and runs one labelled made-up claim, citing `PAY-99999`, through the same check, so the officer
 sees it removed: nothing reaches the request without a record.
 
+A real record is not enough either. Every line's facts are checked against the records it cites (`agent/facts.py`):
+the amounts and dates written in the line, and the facts the agent states in structured form (amount, date, payer →
+payee, who directs or owns which firm, how many records). A line saying "paid 900,000 XTS" that cites a real payment of
+59,643 XTS is removed with the reason in plain words: "says 900,000 XTS; the records show 59,643 XTS". Amounts match
+within 1% (the agent rounds), against one record or the cited records' totals; dates must be on a cited record; a payment
+must really go from that payer to that payee; a directorship must be a cited register row. The brief shows "N claims
+checked against the records" and lists any line removed. The offline brief passes by construction; the tests stub the
+model with right, wrong-amount, wrong-party, wrong-date, wrong-director and wrong-count claims (`tests/test_facts.py`).
+
 ## One firm, many spellings
 
 Customs, the banks and the company register each keep their own copy of a trader's name. In the demo, Pine

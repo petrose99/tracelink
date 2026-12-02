@@ -22,6 +22,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent.graph import TOOLS, Graph, call  # noqa: E402
+from agent.facts import check_lines, demonstration  # noqa: E402
 from agent.request import parts  # noqa: E402
 
 MAX_TURNS = 14
@@ -44,12 +45,19 @@ Rules:
 - Every finding must cite the ids of the records it rests on (payment, declaration, return, invoice,
   ledger ids, or register rows like company-register:...). Cite only ids a tool returned.
 - Plain words for a busy officer. Amounts in XTS, rounded.
+- Each line also lists its `facts` in structured form, so they can be checked against the records it cites:
+  {"kind": "amount", "xts": 278721} (a single record's amount, or the total of the cited records),
+  {"kind": "date", "date": "2025-06-10"}, {"kind": "paid", "from": "<payer id>", "to": "<payee id>"},
+  {"kind": "directs" or "owns", "who": "<person or party id>", "firm": "<taxpayer id>"},
+  {"kind": "count", "n": 6, "of": "payments"}. A line whose facts do not match its records is removed.
 
 When you are done, reply with JSON only, no prose around it. Three parts, and every line cites records:
 {"summary": "two sentences at most",
- "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."]}],
- "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"]}],
- "ask": [{"question": "a question to put to the firm", "documents": ["a document to request"], "refs": ["id"]}]}
+ "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."], "facts": [{"kind": "..."}]}],
+ "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"],
+              "facts": []}],
+ "ask": [{"question": "a question to put to the firm", "documents": ["a document to request"], "refs": ["id"],
+          "facts": []}]}
 `may_say` lines are possibilities, not findings. `ask` lines go into an information request to the firm, so each one
 names the records it is about. A line citing a record a tool did not return is removed before the officer sees it."""
 
@@ -148,12 +156,15 @@ SECTIONS = {"findings": "What our records show", "may_say": "What the firm may s
 
 
 def verify(g, out):
-    """Strict: a line in any of the three parts is kept only if it cites at least one record and every record it cites
-    is in the graph. The rest are dropped, each with its part and the reason."""
+    """Strict, in two passes. (1) A line in any of the three parts is kept only if it cites at least one record and
+    every record it cites is in the graph. (2) Its facts (the structured `facts` and every amount and date in its words)
+    must match the records it cites (agent/facts.py). The rest are dropped, each with its part and the reason.
+    `checked` counts the claims (lines) and facts tested; `demo` is a made-up wrong-total claim, removed by the same
+    check, for "Check the brief's sources" (never part of the brief)."""
     lines = {k: [x for x in out.get(k) or [] if isinstance(x, dict)] for k in SECTIONS}
     refs = [r for k in lines for x in lines[k] for r in x.get("refs") or []]
     ok = g.exists(refs) if refs else {}
-    res, dropped = {k: [] for k in SECTIONS}, []
+    found, dropped = [], []
     for k, xs in lines.items():
         for x in xs:
             cited = [str(r) for r in x.get("refs") or []]
@@ -167,8 +178,19 @@ def verify(g, out):
                 dropped.append({**line, "section": k, "unknownRefs": bad,
                                 "reason": f"{', '.join(bad[:6])} {'is' if len(bad) == 1 else 'are'} not in the store"})
             else:
-                res[k].append(line)
-    return {**out, **res, "dropped": dropped}
+                found.append((k, line))
+    n_claims = len(found) + len(dropped)
+    floor = g.params.get("floor")
+    why, n_facts = check_lines(g, [x for _, x in found], floor)
+    res = {k: [] for k in SECTIONS}
+    for (k, line), w in zip(found, why):
+        if w:
+            dropped.append({**line, "section": k, "unknownRefs": [], "wrongFact": True, "reason": w})
+        else:
+            res[k].append(line)
+    checked = {"claims": n_claims, "facts": n_facts, "kept": sum(len(v) for v in res.values())}
+    return {**out, **res, "dropped": dropped, "checked": checked,
+            "demo": demonstration(g, res["findings"], floor)}
 
 
 def llm_run(g, user, cfg, log=None):
@@ -195,7 +217,8 @@ def llm_run(g, user, cfg, log=None):
 def done(g, msg, cfg, steps):
     out = verify(g, parse_final(msg.get("content")))
     return {"summary": str(out.get("summary") or ""), "findings": out["findings"], "may_say": out["may_say"],
-            "ask": out["ask"], "dropped": out["dropped"], "next_steps": [str(x) for x in out.get("next_steps") or []],
+            "ask": out["ask"], "dropped": out["dropped"], "checked": out["checked"], "demo": out["demo"],
+            "next_steps": [str(x) for x in out.get("next_steps") or []],
             "mode": "agent", "model": cfg["model"], "tried": cfg.get("tried", []), "steps": steps}
 
 
@@ -204,7 +227,7 @@ def offline(g, tin):
     t = g.taxpayer(tin)
     if "error" in t:
         return {"summary": t["error"], "findings": [], "may_say": [], "ask": [], "dropped": [], "next_steps": [],
-                "mode": "offline",
+                "checked": {"claims": 0, "facts": 0, "kept": 0}, "demo": None, "mode": "offline",
                 "model": None, "tried": [], "steps": []}
     name = t["taxpayer"]["label"]
     hits = g.run_checks(tin)
@@ -269,6 +292,9 @@ def show(b):
             print(f"{i}. {a['question']}\n   records: {cut(a['refs'])}")
             for d in a.get("documents") or []:
                 print(f"   - {d}")
+    c = b.get("checked")
+    if c:
+        print(f"\n{c['claims']} claims checked against the records ({c['facts']} facts); {c['kept']} kept.")
     for d in b.get("dropped") or []:
         print(f"\n(removed from {SECTIONS[d['section']]}: {d['reason']})")
     for s in b.get("next_steps", []):
