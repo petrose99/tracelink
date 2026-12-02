@@ -567,9 +567,16 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 .usual-pick tbody th[scope="row"] { text-transform: none; letter-spacing: 0; font: 600 13px/1.4 var(--sans); color: var(--ink); background: var(--surface); white-space: normal; border-bottom: 1px solid var(--line-2); padding: 10px 12px; vertical-align: top; }
 .usual-pick tbody tr:last-child th { border-bottom: 0; }
 .usual-how-inline { display: none; }
+.of-n-head { display: none; }
 @media (max-width: 640px) {
   .usual-pick .usual-how { display: none; }
   .usual-how-inline { display: block; font-weight: 400; color: var(--ink-2); margin-top: 2px; }
+  .usual-pick th.num, .usual-pick td.num-wrap { white-space: normal; }
+  .usual-pick th, .usual-pick td { padding-left: 6px; padding-right: 6px; }
+  .usual-pick thead th { letter-spacing: 0; font-size: 10px; }
+  .usual-pick td.num { font-size: 12px; }
+  .usual-pick .of-n { display: none; }
+  .usual-pick .of-n-head { display: inline; }
 }
 
 /* 4y: point at a brief line, see its records. The line is the control; the drawing sits in the rail on wide screens. */

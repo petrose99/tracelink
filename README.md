@@ -22,20 +22,45 @@ opened: `python -m world.blind.grade build …` then `score …`; result in `res
 | ordinary firms questioned | **0** | 0–5 |
 | nine checks per economy | about 0.6 s | |
 
-Per family (caught, lookalikes questioned; the prediction in brackets) and why each miss happened, in an officer's words:
+Per family (caught, lookalikes questioned; the prediction in brackets), how many the largest-turnover audit pick
+reaches on the same plants (next section), and why each miss happened, in an officer's words:
 
-| Family | Schemes caught | Lookalikes questioned | What the checks do and do not look at |
-|---|---|---|---|
-| F1 Foreign owner, undeclared | 4 of 10 (4–9) | 0 of 10 (0–2) | R2 only looks at a foreign owner that ships goods in through customs. An owner that takes its money as fees, with no goods, is not looked at; R1 needs two local firms paying the same foreign party. |
-| F2 Common control, undeclared | 7 of 10 (6–10) | 0 of 10 (0–2) | The checks join people by their register record. When the same director is registered twice under slightly different spellings, the two records are two people to the checks, so the common control is not seen. |
-| F3 Fees to a related party abroad | 10 of 10 (2–7) | 0 of 10 (0–2) | All ten caught: R1 sees several firms paying one foreign party that none declares related. |
-| F4 Shared premises or bank account | 10 of 10 (5–9) | 0 of 10 (1–7) | All ten caught: R5 sees firms at one address or on one account trading with each other. |
-| F5 Money going round | 3 of 10 (3–7) | 0 of 10 (1–6) | R6 only follows rings of exactly three local firms. Rings of four or five, or a ring with one leg through a foreign party, are not followed. |
-| F6 Through a firm and out again | 7 of 10 (4–8) | 0 of 10 (1–6) | R7 looks at one firm's money in and out. When the money passes through two new local firms in turn, each looks like it keeps a normal share. |
-| F7 Successor firm | 2 of 10 (5–9) | 0 of 10 (0–2) | R8 only looks at a new firm registered after the old firm's last return was filed. Most successors here were registered before that last return went in; a few left less unpaid tax than the 100,000 XTS floor. |
-| F8 Customs value below what was paid | 2 of 10 (3–8) | 0 of 10 (0–5) | R9 matches a payment to an import by the invoice number quoted on it. A balance paid separately without the invoice number, or paid to a different foreign party, is not matched. |
-| F9 Importers moving together | 10 of 10 (4–8) | 9 of 10 (3–8) | All ten caught, and 9 of 10 lawful lookalikes flagged too: unrelated customers of one supplier using one agent at its list price look the same to R3. This is the gap already written up in docs/LIMITS.md; the officer has to ask. |
-| F10 Split invoices | 0 of 10 (0–3) | 0 of 10 (0–1) | No check is written for split invoices or payments; none was caught, as predicted. |
+| Family | Schemes caught | Lookalikes questioned | Largest-turnover pick reaches | What the checks do and do not look at |
+|---|---|---|---|---|
+| F1 Foreign owner, undeclared | 4 of 10 (4–9) | 0 of 10 (0–2) | 4 of 10 | R2 only looks at a foreign owner that ships goods in through customs. An owner that takes its money as fees, with no goods, is not looked at; R1 needs two local firms paying the same foreign party. |
+| F2 Common control, undeclared | 7 of 10 (6–10) | 0 of 10 (0–2) | 1 of 10 | The checks join people by their register record. When the same director is registered twice under slightly different spellings, the two records are two people to the checks, so the common control is not seen. |
+| F3 Fees to a related party abroad | 10 of 10 (2–7) | 0 of 10 (0–2) | 4 of 10 | All ten caught: R1 sees several firms paying one foreign party that none declares related. |
+| F4 Shared premises or bank account | 10 of 10 (5–9) | 0 of 10 (1–7) | 4 of 10 | All ten caught: R5 sees firms at one address or on one account trading with each other. |
+| F5 Money going round | 3 of 10 (3–7) | 0 of 10 (1–6) | 9 of 10 | R6 only follows rings of exactly three local firms. Rings of four or five, or a ring with one leg through a foreign party, are not followed. |
+| F6 Through a firm and out again | 7 of 10 (4–8) | 0 of 10 (1–6) | 10 of 10 | R7 looks at one firm's money in and out. When the money passes through two new local firms in turn, each looks like it keeps a normal share. |
+| F7 Successor firm | 2 of 10 (5–9) | 0 of 10 (0–2) | 1 of 10 | R8 only looks at a new firm registered after the old firm's last return was filed. Most successors here were registered before that last return went in; a few left less unpaid tax than the 100,000 XTS floor. |
+| F8 Customs value below what was paid | 2 of 10 (3–8) | 0 of 10 (0–5) | 3 of 10 | R9 matches a payment to an import by the invoice number quoted on it. A balance paid separately without the invoice number, or paid to a different foreign party, is not matched. |
+| F9 Importers moving together | 10 of 10 (4–8) | 9 of 10 (3–8) | 0 of 10 | All ten caught, and 9 of 10 lawful lookalikes flagged too: unrelated customers of one supplier using one agent at its list price look the same to R3. This is the gap already written up in docs/LIMITS.md; the officer has to ask. |
+| F10 Split invoices | 0 of 10 (0–3) | 0 of 10 (0–1) | 5 of 10 | No check is written for split invoices or payments; none was caught, as predicted. |
+
+### The usual audit pick on the same plants
+
+The four usual ways of picking firms for audit (below, "Would the usual audit pick have found them?") were run on
+the same five blind economies, each picking as many firms as the checks question there (237 firms in all),
+counted against the same 100 schemes and 100 lawful lookalikes: `python -m world.blind.usualpick`, result in
+`results/blind-usualpick.json`. A scheme counts as reached when the pick holds any one of its firms, which is looser
+than the checks' own "caught" (two of its firms in one result), so the checks are shown both ways.
+
+| Way of picking | Schemes reached | Lawful lookalikes picked |
+|---|---|---|
+| Tracelink's nine checks | **55 caught** (57 with any firm questioned) | 9 |
+| Largest turnover | 41 | 42 |
+| Largest refund or input-credit claims | 18 | 18 |
+| Sector rotation | 5 | 7 |
+| Random draw | 10 | 6 |
+
+Largest turnover does far better here than on the self-test (0 of 360), for a reason in the test, not in the tax
+office: the planter's firms carry the arrangement's money on top of ordinary trade, so their median money received
+is 2.7 times an ordinary firm's, and 106 of the 237 firms it picked are plant firms although
+they are 460 of 10,460 on the register. It picks lawful lookalikes as often as schemes (42 and
+41), and auditing one firm on its own books does not show the link it left off its return. Where it
+reaches what the checks miss (money going round 9 of 10, through a firm and out again 10 of 10, split invoices
+5 of 10), the money is large but the link is still not shown; those are the shapes a next set of checks should look at.
 
 Read it this way: where a check looks, it finds the arrangement even when built by someone else (shared foreign
 payees, shared premises or accounts, importers moving together, pass-through firms); where an arrangement takes a
@@ -44,7 +69,8 @@ an underpayment settled without the invoice number, split invoices), it is misse
 finding, and no flag is not a clean bill. Per the pre-registration the checks are not tuned on these plants; any
 change will be reported as a second blind run with new plants and new seeds. One weakness of the test itself, noted by
 the planter: plant firms are added after the ordinary economy (so they carry the highest tax numbers) and only plant
-firms have e-invoices; no check reads either, but a learned model could.
+firms have e-invoices; no check reads either, but a learned model could. Plant firms also receive more money than
+ordinary firms, which helps a pick by turnover (above).
 
 ## Check it works: `python -m tracelink.selfcheck`
 
@@ -98,7 +124,7 @@ price would be flagged by R3 (worked through in [docs/LIMITS.md](docs/LIMITS.md)
 
 ## Would the usual audit pick have found them?
 
-Run on the self-test economies above, so it compares ways of picking on patterns the checks were written for; written down before the run. In each economy of the sweep, four ways a tax office often picks firms for audit
+Run on the self-test economies above, so it compares ways of picking on patterns the checks were written for; written down before the run. The same four picks on the blind plants are in "The usual audit pick on the same plants" above. In each economy of the sweep, four ways a tax office often picks firms for audit
 without looking at linked records choose as many firms as the worklist holds (16 of 2,000). Each uses only one
 firm's own records. The returns in these worlds carry no amounts, so turnover and claims are read from the
 firm's own bank lines and customs entries.

@@ -3,6 +3,7 @@ import { GLOSSARY } from "../checks";
 import sweep from "../../../results/sweep.json";
 import measured from "../../../results/agent-measure.json";
 import blind from "../../../results/blind.json";
+import blindPick from "../../../results/blind-usualpick.json";
 
 const n = (x: number) => x.toLocaleString("en-GB");
 const ms = (s: number) => `${n(Math.round(s * 1000))} ms`;
@@ -46,6 +47,7 @@ export function AboutPage() {
       <Morning />
 
       <Blind />
+      <BlindUsualPick />
 
       <Payoff />
 
@@ -175,6 +177,7 @@ function Blind() {
   const s = blind.summary;
   const fams = Object.entries(s.families) as [keyof typeof blind.explained, (typeof s.families)["F1"]][];
   const p = blind.predicted;
+  const turnover = blindPick.summary.methods.turnover;
   return (
     <section className="card stack-sm" aria-labelledby="blind-h">
       <h2 id="blind-h">The blind test: what the checks find when someone else plants the schemes</h2>
@@ -205,13 +208,14 @@ function Blind() {
       </div>
       <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Blind test by kind of arrangement">
         <table>
-          <caption className="sr-only">Blind test: schemes caught and lawful lookalikes questioned, by kind of arrangement, out of 10 each; "Lookalikes" counts lawful lookalikes questioned</caption>
+          <caption className="sr-only">Blind test: schemes caught and lawful lookalikes questioned, by kind of arrangement, out of 10 each; "Lookalikes" counts lawful lookalikes questioned; "Turnover pick" counts schemes reached by picking the firms with the largest turnover</caption>
           <thead>
             <tr>
               <th scope="col">Arrangement</th>
               <th scope="col" className="usual-how">What the checks do and do not look at</th>
-              <th scope="col" className="num">Caught</th>
-              <th scope="col" className="num">Lookalikes</th>
+              <th scope="col" className="num">Caught<span className="of-n-head"> of 10</span></th>
+              <th scope="col" className="num">Lookalikes<span className="of-n-head"> of 10</span></th>
+              <th scope="col" className="num">Turnover pick<span className="of-n-head"> of 10</span></th>
             </tr>
           </thead>
           <tbody>
@@ -219,17 +223,79 @@ function Blind() {
               <tr key={f}>
                 <th scope="row">{x.name}<span className="usual-how-inline">{blind.explained[f]}</span></th>
                 <td className="usual-how">{blind.explained[f]}</td>
-                <td className="num">{x.caught} of {x.schemes}</td>
-                <td className="num">{x.lookalikesFlagged} of {x.lookalikes}</td>
+                <td className="num">{x.caught}<span className="of-n"> of {x.schemes}</span></td>
+                <td className="num">{x.lookalikesFlagged}<span className="of-n"> of {x.lookalikes}</span></td>
+                <td className="num">{turnover.families[f].schemes}<span className="of-n"> of {x.schemes}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="small muted">
-        Where a check looks, it finds the arrangement even when someone else built it; where an arrangement takes a shape no check looks at, it
+        "Turnover pick" is how many of the same schemes an audit of the largest firms by turnover would reach (next section). Where a
+        check looks, it finds the arrangement even when someone else built it; where an arrangement takes a shape no check looks at, it
         is missed, so no flag is not a clean bill. The checks are not tuned on these plants; any change will be a second blind run with new
         plants. Rules and predictions: <span className="mono">docs/BLIND-TEST.md</span>; result: <span className="mono">results/blind.json</span>.
+      </p>
+    </section>
+  );
+}
+
+/** The usual audit pick run on the same blind plants. Numbers from results/blind-usualpick.json (python -m world.blind.usualpick). */
+function BlindUsualPick() {
+  const u = blindPick.summary;
+  const m = u.methods;
+  const tf = m.turnover.families;
+  const rows: { label: string; how: string; reached: number; look: number }[] = [
+    { label: "Largest turnover", how: "the firms with the most money received into their own accounts", reached: m.turnover.schemes, look: m.turnover.lookalikes },
+    { label: "Largest refund or input-credit claims", how: "the firms with the most purchases: money paid out plus the customs value of imports", reached: m.claims.schemes, look: m.claims.lookalikes },
+    { label: "Sector rotation", how: "this year's sector, drawn by lot; firms drawn at random within it", reached: m.sector.schemes, look: m.sector.lookalikes },
+    { label: "Random draw", how: "firms drawn at random from the whole register", reached: m.random.schemes, look: m.random.lookalikes },
+  ];
+  return (
+    <section className="card stack-sm" aria-labelledby="blind-pick-h">
+      <h2 id="blind-pick-h">The usual audit pick on the same blind plants</h2>
+      <p>
+        Four common ways of choosing firms for audit, each looking at one firm's own records, picked as many firms as the checks question in each
+        blind economy ({n(u.picked)} in all). A scheme counts as reached if the pick holds any one of its firms. That is looser than the checks'
+        own "caught", so the checks are shown both ways.
+      </p>
+      <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Blind schemes reached by each way of picking">
+        <table>
+          <caption className="sr-only">Blind schemes reached and lawful lookalikes picked by each way of picking, out of {n(u.schemes)} each</caption>
+          <thead>
+            <tr>
+              <th scope="col">Way of picking</th>
+              <th scope="col" className="usual-how">How the firms are chosen</th>
+              <th scope="col" className="num">Schemes reached</th>
+              <th scope="col" className="num">Lookalikes picked</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">Tracelink's nine checks<span className="usual-how-inline">firms linked by records they did not declare</span></th>
+              <td className="usual-how">firms linked by records they did not declare</td>
+              <td className="num num-wrap"><strong>{n(u.checksCaught.schemes)} caught</strong> ({n(u.checksAnyFirm.schemes)} any firm)</td>
+              <td className="num">{n(u.checksCaught.lookalikes)}</td>
+            </tr>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}<span className="usual-how-inline">{r.how}</span></th>
+                <td className="usual-how">{r.how}</td>
+                <td className="num">{n(r.reached)} of {n(u.schemes)}</td>
+                <td className="num">{n(r.look)} of {n(u.lookalikes)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">
+        Largest turnover reaches far more here than on the self-test, for a reason in the test, not in a tax office: the planted firms carry the
+        scheme's money on top of ordinary trade, so they receive {u.medianMoneyInRatio} times as much as a typical firm, and{" "}
+        {n(u.plantFirmsPicked.turnover)} of its {n(u.picked)} picks are planted firms. It picks lawful lookalikes as often as schemes, and an audit of
+        one firm's own books does not show the link it left off its return. Where it reaches what the checks miss (money going round{" "}
+        {tf.F5.schemes} of 10, through a firm and out again {tf.F6.schemes} of 10, split invoices {tf.F10.schemes} of 10), those are the shapes a
+        next set of checks should look at. Result: <span className="mono">results/blind-usualpick.json</span>.
       </p>
     </section>
   );
