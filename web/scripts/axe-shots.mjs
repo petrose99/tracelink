@@ -22,6 +22,8 @@ const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
 const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+// 4ze: NV-T-048 after NV-T-047, so the officer's rejection on 047 is in the ledger when the agent is asked on 048.
+screens.sort((x, y) => (x[0] === "NV-T-048" ? 1 : 0) - (y[0] === "NV-T-048" ? 1 : 0));
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
@@ -58,7 +60,9 @@ for (const width of [1440, 390]) {
     }));
     // 4p: nothing on screen is switched off: no disabled control and no "off in the demo" wording.
     const off = await page.evaluate(() => ({
-      disabled: [...document.querySelectorAll("button[disabled], button[aria-disabled='true'], input[disabled], select[disabled]")].map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
+      // 4ze: Accept/Reject wait for the officer (records opened, a reason) and say so in a visible hint: not "switched off".
+      disabled: [...document.querySelectorAll("button[disabled], button[aria-disabled='true'], input[disabled], select[disabled]")]
+        .filter((b) => !(b.closest("form.guess-decide") && document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent?.trim())).map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
       words: /off in the demo|not recorded on made-up|analyst workspace/i.test(document.body.innerText),
     }));
     if (off.disabled.length) errs.push(`disabled controls: ${off.disabled.join(" | ")}`);
@@ -130,12 +134,31 @@ for (const width of [1440, 390]) {
       if (!/claims? checked against the records/.test(chk.facts)) errs.push(`facts: no "claims checked" heading (${chk.facts})`);
     }
     // 4zd: on two demo firms, ask the agent for suggested links; each shows what the checks would find with it.
-    if (name === "NV-T-047" || name === "NV-T-043") {
+    if (name === "NV-T-047" || name === "NV-T-043" || name === "NV-T-048") {
       const gr = page.waitForResponse((r) => r.url().endsWith("/guesses") && r.request().method() === "POST" || r.url().includes("propose"), { timeout: 180000 }).catch(() => null);
       await page.getByRole("button", { name: /Ask the agent (for suggestions|again)/ }).click();
       await gr;
-      await page.waitForSelector("section[aria-labelledby='guess-h'] article.guess", { timeout: 60000 }).catch(() => errs.push("guesses: none shown"));
+      if (name !== "NV-T-048") await page.waitForSelector("section[aria-labelledby='guess-h'] article.guess", { timeout: 60000 }).catch(() => errs.push("guesses: none shown"));
+      else await page.waitForSelector(".guess-blocked", { timeout: 30000 }).catch(() => null);
       info.guesses = await page.evaluate(() => [...document.querySelectorAll("section[aria-labelledby='guess-h'] article.guess h3")].map((h) => h.textContent));
+      // 4ze: on NV-T-047 the officer opens the records and rejects the "one firm" guess with a reason; on NV-T-048 the
+      // agent's same guess is then refused by Tracelink with that reason.
+      if (name === "NV-T-047") {
+        const art = page.locator("section[aria-labelledby='guess-h'] article.guess").first();
+        if (await art.locator("form.guess-decide").count()) {
+          const accept = art.getByRole("button", { name: "Accept", exact: true });
+          for (const s of await art.locator("details.guess-rec > summary").all()) await s.click();
+          await art.locator("input[type=text]").fill("Different tax numbers, addresses and bank accounts");
+          info.acceptEnabled = await accept.isEnabled();
+          await art.getByRole("button", { name: "Reject", exact: true }).click();
+        }
+        await art.locator(".guess-decided.rejected").waitFor({ timeout: 30000 }).catch(() => errs.push("decide: rejection not shown"));
+        if (info.acceptEnabled === false) errs.push("decide: Accept stayed disabled after opening every record");
+      }
+      if (name === "NV-T-048") {
+        info.blocked = await page.locator(".guess-blocked").textContent({ timeout: 5000 }).catch(() => null);
+        if (!info.blocked?.includes("Different tax numbers")) errs.push("decide: NV-T-048 not refused with the officer's reason");
+      }
     }
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {

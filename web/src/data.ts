@@ -809,19 +809,32 @@ export interface GuessFinding { check: string; title: string; members: string[];
 export interface CaseGuess {
   guessId: string; kind: "link" | "same"; type: string | null; a: string; b: string; aName: string | null; bName: string | null;
   refs: string[]; reason: string; by: string; at: string; status: string; says: string;
+  /** What in the copy argues against it (tracelink/review.py why_not). */
+  whyNot?: string[];
+  decisionReason?: string; decidedBy?: string; decidedAt?: string;
   whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
 }
 export interface GuessRun { mode: "agent" | "scripted"; model: string | null; summary: string; made: string[];
   refused: { kind: string; type: string | null; a: string; b: string; error: string }[]; seconds?: number; note?: string }
+/** A record the officer opens before deciding: a node's values, or for a register row the link it stands for. */
+export interface GuessRecord { kind: string; values: Record<string, string>;
+  links?: { type: string; from: string; fromName: string | null; to: string; toName: string | null }[] }
+/** One line of the review ledger (cases/ledger.jsonl; on the static site, this browser's local storage). */
+export interface LedgerEntry {
+  at: string; officer: string; case: string; guessId: string; kind: "link" | "same"; type: string | null;
+  a: string; b: string; aName: string | null; bName: string | null; agentReason: string; by: string | null;
+  records: { id: string; version: string | null }[]; decision: "accept" | "reject"; reason: string;
+}
 export interface CaseGuesses { ref: string; copy: "none" | "open" | "sealed"; guesses: CaseGuess[]; inBrowser?: boolean;
-  agent?: { live: boolean; model: string | null }; run?: GuessRun }
+  records?: Record<string, GuessRecord>; ledger?: { file: string; decisions: number };
+  agent?: { live: boolean; model: string | null }; run?: GuessRun; decided?: LedgerEntry; ruling?: string | null }
 export type GuessResult = { ok: true; data: CaseGuesses } | { ok: false; message: string };
 
 export async function caseGuesses(ref: string, propose = false): Promise<GuessResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Guesses are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
-    const r = await relateCall(propose ? "propose" : "guesses", [ref]);
-    return r.status === 200 ? { ok: true, data: r.body as unknown as CaseGuesses } : { ok: false, message: String(r.body.error ?? r.status) };
+    const r = await relateCall(propose ? "propose" : "guesses", propose ? [ref, localRejections()] : [ref]);
+    return r.status === 200 ? { ok: true, data: withLocalLedger(r.body as unknown as CaseGuesses) } : { ok: false, message: String(r.body.error ?? r.status) };
   }
   let res: Response;
   try {
@@ -835,4 +848,50 @@ export async function caseGuesses(ref: string, propose = false): Promise<GuessRe
   const b = (await res.json().catch(() => null)) as (CaseGuesses & { error?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+}
+
+// ---------- the officer's decisions (tracelink/review.py; relate/review.ts in the browser) ----------
+
+const LEDGER_KEY = "tracelink.reviewLedger";
+/** On the static site the review ledger is kept in this browser's local storage (never sent anywhere). */
+export function localLedger(): LedgerEntry[] {
+  try { return JSON.parse(localStorage.getItem(LEDGER_KEY) ?? "[]") as LedgerEntry[]; } catch { return []; }
+}
+const localRejections = () => localLedger().filter((e) => e.decision === "reject");
+const withLocalLedger = (d: CaseGuesses): CaseGuesses => ({ ...d, ledger: { file: "this browser's local storage", decisions: localLedger().length } });
+
+export interface DecideBody { guessId: string; decision: "accept" | "reject"; reason: string; seen: string[]; officer?: string }
+export type DecideResult = { ok: true; data: CaseGuesses } | { ok: false; message: string; changed?: { id: string; state: "changed" | "gone" }[] };
+
+/** `POST /api/case/<ref>/decide`: accept or reject one guess with a one-line reason. */
+export async function decideGuess(ref: string, body: DecideBody): Promise<DecideResult> {
+  if (isStaticSite) {
+    const r = await relateCall("decide", [ref, body]);
+    if (r.status === 200) {
+      const d = r.body as unknown as CaseGuesses;
+      if (d.decided) localStorage.setItem(LEDGER_KEY, JSON.stringify([...localLedger(), d.decided]));
+      return { ok: true, data: withLocalLedger(d) };
+    }
+    return { ok: false, message: String(r.body.error ?? r.status), changed: r.body.changed as never };
+  }
+  let res: Response;
+  try {
+    res = await fetch(`api/case/${encodeURIComponent(ref)}/decide`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    return { ok: false, message: "The server did not answer. Is python server.py running?" };
+  }
+  const b = (await res.json().catch(() => null)) as (CaseGuesses & { error?: string; changed?: { id: string; state: "changed" | "gone" }[] }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? `The server refused it (${res.status}).`, changed: b?.changed };
+}
+
+/** `POST /api/case/<ref>/refresh`: "Get changes" from the office store into the case copy (guesses kept). */
+export async function refreshCopy(ref: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  if (isStaticSite) {
+    const r = await relateCall("refresh", [ref]);
+    return r.status === 200 ? { ok: true } : { ok: false, message: String(r.body.error ?? r.status) };
+  }
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/refresh`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
+  return res?.ok ? { ok: true } : { ok: false, message: b?.error ?? "The server did not answer." };
 }

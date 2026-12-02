@@ -86,8 +86,9 @@ class CopyGraph(Graph):
 class Desk:
     """One case copy as the agent sees it: reads through CopyGraph, guesses through propose()."""
 
-    def __init__(self, run, ref, by):
+    def __init__(self, run, ref, by, rejected=()):
         self.run, self.ref, self.by = run, ref, by
+        self.rejected = list(rejected or [])     # the officers' rejections (review ledger): refused in code
         self.graph = CopyGraph(run)
         self.made, self.refused = [], []
 
@@ -99,7 +100,7 @@ class Desk:
         def work(db):
             if _sealed(db):
                 raise G.Refused("this case copy is sealed: nothing more can be added")
-            g = G.check_guess(db, kind, a, b, type_, refs, reason)
+            g = G.check_guess(db, kind, a, b, type_, refs, reason, self.rejected)
             try:
                 g = G.store(db, self.ref, g, self.by)
             except Exception as e:     # noqa: BLE001 - a sealed copy is opened read-only and Relate refuses the write
@@ -190,21 +191,22 @@ def scripted(ref, path=SCRIPT):
     return data["by"], data["cases"].get(ref) or []
 
 
-def investigate(run, ref, cfg=None, log=None, script=SCRIPT):
+def investigate(run, ref, cfg=None, log=None, script=SCRIPT, rejected=()):
     """Propose guesses on the case copy of `ref`; `run(fn)` runs fn(connection) on the copy's own thread. With no
-    model config the scripted guesses for the demo cases are used. Returns what was stored and what was refused."""
+    model config the scripted guesses for the demo cases are used. Returns what was stored and what was refused.
+    `rejected`: the review ledger's rejections; a guess an officer ruled out is refused with the officer's reason."""
     cfg = cfg if cfg is not None else B.config()     # False: scripted, whatever the environment says
     steps = []
     if not cfg:
         by, plan = scripted(ref, script)
-        desk = Desk(run, ref, by)
+        desk = Desk(run, ref, by, rejected)
         for p in plan:
             dispatch(desk, p["tool"], p["args"])
             steps.append({"tool": p["tool"], "args": p["args"]})
         summary = (f"{len(desk.made)} scripted suggestion{'s' if len(desk.made) != 1 else ''} for this demo case."
                    if plan else "No scripted suggestions for this case. With a model key the agent looks for its own.")
         return _out(desk, "scripted", None, summary, steps, cfg)
-    desk = Desk(run, ref, cfg["model"])
+    desk = Desk(run, ref, cfg["model"], rejected)
     specs = tool_specs()
     messages = [{"role": "system", "content": SYSTEM},
                 {"role": "user", "content": f"The case is taxpayer {ref}. Look for links the register is missing."}]
@@ -237,7 +239,7 @@ def investigate(run, ref, cfg=None, log=None, script=SCRIPT):
         why = f"No model answered ({e})."
         if desk.made:
             return {**_out(desk, "agent", cfg["model"], "", steps, cfg), "note": why}
-        return {**investigate(run, ref, cfg=False, script=script), "tried": cfg.get("tried", []),
+        return {**investigate(run, ref, cfg=False, script=script, rejected=rejected), "tried": cfg.get("tried", []),
                 "note": why + " These are the scripted guesses for the demo case."}
 
 
@@ -256,7 +258,9 @@ def main(argv=None):
     if not cc.exists():
         CC.main([a.ref, "--out", a.out])
     try:
-        res = investigate(lambda fn: fn(cc.open()), a.ref, log=lambda n, x: print(f"  · {n} {json.dumps(x)[:120]}"))
+        from tracelink import review as R
+        res = investigate(lambda fn: fn(cc.open()), a.ref, log=lambda n, x: print(f"  · {n} {json.dumps(x)[:120]}"),
+                          rejected=R.Ledger(pathlib.Path(a.out) / "ledger.jsonl").rejections())
         print(f"[{res['mode']}{' ' + res['model'] if res['model'] else ''}] {res['summary']}")
         for g in G.listing(cc.open()):
             print(f"{g['guessId']}: {g['kind']} {g.get('type') or ''} {g['a']} {g['b']} — {g['reason']}\n   {g.get('says')}")

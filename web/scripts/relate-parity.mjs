@@ -11,6 +11,7 @@ const { initSync, RelateDb } = await import(path.join(pkg, "relate.js"));
 const X = await import(path.join(here, "..", "src", "relate", "explorer.ts"));
 const CC = await import(path.join(here, "..", "src", "relate", "casecopy.ts"));
 const GS = await import(path.join(here, "..", "src", "relate", "guesses.ts"));
+const RV = await import(path.join(here, "..", "src", "relate", "review.ts"));
 initSync({ module: fs.readFileSync(path.join(pkg, "relate_bg.wasm")) });
 
 const [graphFile, checksFile, reqFile] = process.argv.slice(2);
@@ -50,10 +51,12 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       const scratch = () => { const s = new RelateDb(); return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => s.free() }; };
       const made = [], refused = [];
       for (const step of [...(checks.guess.script.cases[ref] ?? []), ...(args[1] ?? [])]) {
-        try { made.push(GS.propose(cx, part, checks.files, checks.guess, ref, checks.guess.script.by, step, scratch)); }
+        const rejected = args[2] ?? [];
+        const ruledOut = (k, t, a, b) => { const e = RV.rejection(rejected, k, t, a, b); return e ? RV.refusal(e) : null; };
+        try { made.push(GS.propose(cx, part, checks.files, checks.guess, ref, checks.guess.script.by, step, scratch, ruledOut)); }
         catch (e) { if (e instanceof GS.Refused) refused.push(e.message); else throw e; }
       }
-      const listed = GS.listing(cx);
+      const listed = GS.listing(cx).map((g) => ({ ...g, whyNot: RV.whyNot(cx, g), records: Object.keys(RV.cards(cx, g.refs)) }));
       const hitsAfter = X.runChecks(cx, checks.files).filter((h) => h.members.includes(ref));
       cdb.free();
       out.push({ status: 200, body: { made: listed, refused, hitsAfter } });

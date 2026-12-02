@@ -29,6 +29,7 @@ import relate
 
 from checks import run as checks
 from tracelink import dump as D
+from tracelink import review as R
 from world.generate import DERIVE
 
 LINKS = {   # type -> (labels allowed at a, labels allowed at b)
@@ -79,14 +80,20 @@ def listing(db):
     return sorted(out, key=lambda g: int(g["guessId"].rsplit("-", 1)[1]))
 
 
-def check_guess(db, kind, a, b, type_=None, refs=(), reason=""):
-    """The guess as it would be stored, or Refused with the reason in plain words. Reads only."""
+def check_guess(db, kind, a, b, type_=None, refs=(), reason="", rejected=()):
+    """The guess as it would be stored, or Refused with the reason in plain words. Reads only.
+
+    `rejected`: the officers' rejections from the review ledger (tracelink/review.py). A guess an officer has ruled
+    out, on any case, is refused here in code with the officer's own reason; the agent cannot propose it again."""
     a, b, reason = str(a or "").strip(), str(b or "").strip(), " ".join(str(reason or "").split())
     refs = [str(x).strip() for x in (refs or []) if str(x).strip()]
     if kind not in ("link", "same"):
         raise Refused(f"unknown kind of guess {kind!r}")
     if not a or not b or a == b:
         raise Refused("a guess is about two different records: give both ids")
+    ruled = R.rejection(rejected, kind, str(type_ or "").strip().upper() if kind == "link" else None, a, b)
+    if ruled:
+        raise Refused(R.refusal(ruled))
     if not reason:
         raise Refused("give a one-line reason")
     if len(reason) > REASON_MAX:

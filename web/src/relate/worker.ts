@@ -5,7 +5,8 @@
  * its hits with the export's, then answers the Graph page: legend, search, node, expand and the Cypher box.
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
- *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose", args, base}
+ *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh", args, base}
+ * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in.
  *
  * A case copy (casecopy.ts) is an in-memory Relate graph of its own in this worker, kept until the page is closed.
  * Messages out: {id, status, body}
@@ -16,6 +17,7 @@ import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 import * as X from "./explorer";
 import * as CC from "./casecopy";
 import * as GS from "./guesses";
+import * as RV from "./review";
 
 interface Copy { db: RelateDb; part: X.Dump; info: Record<string, unknown>; seal: Record<string, unknown> | null }
 interface Ready {
@@ -110,12 +112,53 @@ const scratch = () => {
 function guessList(r: Ready, ref: string, run?: Record<string, unknown>): X.Answer {
   const c = r.copies.get(ref);
   const state = !c ? "none" : c.seal ? "sealed" : "open";
-  const guesses = c ? GS.listing(copyExec(c)) : [];
-  return [200, { ref, copy: state, guesses, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+  const guesses = c ? GS.listing(copyExec(c)).map((g) => ({ ...g, whyNot: RV.whyNot(copyExec(c), g) })) : [];
+  const records = c ? RV.cards(copyExec(c), guesses.flatMap((g) => g.refs)) : {};
+  return [200, { ref, copy: state, guesses, records, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+}
+
+const ruledOut = (rejected: RV.LedgerEntry[]): GS.RuledOut => (kind, type, a, b) => {
+  const e = RV.rejection(rejected, kind, type, a, b);
+  return e ? RV.refusal(e) : null;
+};
+
+/** The officer's decision on one guess: the same rules as server.py decide (records read again from the office graph). */
+function decide(r: Ready, ref: string, body: Record<string, unknown>): X.Answer {
+  const c = r.copies.get(ref);
+  if (!c) return [409, { error: "this case has no copy yet" }];
+  if (c.seal) return [409, { error: "this case copy is sealed: nothing more can be decided" }];
+  const g = GS.listing(copyExec(c)).find((x) => x.guessId === body.guessId);
+  if (!g) return [404, { error: `no guess ${String(body.guessId)} on this case` }];
+  let ok: { reason: string; officer: string };
+  try { ok = RV.checkDecision(g, String(body.decision ?? ""), String(body.reason ?? ""), (body.seen as string[]) ?? [], (body.officer as string) ?? null); }
+  catch (e) { return [400, { error: (e as Error).message }]; }
+  const derived = r.guessConf?.derivedTypes ?? [];
+  const mine = RV.versions(copyExec(c), g.refs, derived), office = RV.versions(r.exec, g.refs, derived);
+  const changed = g.refs.filter((x) => mine[x] !== office[x]).map((id) => ({ id, state: office[id] == null ? "gone" : "changed" }));
+  if (changed.length) return [409, { error: "records changed since the copy", changed, note: "The decision waits. Get changes, look at the records again, then decide." }];
+  const e = RV.entry(ref, g, body.decision as "accept" | "reject", ok.reason, ok.officer, office);
+  RV.mark(copyExec(c), g.guessId, e.decision, e.reason, e.officer, e.at);
+  const [, list] = guessList(r, ref);
+  return [200, { ...list, decided: e, ruling: e.decision === "reject" ? RV.ruling(e) : null }];
+}
+
+/** "Get changes": the copy cut again from the office graph, its guesses kept. */
+function refresh(r: Ready, ref: string): X.Answer {
+  const c = r.copies.get(ref);
+  if (!c) return [409, { error: "this case has no copy yet" }];
+  if (c.seal) return [409, { error: "this case copy is sealed" }];
+  const kept = copyExec(c)("MATCH (g:Guess) RETURN properties(g) AS g", null).rows.map((x) => x.g);
+  r.copies.delete(ref);
+  c.db.free();
+  const [st, body] = copyOpen(r, ref);
+  if (st !== 200) return [st, body];
+  const n = r.copies.get(ref)!;
+  for (const g of kept) copyExec(n)("CREATE (x:Guess) SET x = $g", { g });
+  return copyStatus(r, ref);
 }
 
 /** The scripted guesses for a demo case, through the same rules as the server's (no model in the browser). */
-function propose(r: Ready, ref: string): X.Answer {
+function propose(r: Ready, ref: string, rejected: RV.LedgerEntry[] = []): X.Answer {
   if (!r.guessConf) return [503, { error: "this build of the site has no guesses" }];
   if (r.copies.get(ref)?.seal) return [409, { error: "this case copy is sealed: nothing more can be added" }];
   if (!r.copies.has(ref)) { const [st, body] = copyOpen(r, ref); if (st !== 200) return [st, body]; }
@@ -124,7 +167,7 @@ function propose(r: Ready, ref: string): X.Answer {
   const plan = r.guessConf.script.cases[ref] ?? [];
   const made: string[] = [], refused: Record<string, unknown>[] = [];
   for (const step of plan) {
-    try { made.push(GS.propose(copyExec(c), c.part, r.files, r.guessConf, ref, r.guessConf.script.by, step, scratch).guessId); }
+    try { made.push(GS.propose(copyExec(c), c.part, r.files, r.guessConf, ref, r.guessConf.script.by, step, scratch, ruledOut(rejected)).guessId); }
     catch (e) {
       if (!(e instanceof GS.Refused)) throw e;
       refused.push({ kind: step.tool === "propose_link" ? "link" : "same", type: step.args.type ?? null, a: step.args.a, b: step.args.b, error: e.message });
@@ -136,11 +179,13 @@ function propose(r: Ready, ref: string): X.Answer {
 }
 
 async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
-  if (op === "guesses" || op === "propose") {
+  if (op === "guesses" || op === "propose" || op === "decide" || op === "refresh") {
     const ref = String(a[0] ?? "");
     if (!FIRM.test(ref)) return [400, { error: "guesses are for one firm, NV-T-nnn" }];
     if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
-    return op === "guesses" ? guessList(r, ref) : propose(r, ref);
+    if (op === "decide") return decide(r, ref, (a[1] ?? {}) as Record<string, unknown>);
+    if (op === "refresh") return refresh(r, ref);
+    return op === "guesses" ? guessList(r, ref) : propose(r, ref, (a[1] ?? []) as RV.LedgerEntry[]);
   }
   if (op === "copy" || op === "copyOpen" || op === "copySeal") {
     const ref = String(a[0] ?? "");

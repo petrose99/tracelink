@@ -614,4 +614,17 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 
 /* An agent's suggested link on the case page: a guess, set apart from the records by a dashed rule. */
 .guess { border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+.guess-against { background: var(--surface-2, #F6F7F9); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+.guess-against ul { margin: 4px 0 0; padding-left: 18px; }
+.guess-rec { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; }
+.guess-rec > summary { color: var(--ink); flex-wrap: wrap; column-gap: 8px; }
+.guess-rec-id { font-size: 12px; overflow-wrap: anywhere; }
+.guess-vals { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 2px 12px; margin: 4px 0; }
+.guess-vals dt { color: var(--ink-2); font-size: 12px; }
+.guess-vals dd { margin: 0; overflow-wrap: anywhere; }
+.guess-decide input[type="text"] { width: 100%; }
+.guess-decided { border-radius: 6px; padding: 6px 10px; border: 1px solid var(--line-strong); }
+.guess-decided.accepted { background: var(--green-wash); border-color: var(--green-line); }
+.guess-decided.rejected { background: var(--surface-2, #F6F7F9); }
+.guess-blocked { background: var(--blue-wash); border: 1px solid var(--blue-line); border-radius: 6px; padding: 6px 10px; }
 .guess-warn { background: var(--amber-wash); color: var(--amber); border: 1px solid var(--amber-line); border-radius: 6px; padding: 6px 10px; }

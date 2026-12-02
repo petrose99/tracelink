@@ -42,7 +42,15 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
   GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
                                   would find if it were true, worked out by this server, never by the agent
   POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
-                                  there is no model key); a sealed copy takes none (409)
+                                  there is no model key); a sealed copy takes none (409); a guess an officer
+                                  rejected (on any case) is refused in code with the officer's reason
+  POST /api/case/<ref>/decide {guessId, decision: accept|reject, reason, seen: [ids], officer?}
+                                  the officer's decision (tracelink/review.py): accept needs every cited record
+                                  opened; the cited records are read again from the office store first, and if one
+                                  changed or is gone the decision waits (409, "changed"); else one line is appended
+                                  to cases/ledger.jsonl and the guess is marked on the copy
+  POST /api/case/<ref>/refresh {} "Get changes": the copy made again from the office store, its guesses kept
+  GET /api/ledger                 the review ledger, every decision, oldest first
 
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
@@ -74,6 +82,7 @@ from tracelink import graphapi as G  # noqa: E402
 from tracelink import office as O  # noqa: E402
 from tracelink.casecopy import CASES, Desk  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
+from tracelink import review as Review  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
 DIST = ROOT / "web" / "dist"
@@ -121,6 +130,7 @@ class World:
         # Each case is worked in its own Relate file under cases/, copied out of the office store when the case opens.
         self.office_uri = office_uri
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits)
+        self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
 
     def _read_office(self, fn):
         """fn(db, name) where the worklist came from: the office graph server over Bolt, else data/demo.rl."""
@@ -152,8 +162,65 @@ class World:
         if bad:
             return bad
         st = self.copies.status(ref)
-        gs = self.copies.run(ref, Guess.listing) if st["state"] != "none" else []
-        return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "agent": A.describe()}
+
+        def look(db):
+            gs = Guess.listing(db)
+            for g in gs:
+                g["whyNot"] = Review.why_not(db, g)
+            return gs, Review.cards(db, [r for g in gs for r in g["refs"]])
+        gs, recs = self.copies.run(ref, look) if st["state"] != "none" else ([], {})
+        return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "records": recs, "agent": A.describe(),
+                     "ledger": {"file": "cases/ledger.jsonl", "decisions": len(self.ledger.entries())}}
+
+    def decide(self, ref, body):
+        """POST /api/case/<ref>/decide: the officer accepts or rejects one guess with a one-line reason."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        st = self.copies.status(ref)
+        if st["state"] == "none":
+            return 409, {"error": "this case has no copy yet"}
+        if st["state"] == "sealed":
+            return 409, {"error": "this case copy is sealed: nothing more can be decided"}
+        gid, seen = body.get("guessId"), body.get("seen") or []
+        if not isinstance(gid, str) or not isinstance(seen, list) or not all(isinstance(x, str) for x in seen):
+            return 400, {"error": "send guessId and seen (the record ids you opened)"}
+        if not all(isinstance(body.get(k), (str, type(None))) for k in ("decision", "reason", "officer")):
+            return 400, {"error": "decision, reason and officer are text"}
+        found = [g for g in self.copies.run(ref, Guess.listing) if g["guessId"] == gid]
+        if not found:
+            return 404, {"error": f"no guess {gid} on this case"}
+        g = found[0]
+        try:
+            reason, officer = Review.check_decision(g, body.get("decision"), body.get("reason"), seen,
+                                                    body.get("officer"))
+        except ValueError as e:
+            return 400, {"error": str(e)}
+        mine = self.copies.run(ref, lambda db: Review.versions(db, g["refs"]))
+        office = self._read_office(lambda db, _name: Review.versions(db, g["refs"]))
+        changed = [{"id": r, "state": "gone" if office.get(r) is None else "changed"}
+                   for r in g["refs"] if office.get(r) != mine.get(r)]
+        if changed:
+            return 409, {"error": "records changed since the copy", "changed": changed,
+                         "note": "The decision waits. Get changes, look at the records again, then decide."}
+        e = self.ledger.append(Review.entry(ref, g, body["decision"], reason, officer, office))
+        self.copies.run(ref, lambda db: Review.mark(db, gid, e["decision"], reason, officer, e["at"]))
+        return 200, {**self.guesses(ref)[1], "decided": e, "ruling": Review.ruling(e) if e["decision"] == "reject"
+                     else None}
+
+    def refresh(self, ref):
+        """POST /api/case/<ref>/refresh: "Get changes" from the office store into the copy (guesses kept)."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        try:
+            st = self.copies.refresh(ref)
+        except ValueError as e:
+            return 409, {"error": str(e)}
+        return (409, {"error": "this case has no copy yet"}) if st is None else (200, st)
+
+    def ledger_all(self):
+        return 200, {"file": "cases/ledger.jsonl", "entries": self.ledger.entries()}
 
     def propose(self, ref):
         """POST /api/case/<ref>/guesses {}: the agent reads the case copy (made now if there is none) and proposes
@@ -168,7 +235,7 @@ class World:
         try:
             self.copies.open(ref)
             t0 = time.perf_counter()
-            res = P.investigate(lambda fn: self.copies.run(ref, fn), ref)
+            res = P.investigate(lambda fn: self.copies.run(ref, fn), ref, rejected=self.ledger.rejections())
             res["seconds"] = round(time.perf_counter() - t0, 1)
         finally:
             self.agent_busy.release()
@@ -382,6 +449,8 @@ def handler(world):
                 return world.graph_search(qs)
             if path == "/api/sources":
                 return world.sources(qs)
+            if path == "/api/ledger":
+                return world.ledger_all()
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)
             if m:
                 return {"node": world.graph_node, "expand": world.graph_expand,
@@ -412,12 +481,12 @@ def handler(world):
             return self.body(200, f.read_bytes(), ctype, cache)
 
         def refuse(self):
-            self.json(405, {"error": "this server takes GET, and POST for the Cypher box, the case brief, the case copy and its guesses only"})
+            self.json(405, {"error": "this server takes GET, and POST for the Cypher box, the case brief, the case copy, its guesses and the officer's decisions only"})
 
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -438,8 +507,11 @@ def handler(world):
             if not isinstance(body, dict):
                 return self.json(400, {"error": "send a JSON object"})
             try:
+                if cm and cm.group(2) == "decide":
+                    return self.json(*world.decide(cm.group(1), body))
                 if cm:
-                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "guesses": world.propose}[cm.group(2)]
+                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "guesses": world.propose,
+                          "refresh": world.refresh}[cm.group(2)]
                     return self.json(*fn(cm.group(1)))
                 if m:
                     q = body.get("question")

@@ -28,6 +28,8 @@ export interface Guess {
 }
 
 export class Refused extends Error {}
+/** The review ledger's rule (relate/review.ts): the officer's refusal text when this guess was ruled out, else null. */
+export type RuledOut = ((kind: string, type: string | null, a: string, b: string) => string | null) | null;
 
 const TYPE = /^[A-Z][A-Z_]{0,40}$/;
 
@@ -64,10 +66,12 @@ export function listing(exec: Exec): Guess[] {
 
 /** The guess as it would be stored, or Refused with the reason in plain words (tracelink/guesses.py check_guess). */
 export function checkGuess(exec: Exec, conf: GuessConf, kind: "link" | "same", a0: string, b0: string, type0: string | null | undefined,
-                           refs0: string[], reason0: string) {
+                           refs0: string[], reason0: string, ruledOut: RuledOut = null) {
   const a = String(a0 ?? "").trim(), b = String(b0 ?? "").trim(), reason = String(reason0 ?? "").split(/\s+/).filter(Boolean).join(" ");
   const refs = (refs0 ?? []).map((x) => String(x).trim()).filter(Boolean);
   if (!a || !b || a === b) throw new Refused("a guess is about two different records: give both ids");
+  const ruled = ruledOut?.(kind, kind === "link" ? String(type0 ?? "").trim().toUpperCase() : null, a, b);
+  if (ruled) throw new Refused(ruled);
   if (!reason) throw new Refused("give a one-line reason");
   if (reason.length > conf.reasonMax) throw new Refused(`keep the reason to one line (${conf.reasonMax} characters)`);
   if (!refs.length) throw new Refused("cite the records the guess rests on (refs)");
@@ -175,9 +179,9 @@ export function say(w: WhatIf): string {
 
 /** Check, store and work out one guess on the copy. Returns the stored guess, or throws Refused. */
 export function propose(copyExec: Exec, part: Dump, files: CheckFile[], conf: GuessConf, ref: string, by: string, step: ScriptStep,
-                        scratch: () => { exec: Exec; free: () => void }): Guess {
+                        scratch: () => { exec: Exec; free: () => void }, ruledOut: RuledOut = null): Guess {
   const kind = step.tool === "propose_link" ? "link" : "same";
-  const c = checkGuess(copyExec, conf, kind, step.args.a, step.args.b, kind === "link" ? step.args.type : null, step.args.refs, step.args.reason);
+  const c = checkGuess(copyExec, conf, kind, step.args.a, step.args.b, kind === "link" ? step.args.type : null, step.args.refs, step.args.reason, ruledOut);
   const n = rows(copyExec, "MATCH (g:Guess) RETURN count(g) AS n")[0].n as number;
   const at = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const g = { ...c, guessId: `G-${ref}-${Number(n) + 1}`, case: ref, by, status: "proposed", at };

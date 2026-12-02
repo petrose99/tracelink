@@ -301,6 +301,22 @@ browser) a scripted set of suggestions for the demo cases goes through the same 
 python -m agent.propose NV-T-043      # the case copy, then the agent's suggestions and what each would change
 ```
 
+### The officer decides, and the agent must listen
+
+Each suggestion on the case page shows what in the copy argues against it ("each has its own tax number and files its
+own returns", "registered at different addresses", "two other people are also called …") and the records it rests on.
+Accept stays off until the officer has opened every one of those records; accept or reject needs a one-line reason.
+Each decision is one line appended to the review ledger, `cases/ledger.jsonl` (who, when, the case, the guess, the
+records with a fingerprint of each, the decision, the reason). A rejection is kept as a fact about two records
+("NV-T-047 is not NV-T-048"), never a mark against a person, and it holds on every later case: the propose tool
+refuses the same guess in code, by the two records' keys, and hands the agent the officer's reason. No prompt line
+asks the agent to remember. Before a decision is written the cited records are read again from the office store; if
+one changed since the copy was made, the decision waits and the page offers "Get changes". On the no-install demo
+the ledger is kept in the browser's local storage.
+
+Try it: open NV-T-047, ask the agent, open the three records under "Elm Minerals and Zephyr Pharma may be one firm",
+reject it with a reason, then open NV-T-048 and ask the agent there: Tracelink refuses the guess with your reason.
+
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.

@@ -232,6 +232,7 @@ def test_guesses_in_the_browser_match_python(db, files, tmp_path):
     refused for the same reasons, and leave the copy's own findings as they were."""
     from agent import propose as P
     from tracelink import guesses as GS
+    from tracelink import review as RV
     hits = checks.run(db)
     bad = [{"tool": "propose_link", "args": {"a": "NV-T-043", "b": "NV-T-044", "type": "DIRECTS", "refs": ["CUS-00031"],
                                              "reason": "x"}},
@@ -253,7 +254,24 @@ def test_guesses_in_the_browser_match_python(db, files, tmp_path):
             for k in ("guessId", "kind", "a", "b", "refs", "reason", "by"):
                 assert b[k] == p[k], (ref, k)
             assert b["whatIf"]["caseFirm"] == p["whatIf"]["caseFirm"]
+            assert b["whyNot"] == RV.why_not(cc.open(), p), ref            # 4ze: same "why not" words
+            assert sorted(b["records"]) == sorted(RV.cards(cc.open(), p["refs"])), ref
         assert g["body"]["refused"] == [r["error"] for r in res["refused"]]
         mine = sorted((h["check"], tuple(h["members"])) for h in g["body"]["hitsAfter"])
         assert mine == sorted((h["check"], tuple(h["members"])) for h in CC.case_hits(hits, ref))
         cc.close()
+
+
+def test_an_officer_rejection_is_refused_the_same_way_in_the_browser(db, files, tmp_path):
+    """4ze: a guess an officer rejected (here on NV-T-047) is refused on NV-T-048 in the browser with the same words."""
+    from agent import propose as P
+    from tracelink import review as RV
+    e = {"at": "2026-12-02T10:00:00Z", "officer": "o", "case": "NV-T-047", "guessId": "G-NV-T-047-1", "kind": "same",
+         "type": None, "a": "NV-T-047", "b": "NV-T-048", "decision": "reject", "reason": "different tax numbers"}
+    got = browser(files, [{"op": "guesses", "args": ["NV-T-048", [], [e]]}])[0]
+    cc = CC.CaseCopy("NV-T-048", tmp_path)
+    cc.make(db, "demo file", checks.run(db))
+    res = P.investigate(lambda fn: fn(cc.open()), "NV-T-048", cfg=False, rejected=[e])
+    assert got["body"]["made"] == [] and got["body"]["refused"] == [r["error"] for r in res["refused"]]
+    assert got["body"]["refused"][0] == RV.refusal(e)
+    cc.close()

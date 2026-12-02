@@ -284,6 +284,30 @@ class Desk:
             pool.submit(cc.seal).result()
         return self.status(ref)
 
+    def refresh(self, ref):
+        """"Get changes": make the copy again from the office store as it is now, keeping its guesses and their
+        decisions. None if there is no copy; ValueError if it is sealed."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            if cc.sealed:
+                raise ValueError("this case copy is sealed")
+            kept = pool.submit(lambda: [dict(r["g"]) for r in cc.open().execute(
+                "MATCH (g:Guess) RETURN properties(g) AS g")]).result()
+            script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
+            pool.submit(cc.write, script, info).result()
+
+            def put_back():
+                db = cc.open()
+                for g in kept:
+                    db.execute("CREATE (x:Guess) SET x = $g", {"g": g})
+                db.flush()
+            pool.submit(put_back).result()
+            chk = pool.submit(cc.check, self.hits).result()
+            pool.submit(cc.note, check=chk).result()
+        return self.status(ref)
+
     def run(self, ref, fn):
         """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd)."""
         pool, cc, _ = self._desk(ref)
