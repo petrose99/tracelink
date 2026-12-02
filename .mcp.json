@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "tracelink": {
+      "command": "python",
+      "args": ["tracelink/mcp.py", "--store", "data/demo.rl"]
+    },
+    "relate": {
+      "command": "relate",
+      "args": ["serve", "--mcp", "stdio", "--database", "data/demo.rl", "--read-only"]
+    }
+  }
+}
