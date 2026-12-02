@@ -31,6 +31,7 @@ The case agent (agent/brief.py) answers on its own read-only connection and thre
   POST /api/case/<ref>/brief {question?}   a briefing on one firm, every finding with the records it cites (and a
                                   card per record); a model when LLM_API_KEY is set, else offline from the checks.
                                   One brief at a time; the plain briefing (no question) is kept per firm.
+  GET /api/sources?ids=a,b        "Check the brief's sources": each cited id opened in the store, found or not.
 
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
@@ -54,7 +55,7 @@ sys.path.insert(0, str(ROOT))
 import relate  # noqa: E402
 
 from agent import brief as A  # noqa: E402
-from agent.graph import Graph  # noqa: E402
+from agent.graph import SOURCES_MAX, Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
@@ -205,8 +206,9 @@ class World:
             def run():
                 t0 = time.perf_counter()
                 b = A.brief(self.agent_graph, ref, question)
-                refs = [r for f in b["findings"] for r in f["refs"]]
-                return {"ref": ref, "question": question, **b, "records": self.agent_graph.cards(refs),
+                refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
+                return {"ref": ref, "name": self.cases.taxpayers[ref]["name"], "question": question, **b,
+                        "records": self.agent_graph.cards(refs),
                         "seconds": round(time.perf_counter() - t0, 1)}
             out = self.agent_pool.submit(run).result()
         finally:
@@ -214,6 +216,17 @@ class World:
         if not question and not out.get("note"):
             self.briefs[key] = out
         return 200, {**out, "kept": False}
+
+    def sources(self, qs):
+        """GET /api/sources?ids=a,b,c: each id opened in the store (found or not, and what it is), with the time taken."""
+        ids = [i.strip() for i in (qs.get("ids") or "").split(",") if i.strip()]
+        if not ids:
+            return 400, {"error": "send ?ids=id1,id2"}
+        if len(ids) > SOURCES_MAX or any(len(i) > 120 for i in ids):
+            return 400, {"error": f"at most {SOURCES_MAX} ids of up to 120 characters"}
+        t0 = time.perf_counter()
+        recs = self.pool.submit(self.graph.sources, ids).result()
+        return 200, {"records": recs, "ms": round((time.perf_counter() - t0) * 1000, 1), "engine": "Relate"}
 
     def data(self, name):
         """The static export: meta.json, worklist.json, cases/<ref>.json."""
@@ -287,6 +300,8 @@ def handler(world):
                 return world.graph_schema(qs)
             if path == "/api/graph/search":
                 return world.graph_search(qs)
+            if path == "/api/sources":
+                return world.sources(qs)
             m = re.fullmatch(r"/api/graph/(node|expand)/(.+)", path)
             if m:
                 return (world.graph_node if m.group(1) == "node" else world.graph_expand)(m.group(2), qs)

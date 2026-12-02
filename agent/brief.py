@@ -2,8 +2,10 @@
 
 With LLM_API_KEY set, a language model drives the read-only graph tools (any OpenAI-compatible endpoint:
 LLM_BASE_URL, LLM_MODEL). Without a key it writes the same kind of briefing offline from the nine checks.
-Either way, every finding cites record ids, and every id is looked up in the graph before it is shown:
-a finding with no id that exists in Relate is dropped, not shown.
+The brief has three parts: what our records show (findings), what the firm may say (lawful explanations, labelled as
+possibilities) and what to ask the firm (questions and documents for an information request). Every line in every
+part cites record ids, and every id is looked up in the graph before it is shown: a line that cites no record, or any
+record that is not in Relate, is dropped with the reason, not shown.
 
     python -m agent.brief NV-T-047
     python -m agent.brief NV-T-047 --ask "Who else does Rosa Lima direct, and do they trade?"
@@ -20,6 +22,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent.graph import TOOLS, Graph, call  # noqa: E402
+from agent.request import parts  # noqa: E402
 
 MAX_TURNS = 14
 CHAT_TIMEOUT_S = 60
@@ -40,10 +43,13 @@ Rules:
   ledger ids, or register rows like company-register:...). Cite only ids a tool returned.
 - Plain words for a busy officer. Amounts in XTS, rounded.
 
-When you are done, reply with JSON only, no prose around it:
+When you are done, reply with JSON only, no prose around it. Three parts, and every line cites records:
 {"summary": "two sentences at most",
- "findings": [{"text": "one finding in plain words", "refs": ["id", "..."]}],
- "next_steps": ["what the officer could check next, plainly"]}"""
+ "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."]}],
+ "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"]}],
+ "ask": [{"question": "a question to put to the firm", "documents": ["a document to request"], "refs": ["id"]}]}
+`may_say` lines are possibilities, not findings. `ask` lines go into an information request to the firm, so each one
+names the records it is about. A line citing a record a tool did not return is removed before the officer sees it."""
 
 
 def tool_specs():
@@ -136,16 +142,31 @@ def parse_final(text):
     return json.loads(text[i:j + 1])
 
 
+SECTIONS = {"findings": "What our records show", "may_say": "What the firm may say", "ask": "What to ask the firm"}
+
+
 def verify(g, out):
-    """Keep only findings whose cited ids exist in the graph; record what was dropped."""
-    refs = [r for f in out.get("findings", []) for r in f.get("refs", [])]
+    """Strict: a line in any of the three parts is kept only if it cites at least one record and every record it cites
+    is in the graph. The rest are dropped, each with its part and the reason."""
+    lines = {k: [x for x in out.get(k) or [] if isinstance(x, dict)] for k in SECTIONS}
+    refs = [r for k in lines for x in lines[k] for r in x.get("refs") or []]
     ok = g.exists(refs) if refs else {}
-    kept, dropped = [], []
-    for f in out.get("findings", []):
-        good = [r for r in f.get("refs", []) if ok.get(r)]
-        bad = [r for r in f.get("refs", []) if not ok.get(r)]
-        (kept if good else dropped).append({**f, "refs": good, "unknownRefs": bad})
-    return {**out, "findings": kept, "dropped": dropped}
+    res, dropped = {k: [] for k in SECTIONS}, []
+    for k, xs in lines.items():
+        for x in xs:
+            cited = [str(r) for r in x.get("refs") or []]
+            bad = [r for r in cited if not ok.get(r)]
+            line = {**x, "refs": cited}
+            if k == "ask":
+                line["documents"] = [str(d) for d in x.get("documents") or []]
+            if not cited:
+                dropped.append({**line, "section": k, "unknownRefs": [], "reason": "it cites no record"})
+            elif bad:
+                dropped.append({**line, "section": k, "unknownRefs": bad,
+                                "reason": f"{', '.join(bad[:6])} {'is' if len(bad) == 1 else 'are'} not in the store"})
+            else:
+                res[k].append(line)
+    return {**out, **res, "dropped": dropped}
 
 
 def llm_run(g, user, cfg, log=None):
@@ -171,8 +192,8 @@ def llm_run(g, user, cfg, log=None):
 
 def done(g, msg, cfg, steps):
     out = verify(g, parse_final(msg.get("content")))
-    return {"summary": str(out.get("summary") or ""), "findings": out["findings"], "dropped": out["dropped"],
-            "next_steps": [str(x) for x in out.get("next_steps") or []],
+    return {"summary": str(out.get("summary") or ""), "findings": out["findings"], "may_say": out["may_say"],
+            "ask": out["ask"], "dropped": out["dropped"], "next_steps": [str(x) for x in out.get("next_steps") or []],
             "mode": "agent", "model": cfg["model"], "tried": cfg.get("tried", []), "steps": steps}
 
 
@@ -180,7 +201,8 @@ def offline(g, tin):
     """The briefing without a language model: the check hits and the direct connections, each with its records."""
     t = g.taxpayer(tin)
     if "error" in t:
-        return {"summary": t["error"], "findings": [], "dropped": [], "next_steps": [], "mode": "offline",
+        return {"summary": t["error"], "findings": [], "may_say": [], "ask": [], "dropped": [], "next_steps": [],
+                "mode": "offline",
                 "model": None, "tried": [], "steps": []}
     name = t["taxpayer"]["label"]
     hits = g.run_checks(tin)
@@ -193,10 +215,12 @@ def offline(g, tin):
         findings.append({"text": f"Shares {what} with {lk['name']} ({lk['other']}); no check fired on it.",
                          "refs": lk["refs"] or [lk["via"]]})
     n = len(hits)
-    summary = (f"{name} ({tin}): {n} relationship check{'s' if n != 1 else ''} fired."
+    summary = (f"{n} relationship check{'s' if n != 1 else ''} raised a question about {name} ({tin}). "
+               f"Part 3 lists what to ask the firm."
                if n else f"{name} ({tin}): no relationship check fired.")
-    nxt = ["Ask the taxpayer for its related-party list and the contracts behind the payments cited."] if n else []
-    return {**verify(g, {"summary": summary, "findings": findings, "next_steps": nxt}), "mode": "offline",
+    may_say, ask = parts(g, tin, hits)
+    return {**verify(g, {"summary": summary, "findings": findings, "may_say": may_say, "ask": ask, "next_steps": []}),
+            "mode": "offline",
             "model": None, "tried": [], "steps": []}
 
 
@@ -229,10 +253,22 @@ def show(b):
         print(f"({t['model']} did not answer: {t['error']})")
     if b.get("note"):
         print(f"({b['note']})\n")
+    cut = lambda refs: f"{', '.join(refs[:12])}{' …' if len(refs) > 12 else ''}"  # noqa: E731
+    print(SECTIONS["findings"])
     for i, f in enumerate(b["findings"], 1):
-        print(f"{i}. {f['text']}\n   records: {', '.join(f['refs'][:12])}{' …' if len(f['refs']) > 12 else ''}")
-    if b.get("dropped"):
-        print(f"\n({len(b['dropped'])} finding(s) dropped: their records are not in the graph)")
+        print(f"{i}. {f['text']}\n   records: {cut(f['refs'])}")
+    if b.get("may_say"):
+        print(f"\n{SECTIONS['may_say']} (possibilities, not findings)")
+        for f in b["may_say"]:
+            print(f"- {f['text']}\n   records: {cut(f['refs'])}")
+    if b.get("ask"):
+        print(f"\n{SECTIONS['ask']}")
+        for i, a in enumerate(b["ask"], 1):
+            print(f"{i}. {a['question']}\n   records: {cut(a['refs'])}")
+            for d in a.get("documents") or []:
+                print(f"   - {d}")
+    for d in b.get("dropped") or []:
+        print(f"\n(removed from {SECTIONS[d['section']]}: {d['reason']})")
     for s in b.get("next_steps", []):
         print(f"- next: {s}")
 

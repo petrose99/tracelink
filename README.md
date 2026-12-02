@@ -88,6 +88,22 @@ purchases, so picks by size pass them by; a draw reaches about what chance gives
 [docs/LIMITS.md](docs/LIMITS.md), "What a flag does not tell you", for what the numbers can and cannot show, and two
 worked examples where the checks are wrong.
 
+## The case brief starts an information request
+
+"Brief me" on a case page (or `python -m agent.brief NV-T-047`) writes the brief in three parts:
+
+1. **What our records show**: the checks that fired and the links found, each line citing its records.
+2. **What the firm may say**: lawful explanations the firm could give (a nominee director, a declared group, ordinary
+   trade at market prices), labelled as possibilities, each citing the records that would bear it out or rule it out.
+3. **What to ask the firm**: the questions and the documents to request, ready to copy into an information request.
+
+With a model key, the live agent writes all three from its own Relate reads; without one, they come from the checks.
+Either way every line must cite records, and every cited id is looked up in Relate before the line is shown: a line
+that cites no record, or any record that is not in the store, is removed with the reason (`agent/brief.py`, `verify`).
+"Check the brief's sources" on the page opens every cited record again (`GET /api/sources`, or Relate in the browser
+on the static site) and runs one labelled made-up claim, citing `PAY-99999`, through the same check, so the officer
+sees it removed: nothing reaches the request without a record.
+
 ## Open the store with the relate CLI
 
 `data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 68 firms with their directors, addresses,

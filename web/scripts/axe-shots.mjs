@@ -93,6 +93,18 @@ for (const width of [1440, 390]) {
       if (refs.some((r) => !b.records?.[r])) errs.push("brief: a cited record has no card");
       await page.click(".brief-ref >> nth=0");
       if (!(await page.isVisible(".brief-card"))) errs.push("brief: the record card did not open");
+      // 4r: three parts, the request text, and "Check the sources" with its labelled made-up claim removed.
+      if (!b.may_say?.length || !b.ask?.length) errs.push(`brief: parts 2/3 missing (${b.may_say?.length}, ${b.ask?.length})`);
+      await page.evaluate(() => document.querySelectorAll("details.brief-request").forEach((d) => { d.open = true; }));
+      await page.getByRole("button", { name: "Check the sources", exact: true }).click();
+      await page.waitForSelector(".brief-checked li", { timeout: 60000 });
+      const chk = await page.evaluate(() => ({
+        ok: document.querySelectorAll(".brief-checked li.ok").length,
+        gone: [...document.querySelectorAll(".brief-checked li.gone")].map((l) => l.textContent ?? ""),
+      }));
+      info.sources = { kept: chk.ok, removed: chk.gone.length };
+      if (chk.gone.length !== 1 || !chk.gone[0].includes("Demonstration") || !chk.gone[0].includes("PAY-99999"))
+        errs.push(`sources: expected only the demonstration removed, got ${JSON.stringify(chk.gone)}`);
     }
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {

@@ -173,3 +173,16 @@ def test_site_builder_writes_everything_the_page_reads(tmp_path):
     with pytest.raises(SystemExit):        # never deletes a folder it did not make
         (tmp_path / "other").mkdir()
         S.build(tmp_path / "other", log=lambda *_: None)
+
+
+def test_check_the_sources_matches_python(files):
+    """"Check the brief's sources" opens the same records in the browser as agent/graph.py does on the server."""
+    from agent.graph import Graph
+    g = Graph(ROOT / "data" / "demo.rl")
+    ids = ["PAY-00077", "company-register:NV-T-047:NV-P-047", "taxpayer-register:NV-T-051", "CUS-00041",
+           "FP-junoadvisory", "NV-A-002", "LED-00063", "INV-00003", "NV-T-047", "PAY-99999", "PAY-00077"]
+    want = g.sources(ids)
+    got = browser(files, [{"op": "sources", "args": [ids]}, {"op": "sources", "args": [[]]}])
+    assert got[0]["status"] == 200 and got[0]["body"]["records"] == want
+    assert [r["found"] for r in want] == [True] * 9 + [False]
+    assert got[1]["status"] == 400

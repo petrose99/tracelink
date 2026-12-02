@@ -216,6 +216,8 @@ function list(v: unknown, most: number, name: string, pat: RegExp): string[] {
 
 // ── the explorer ─────────────────────────────────────────────────────────────
 
+export const SOURCES_MAX = 200;
+
 export class Explorer {
   private schemaV: Record<string, unknown> | null = null;
   private exec: Exec;
@@ -226,6 +228,22 @@ export class Explorer {
     const r = this.exec(cy, p ?? null);
     if (r.error) throw new Error(r.error);
     return r.rows;
+  }
+
+  /** "Check the brief's sources": each cited id opened in the store, as agent/graph.py Graph.sources does. */
+  sources(ids: unknown): Record<string, unknown> {
+    const list = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, SOURCES_MAX);
+    if (!list.length) throw new BadRequest("send ?ids=id1,id2");
+    const t0 = Date.now();
+    const kinds = new Map<string, string>();
+    for (const r of this.q("UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id, labels(n) AS labels", { ids: list }))
+      kinds.set(String(r.id), ((r.labels as string[] | null) ?? ["Record"])[0]);
+    const rest = list.filter((i) => !kinds.has(i));
+    if (rest.length)
+      for (const r of this.q("UNWIND $ids AS i MATCH ()-[r]->() WHERE r.sourcePk = i RETURN DISTINCT r.sourcePk AS id", { ids: rest }))
+        kinds.set(String(r.id), "Register row");
+    return { records: list.map((i) => ({ id: i, found: kinds.has(i), kind: kinds.get(i) ?? null })), ms: Date.now() - t0,
+      engine: "Relate in this browser" };
   }
 
   schema(): Record<string, unknown> {

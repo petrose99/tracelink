@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
-import { FIRM_REF, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefRecord } from "../data";
+import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord,
+  type BriefSection, type SourceCheck } from "../data";
 
 const TOOL_WORDS: Record<string, string> = {
   schema: "what is in the graph", taxpayer: "the firm's register entry", money: "its bank payments",
@@ -64,7 +65,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
     <section className="card stack-sm brief" aria-labelledby="brief-h">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 id="brief-h">Case brief</h2>
-        <span className="badge outline">{isStaticSite ? "Written from the checks · the officer decides" : "Drafted by an agent · the officer decides"}</span>
+        <span className="badge outline">{agent !== "off" && agent.live ? "Drafted by an agent · the officer decides" : "Written from the checks · the officer decides"}</span>
       </div>
       {agent === "off" ? (
         <p className="small muted">The case agent runs next to the app: start it with <span className="mono">python server.py</span>.</p>
@@ -72,7 +73,8 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
         <>
           <p className="small">
             {forGroup ? <>A brief on <a className="mono" href={`#/case/${firm}`}>{firm}</a>, the firm the request goes to. </> : null}
-            {how} Every claim names the records it rests on; a claim citing a record that is not in the graph is dropped.
+            {how} The brief has three parts: what our records show, what the firm may say, and what to ask the firm. Every
+            line names the records it rests on; a line citing a record that is not in the graph is removed.
           </p>
           <div className="row">
             <button type="button" className="btn primary" onClick={() => run()} disabled={busy}>
@@ -85,7 +87,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               </>
             )}
           </div>
-          {!isStaticSite && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
+          {!isStaticSite && agent.live && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
             <label className="field">
               Ask the agent about this firm
               <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
@@ -101,8 +103,26 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   );
 }
 
+const PART: Record<BriefSection, string> = {
+  findings: "What our records show", may_say: "What the firm may say", ask: "What to ask the firm",
+};
+
+/** The "What to ask the firm" part as text for an information request (agent/request.py request_text). */
+export function requestText(asks: BriefAsk[], firm: string, name?: string | null): string {
+  const out = [`Information request to ${name ? `${name} (${firm})` : firm}`, "",
+    "Please answer the questions below and send the documents listed.", ""];
+  asks.forEach((a, i) => {
+    out.push(`${i + 1}. ${a.question}`, `   Records concerned: ${a.refs.join(", ")}`);
+    for (const d of a.documents) out.push(`   - ${d}`);
+    out.push("");
+  });
+  return out.join("\n").trimEnd() + "\n";
+}
+
 function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) {
   const tools = b.steps.map((s) => s.tool);
+  const maySay = b.may_say ?? [];
+  const asks = b.ask ?? [];
   return (
     <div className="brief-out stack-sm" ref={at} tabIndex={-1} aria-label="The agent's brief">
       <p className="note-line">
@@ -110,39 +130,172 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           ? <>Drafted by <span className="mono">{b.model}</span> in {b.seconds} s{tools.length ? <> after {tools.length} read{tools.length === 1 ? "" : "s"}: {tools.map((t) => TOOL_WORDS[t] ?? t).join(", ")}</> : null}.</>
           : <>Offline brief from the nine checks{b.seconds ? ` (${b.seconds} s)` : ""}.</>}
         {b.tried.length > 0 && b.mode === "agent" ? " (backup model: the first was busy)" : ""}
-        {b.kept ? " Shown again from the last brief." : ""}
       </p>
       {b.note && <p className="small brief-note">{b.note}</p>}
       {b.question && <p className="small"><strong>You asked:</strong> {b.question}</p>}
-      {b.summary && <p><strong>In short</strong> (from the findings below): {b.summary}</p>}
-      {b.findings.length > 0 && (
-        <ol className="brief-findings">
-          {b.findings.map((f, i) => <Finding key={i} text={f.text} refs={f.refs} records={b.records} />)}
-        </ol>
+      {b.summary && <p><strong>In short</strong> (from the records below): {b.summary}</p>}
+
+      <section className="brief-part stack-sm" aria-labelledby="bp-show">
+        <h3 className="h-small" id="bp-show"><span className="brief-num" aria-hidden="true">1</span>{PART.findings}</h3>
+        {b.findings.length > 0
+          ? <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} text={f.text} refs={f.refs} records={b.records} />)}</ol>
+          : <p className="small muted">No check fired on this firm, and it shares nothing with another firm.</p>}
+      </section>
+
+      {(maySay.length > 0 || b.findings.length > 0) && (
+        <section className="brief-part stack-sm" aria-labelledby="bp-say">
+          <h3 className="h-small" id="bp-say"><span className="brief-num" aria-hidden="true">2</span>{PART.may_say}</h3>
+          <p className="small muted">Possibilities, not findings: lawful explanations the firm could give, each with the records that would bear it out or rule it out.</p>
+          {maySay.length > 0
+            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} text={f.text} refs={f.refs} records={b.records} />)}</ul>
+            : <p className="small muted">None drafted for these records.</p>}
+        </section>
       )}
+
+      {asks.length > 0 && (
+        <section className="brief-part stack-sm" aria-labelledby="bp-ask">
+          <h3 className="h-small" id="bp-ask"><span className="brief-num" aria-hidden="true">3</span>{PART.ask}</h3>
+          <ol className="brief-findings">
+            {asks.map((a, i) => (
+              <Finding key={i} text={a.question} refs={a.refs} records={b.records}>
+                {a.documents.length > 0 && (
+                  <div className="small"><span className="muted">Documents to request:</span>
+                    <ul className="brief-docs">{a.documents.map((d, j) => <li key={j}>{d}</li>)}</ul>
+                  </div>
+                )}
+              </Finding>
+            ))}
+          </ol>
+          <RequestText text={requestText(asks, b.ref, b.name)} />
+        </section>
+      )}
+
       {b.dropped.length > 0 && (
         <p className="note-line">
-          {b.dropped.length === 1 ? "1 claim was" : `${b.dropped.length} claims were`} dropped: {b.dropped.length === 1 ? "it cited" : "they cited"} records not in the graph
-          ({b.dropped.flatMap((d) => d.unknownRefs ?? []).slice(0, 6).join(", ")}).
+          Removed before you saw it: {b.dropped.map((d, i) => <span key={i}>{i ? "; " : ""}a line in “{PART[d.section] ?? d.section}” ({d.reason})</span>)}.
         </p>
       )}
       {b.next_steps.length > 0 && (
         <>
-          <h3 className="h-small">What the officer could check next</h3>
+          <h3 className="h-small">Also worth checking</h3>
           <ul className="brief-next">{b.next_steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
         </>
       )}
+      <SourcesCheck b={b} />
     </div>
   );
 }
 
-function Finding({ text, refs, records }: { text: string; refs: string[]; records: Brief["records"] }) {
+/** The information request, ready to copy: the officer edits it before it goes anywhere. */
+function RequestText({ text }: { text: string }) {
+  const [said, setSaid] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text); setSaid("Copied. Edit it before it goes to the firm."); }
+    catch { box.current?.select(); setSaid("Selected: press Ctrl+C (or ⌘C) to copy."); }
+  };
+  return (
+    <details className="brief-request">
+      <summary>Information request text</summary>
+      <div className="stack-sm">
+        <textarea ref={box} readOnly value={text} rows={Math.min(14, text.split("\n").length + 1)} aria-label="Information request text" />
+        <div className="row">
+          <button type="button" className="btn" onClick={copy}>Copy the request</button>
+          <span className="small" role="status">{said}</span>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+/** A claim citing a record that does not exist, sent through the same check as the brief's own lines, so the officer
+ * sees how it is removed. It is never part of the brief. */
+const DEMO_REF = "PAY-99999";
+const DEMO_TEXT = `The firm paid 50,000 XTS to an undeclared party (payment ${DEMO_REF}).`;
+
+interface CheckedLine { part: string; text: string; refs: string[]; demo?: boolean }
+
+/** "Check the brief's sources": every record the brief cites is opened again from the store (server.py's Relate, or
+ * Relate in this browser on the static site), plus one labelled demonstration claim citing a record that is not there. */
+function SourcesCheck({ b }: { b: Brief }) {
+  const [res, setRes] = useState<SourceCheck | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const lines: CheckedLine[] = [
+    ...b.findings.map((f) => ({ part: PART.findings, text: f.text, refs: f.refs })),
+    ...(b.may_say ?? []).map((f) => ({ part: PART.may_say, text: f.text, refs: f.refs })),
+    ...(b.ask ?? []).map((a) => ({ part: PART.ask, text: a.question, refs: a.refs })),
+    { part: PART.findings, text: DEMO_TEXT, refs: [DEMO_REF], demo: true },
+  ];
+  useEffect(() => { setRes(null); setErr(null); }, [b]);
+  const run = async () => {
+    setBusy(true); setErr(null);
+    const r = await checkSources(lines.flatMap((l) => l.refs));
+    setBusy(false);
+    if (r.ok) setRes(r.data); else setErr(r.message);
+  };
+  const found = new Map((res?.records ?? []).map((r) => [r.id, r]));
+  const cited = new Set(lines.filter((l) => !l.demo).flatMap((l) => l.refs));
+  const n = res ? res.records.filter((r) => r.found && cited.has(r.id)).length : 0;
+  const nCited = cited.size;
+  return (
+    <section className="brief-part stack-sm brief-check" aria-labelledby="bp-check">
+      <h3 className="h-small" id="bp-check">Check the brief's sources</h3>
+      <p className="small muted">Opens every record the brief cites from the store, and runs one made-up claim through the same check, so you can see that nothing reaches the request without a record.</p>
+      <div className="row">
+        <button type="button" className="btn" onClick={run} disabled={busy}>{res ? "Check again" : "Check the sources"}</button>
+        {busy && <span className="small" role="status">Opening the records…</span>}
+      </div>
+      {err && <p className="small" role="alert">{err}</p>}
+      {res && (
+        <div className="stack-sm" role="status">
+          <p className="small"><strong>{n === nCited ? `All ${nCited} records the brief cites were found` : `${n} of ${nCited} cited records found`}</strong>{" "}
+            in {res.engine}, {res.ms} ms; the made-up record was not.</p>
+          <ul className="brief-checked">
+            {lines.map((l, i) => {
+              const missing = l.refs.filter((r) => !found.get(r)?.found);
+              const kinds = count(l.refs.map((r) => found.get(r)?.kind).filter((k): k is string => !!k));
+              return (
+                <li key={i} className={missing.length ? "gone" : "ok"}>
+                  {l.demo && <span className="badge amber">Demonstration</span>}
+                  <span className="small muted">{l.part}</span>
+                  <span className="small">{l.text}</span>
+                  <span className="small">
+                    {missing.length
+                      ? <><strong>Removed:</strong> <span className="mono">{missing.join(", ")}</span> {missing.length === 1 ? "is" : "are"} not in the store.{l.demo ? " This claim was made up to show the check; it is not part of the brief." : ""}</>
+                      : <><strong>Kept:</strong> {l.refs.length === 1 ? "its record" : `its ${l.refs.length} records`} opened ({kinds}).</>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const KIND_WORD: Record<string, [string, string]> = {
+  Payment: ["bank payment", "bank payments"], Declaration: ["customs declaration", "customs declarations"],
+  "Register row": ["register row", "register rows"], Invoice: ["invoice", "invoices"], Return: ["tax return", "tax returns"],
+  LedgerEntry: ["taxpayer account entry", "taxpayer account entries"], ForeignParty: ["foreign party", "foreign parties"],
+  ClearingAgent: ["clearing agent", "clearing agents"], Taxpayer: ["taxpayer", "taxpayers"], Person: ["person", "people"],
+};
+
+function count(kinds: string[]): string {
+  const m = new Map<string, number>();
+  for (const k of kinds) m.set(k, (m.get(k) ?? 0) + 1);
+  return [...m].map(([k, v]) => `${v} ${(KIND_WORD[k] ?? [k.toLowerCase(), k.toLowerCase()])[v === 1 ? 0 : 1]}`).join(", ");
+}
+
+function Finding({ text, refs, records, children }: { text: string; refs: string[]; records: Brief["records"]; children?: React.ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const shown = all ? refs : refs.slice(0, REFS_SHOWN);
   return (
     <li className="stack-sm">
       <span>{text}</span>
+      {children}
       <span className="brief-refs">
         <span className="small muted">Records:</span>
         {shown.map((r) => (
@@ -164,7 +317,7 @@ function Finding({ text, refs, records }: { text: string; refs: string[]; record
 
 /** A citation's chip text: the id for a record, or "Rosa Lima → Elm Minerals" for a register row. */
 function short(id: string, r?: BriefRecord): string {
-  if (r?.link) return `${r.link.fromName ?? r.link.from} → ${r.link.toName ?? r.link.to}`;
+  if (r?.link) return `${r.kind === "Payment" ? `${id} · ` : ""}${r.link.fromName ?? r.link.from} → ${r.link.toName ?? r.link.to}`;
   return id;
 }
 

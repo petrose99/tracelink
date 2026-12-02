@@ -4,7 +4,7 @@
  * owns one read-only connection. It loads data/graph.json, runs the nine checks from data/checks.json and compares
  * its hits with the export's, then answers the Graph page: legend, search, node, expand and the Cypher box.
  *
- * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"cypher", args, base}
+ * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"sources"|"cypher", args, base}
  * Messages out: {id, status, body}
  */
 import init, { RelateDb } from "@relate/relate-wasm";
@@ -51,6 +51,7 @@ function answer(r: Ready, op: string, a: unknown[]): X.Answer {
   if (op === "schema") body = r.explorer.schema();
   else if (op === "search") body = r.explorer.search(a[0], a[1]);
   else if (op === "node") body = r.explorer.node(a[0]);
+  else if (op === "sources") body = r.explorer.sources(a[0]);
   else if (op === "expand") body = r.explorer.expand(a[0], a[1], a[2], a[3] ?? "both", a[4]);
   else return [404, { error: "no such route" }];
   return body ? [200, body] : [404, { error: "no such node" }];

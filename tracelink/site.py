@@ -93,8 +93,9 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
 
     def offline(ref):
         b = A.offline(world.agent_graph, ref)
-        refs = [r for f in b["findings"] for r in f["refs"]]
-        return {"ref": ref, "question": None, **b, "records": world.agent_graph.cards(refs), "seconds": 0, "kept": False}
+        refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
+        return {"ref": ref, "name": world.cases.taxpayers[ref]["name"], "question": None, **b,
+                "records": world.agent_graph.cards(refs), "seconds": 0, "kept": False}
     for ref in firms:
         put(f"api/brief/{ref}.json", world.agent_pool.submit(offline, ref).result())
 

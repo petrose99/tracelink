@@ -37,6 +37,9 @@ def plain(v):
     return str(v)
 
 
+SOURCES_MAX = 200   # ids opened per "Check the brief's sources"
+
+
 class Graph:
     def __init__(self, store):
         self.store = str(store)
@@ -130,6 +133,19 @@ class Graph:
             pks = {r["id"] for r in self.rows(
                 "UNWIND $ids AS i MATCH ()-[r]->() WHERE r.sourcePk = i RETURN DISTINCT r.sourcePk AS id", {"ids": rest})}
         return {i: (i in nodes or i in pks) for i in ids}
+
+    def sources(self, ids):
+        """Open each cited id in the store, as "Check the brief's sources" does: whether it is there and what it is
+        (a node's label, or "Register row" for the source record behind a link)."""
+        ids = [str(i) for i in dict.fromkeys(ids)][:SOURCES_MAX]
+        kinds = {r["id"]: (r["labels"] or ["Record"])[0] for r in self.rows(
+            "UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id, labels(n) AS labels", {"ids": ids})}
+        rest = [i for i in ids if i not in kinds]
+        if rest:
+            for r in self.rows("UNWIND $ids AS i MATCH ()-[r]->() WHERE r.sourcePk = i RETURN DISTINCT r.sourcePk AS id",
+                               {"ids": rest}):
+                kinds[r["id"]] = "Register row"
+        return [{"id": i, "found": i in kinds, "kind": kinds.get(i)} for i in ids]
 
     def cards(self, ids):
         """A short card for each id that names a record: a node's kind and values, or for a register row the link it

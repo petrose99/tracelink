@@ -175,15 +175,37 @@ export interface BriefRecord {
   link?: { type: string; from: string; fromName: string | null; to: string; toName: string | null };
 }
 export interface BriefFinding { text: string; refs: string[]; unknownRefs?: string[] }
-/** `POST /api/case/<ref>/brief`: the agent's briefing on one firm. Every kept finding cites records that exist. */
+/** A line of "What to ask the firm": the question, the documents to request, and the records it is about. */
+export interface BriefAsk { question: string; documents: string[]; refs: string[] }
+export type BriefSection = "findings" | "may_say" | "ask";
+/** A line removed before the officer saw it: its part, and why (no record cited, or records not in the store). */
+export type BriefDropped = Partial<BriefFinding & BriefAsk> & { refs: string[]; section: BriefSection; unknownRefs: string[]; reason: string };
+/** `POST /api/case/<ref>/brief`: the agent's briefing on one firm, in three parts. Every kept line cites records that
+ * exist: what our records show, what the firm may say (possibilities), what to ask the firm. */
 export interface Brief {
-  ref: string; question: string | null; summary: string;
-  findings: BriefFinding[]; dropped: BriefFinding[]; next_steps: string[];
+  ref: string; name?: string | null; question: string | null; summary: string;
+  findings: BriefFinding[]; may_say?: BriefFinding[]; ask?: BriefAsk[]; dropped: BriefDropped[]; next_steps: string[];
   mode: "agent" | "offline"; model: string | null; tried: { model: string; error: string }[];
   steps: { tool: string; args: Record<string, unknown> }[];
   note?: string; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
 }
 export type BriefResult = { ok: true; data: Brief } | { ok: false; message: string };
+
+/** `GET /api/sources?ids=`: each cited id opened in the store (on the static site, in Relate in this browser). */
+export interface SourceCheck { records: { id: string; found: boolean; kind: string | null }[]; ms: number; engine: string }
+
+export async function checkSources(ids: string[]): Promise<{ ok: true; data: SourceCheck } | { ok: false; message: string }> {
+  const list = [...new Set(ids)].slice(0, 200);
+  if (isStaticSite) {
+    const r = await relateCall("sources", [list]);
+    return r.status === 200 ? { ok: true, data: r.body as unknown as SourceCheck }
+      : { ok: false, message: String(r.body.error ?? "Relate in this browser did not answer.") };
+  }
+  const res = await fetch(`api/sources?ids=${list.map(encodeURIComponent).join(",")}`, { cache: "no-store" }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as (SourceCheck & { error?: string }) | null) : null;
+  if (res?.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
+}
 
 export async function loadBrief(ref: string, question?: string, signal?: AbortSignal): Promise<BriefResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Briefings are for one firm (NV-T-nnn)." };
