@@ -9,6 +9,7 @@ import { RelationshipsPanel } from "./Relationships";
 import { BriefPanel } from "./BriefPanel";
 import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
+import { GuessesCard } from "./GuessesCard";
 import { ClaimPointCtx, useClaimPointState } from "../claimPoint";
 import { linkLines, recordName } from "../linkLines";
 
@@ -106,6 +107,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         <div className="stack case-main">
           {isGroup && <MembersCard c={c} />}
           <BriefPanel firm={briefFirm} forGroup={isGroup} />
+          <GuessesCard firm={briefFirm} />
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (
             <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} caseRef={c.ref} />

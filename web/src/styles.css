@@ -611,3 +611,7 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
   .office-store { flex-basis: 100%; padding-left: 13px; }
   .office-store::before { content: none; }
 }
+
+/* An agent's suggested link on the case page: a guess, set apart from the records by a dashed rule. */
+.guess { border-top: 1px dashed var(--line-strong); padding-top: 12px; }
+.guess-warn { background: var(--amber-wash); color: var(--amber); border: 1px solid var(--amber-line); border-radius: 6px; padding: 6px 10px; }

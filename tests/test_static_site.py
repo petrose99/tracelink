@@ -21,6 +21,7 @@ from checks import run as checks  # noqa: E402
 from tracelink import dump as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
 from tracelink import casecopy as CC  # noqa: E402
+from tracelink.site import guess_conf  # noqa: E402
 from tracelink.site import copy_queries  # noqa: E402
 
 WEB = ROOT / "web"
@@ -44,7 +45,7 @@ def files(db, tmp_path_factory):
     (d / "checks.json").write_text(json.dumps({
         "dataAsAt": None, "hits": hits,
         "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS],
-        "copy": copy_queries()}))
+        "copy": copy_queries(), "guess": guess_conf()}))
     return d
 
 
@@ -223,4 +224,36 @@ def test_case_copy_in_the_browser_matches_python(db, files, tmp_path):
         mine = sorted((h["check"], tuple(h["members"]), h["value"]) for h in g["body"]["hits"])
         theirs = sorted((h["check"], tuple(h["members"]), h["value"]) for h in CC.case_hits(hits, ref))
         assert mine == theirs
+        cc.close()
+
+
+def test_guesses_in_the_browser_match_python(db, files, tmp_path):
+    """The scripted guesses for the demo cases, stored and tested in the browser, say the same as the server's, are
+    refused for the same reasons, and leave the copy's own findings as they were."""
+    from agent import propose as P
+    from tracelink import guesses as GS
+    hits = checks.run(db)
+    bad = [{"tool": "propose_link", "args": {"a": "NV-T-043", "b": "NV-T-044", "type": "DIRECTS", "refs": ["CUS-00031"],
+                                             "reason": "x"}},
+           {"tool": "propose_link", "args": {"a": "FP-bluewatersupplyco", "b": "NV-T-043", "type": "OWNS",
+                                             "refs": ["NOPE-9"], "reason": "x"}}]
+    refs = sorted(json.loads(P.SCRIPT.read_text())["cases"])
+    got = browser(files, [{"op": "guesses", "args": [r, bad if r == "NV-T-043" else []]} for r in refs])
+    for ref, g in zip(refs, got):
+        assert g["status"] == 200, g
+        cc = CC.CaseCopy(ref, tmp_path)
+        cc.make(db, "demo file", hits)
+        res = P.investigate(lambda fn: fn(cc.open()), ref, cfg=False)
+        for st in (bad if ref == "NV-T-043" else []):
+            res["refused"].append({"error": P.Desk(lambda fn: fn(cc.open()), ref, "t").propose(
+                "link", st["args"]["a"], st["args"]["b"], st["args"]["type"], st["args"]["refs"], "x")["error"]})
+        py_gs = GS.listing(cc.open())
+        assert [x["says"] for x in g["body"]["made"]] == [x["says"] for x in py_gs], ref
+        for b, p in zip(g["body"]["made"], py_gs):
+            for k in ("guessId", "kind", "a", "b", "refs", "reason", "by"):
+                assert b[k] == p[k], (ref, k)
+            assert b["whatIf"]["caseFirm"] == p["whatIf"]["caseFirm"]
+        assert g["body"]["refused"] == [r["error"] for r in res["refused"]]
+        mine = sorted((h["check"], tuple(h["members"])) for h in g["body"]["hitsAfter"])
+        assert mine == sorted((h["check"], tuple(h["members"])) for h in CC.case_hits(hits, ref))
         cc.close()

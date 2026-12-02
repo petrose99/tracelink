@@ -10,6 +10,7 @@ const pkg = path.join(here, "..", "node_modules", "@relate", "relate-wasm");
 const { initSync, RelateDb } = await import(path.join(pkg, "relate.js"));
 const X = await import(path.join(here, "..", "src", "relate", "explorer.ts"));
 const CC = await import(path.join(here, "..", "src", "relate", "casecopy.ts"));
+const GS = await import(path.join(here, "..", "src", "relate", "guesses.ts"));
 initSync({ module: fs.readFileSync(path.join(pkg, "relate_bg.wasm")) });
 
 const [graphFile, checksFile, reqFile] = process.argv.slice(2);
@@ -37,6 +38,25 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       const n = cx("MATCH (n) RETURN count(n) AS n", null).rows[0].n, m = cx("MATCH ()-[r]->() RETURN count(r) AS n", null).rows[0].n;
       cdb.free();
       out.push({ status: 200, body: { ...sel, hits, nodes: n, relationships: m } });
+      continue;
+    }
+    if (op === "guesses") {
+      const ref = args[0];
+      const sel = CC.select(exec, checks.copy, ref, checks.hits);
+      const part = CC.cut(dump, sel, ref, "2026-01-01T00:00:00Z");
+      const cdb = new RelateDb();
+      const cx = (cy, p) => JSON.parse(cdb.execute(cy, p ? JSON.stringify(p) : null));
+      X.load(cx, part);
+      const scratch = () => { const s = new RelateDb(); return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => s.free() }; };
+      const made = [], refused = [];
+      for (const step of [...(checks.guess.script.cases[ref] ?? []), ...(args[1] ?? [])]) {
+        try { made.push(GS.propose(cx, part, checks.files, checks.guess, ref, checks.guess.script.by, step, scratch)); }
+        catch (e) { if (e instanceof GS.Refused) refused.push(e.message); else throw e; }
+      }
+      const listed = GS.listing(cx);
+      const hitsAfter = X.runChecks(cx, checks.files).filter((h) => h.members.includes(ref));
+      cdb.free();
+      out.push({ status: 200, body: { made: listed, refused, hitsAfter } });
       continue;
     }
     if (op === "checks") { const hits = X.runChecks(exec, checks.files); out.push({ status: 200, body: { hits, same: X.sameHits(hits, checks.hits) } }); continue; }

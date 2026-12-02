@@ -46,7 +46,18 @@ def checks_file(world):
     """The nine checks as written and the export's hits (members and value), for the page's own comparison."""
     files = [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]
     hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in world.cases.hits]
-    return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries()}
+    return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries(), "guess": guess_conf()}
+
+
+def guess_conf():
+    """The guesses' rules and the scripted guesses for the demo cases (tracelink/guesses.py, agent/offline_guesses.json),
+    so the browser stores and tests a guess the same way the server does."""
+    from tracelink import guesses as GS
+    from world.generate import DERIVE
+    script = json.loads((ROOT / "agent" / "offline_guesses.json").read_text())
+    return {"derive": list(DERIVE.values()), "derivedTypes": list(DERIVE), "same": sorted(GS.SAME),
+            "links": {t: [sorted(a), sorted(b)] for t, (a, b) in GS.LINKS.items()}, "reasonMax": GS.REASON_MAX,
+            "script": {"by": script["by"], "cases": script["cases"]}}
 
 
 def copy_queries():

@@ -5,7 +5,7 @@
  * its hits with the export's, then answers the Graph page: legend, search, node, expand and the Cypher box.
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
- *                     "copy"|"copyOpen"|"copySeal", args, base}
+ *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose", args, base}
  *
  * A case copy (casecopy.ts) is an in-memory Relate graph of its own in this worker, kept until the page is closed.
  * Messages out: {id, status, body}
@@ -15,11 +15,13 @@ import wasmUrl from "@relate/relate-wasm/relate_bg.wasm?url";
 import { isWasmTrap } from "@relate/relate-wasm/trap.js";
 import * as X from "./explorer";
 import * as CC from "./casecopy";
+import * as GS from "./guesses";
 
 interface Copy { db: RelateDb; part: X.Dump; info: Record<string, unknown>; seal: Record<string, unknown> | null }
 interface Ready {
   exec: X.Exec; explorer: X.Explorer; box: X.CypherBox; health: Record<string, unknown>;
   dump: X.Dump; hits: X.Hit[]; files: X.CheckFile[]; copyQ: CC.CopyQueries | null; copies: Map<string, Copy>;
+  guessConf: GS.GuessConf | null;
 }
 let ready: Promise<Ready> | null = null;
 
@@ -28,7 +30,7 @@ async function boot(base: string): Promise<Ready> {
   const [, dump, checks] = await Promise.all([
     init({ module_or_path: wasmUrl }),
     fetch(new URL("graph.json", base)).then((r) => { if (!r.ok) throw new Error(`graph.json: ${r.status}`); return r.json() as Promise<X.Dump>; }),
-    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries }>; }),
+    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf }>; }),
   ]);
   let db = new RelateDb();
   const exec: X.Exec = (cy, p) => JSON.parse(db.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
@@ -50,7 +52,7 @@ async function boot(base: string): Promise<Ready> {
     agent: { live: false, model: null, fallbacks: [], tools: [] },
   };
   return { exec, explorer, box: new X.CypherBox(exec, restore), health, dump, hits: checks.hits, files: checks.files,
-           copyQ: checks.copy ?? null, copies: new Map() };
+           copyQ: checks.copy ?? null, copies: new Map(), guessConf: checks.guess ?? null };
 }
 
 const FIRM = /^NV-T-\d{1,6}$/;
@@ -91,7 +93,7 @@ async function copySeal(r: Ready, ref: string): Promise<X.Answer> {
   const c = r.copies.get(ref);
   if (!c) return [409, { error: "this case has no copy to seal yet" }];
   if (!c.seal) {
-    const text = JSON.stringify(c.part);
+    const text = JSON.stringify({ ...c.part, guesses: GS.listing(copyExec(c)) });
     c.seal = { case: ref, file: null, sha256: null, export: "in this browser", exportSha256: await CC.sha256(text),
                nodes: c.part.nodes, relationships: c.part.relationships,
                sealedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
@@ -99,7 +101,47 @@ async function copySeal(r: Ready, ref: string): Promise<X.Answer> {
   return copyStatus(r, ref);
 }
 
+const copyExec = (c: Copy): X.Exec => (cy, p) => JSON.parse(c.db.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
+const scratch = () => {
+  const s = new RelateDb();
+  return { exec: ((cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null))) as X.Exec, free: () => s.free() };
+};
+
+function guessList(r: Ready, ref: string, run?: Record<string, unknown>): X.Answer {
+  const c = r.copies.get(ref);
+  const state = !c ? "none" : c.seal ? "sealed" : "open";
+  const guesses = c ? GS.listing(copyExec(c)) : [];
+  return [200, { ref, copy: state, guesses, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+}
+
+/** The scripted guesses for a demo case, through the same rules as the server's (no model in the browser). */
+function propose(r: Ready, ref: string): X.Answer {
+  if (!r.guessConf) return [503, { error: "this build of the site has no guesses" }];
+  if (r.copies.get(ref)?.seal) return [409, { error: "this case copy is sealed: nothing more can be added" }];
+  if (!r.copies.has(ref)) { const [st, body] = copyOpen(r, ref); if (st !== 200) return [st, body]; }
+  const c = r.copies.get(ref)!;
+  const t0 = performance.now();
+  const plan = r.guessConf.script.cases[ref] ?? [];
+  const made: string[] = [], refused: Record<string, unknown>[] = [];
+  for (const step of plan) {
+    try { made.push(GS.propose(copyExec(c), c.part, r.files, r.guessConf, ref, r.guessConf.script.by, step, scratch).guessId); }
+    catch (e) {
+      if (!(e instanceof GS.Refused)) throw e;
+      refused.push({ kind: step.tool === "propose_link" ? "link" : "same", type: step.args.type ?? null, a: step.args.a, b: step.args.b, error: e.message });
+    }
+  }
+  const summary = plan.length ? `${made.length} scripted suggestion${made.length === 1 ? "" : "s"} for this demo case.`
+                              : "No scripted suggestions for this case. With a model key the agent looks for its own.";
+  return guessList(r, ref, { ref, mode: "scripted", model: null, summary, made, refused, seconds: Math.round(performance.now() - t0) / 1000 });
+}
+
 async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
+  if (op === "guesses" || op === "propose") {
+    const ref = String(a[0] ?? "");
+    if (!FIRM.test(ref)) return [400, { error: "guesses are for one firm, NV-T-nnn" }];
+    if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
+    return op === "guesses" ? guessList(r, ref) : propose(r, ref);
+  }
   if (op === "copy" || op === "copyOpen" || op === "copySeal") {
     const ref = String(a[0] ?? "");
     if (!FIRM.test(ref)) return [400, { error: "case copies are for one firm, NV-T-nnn" }];

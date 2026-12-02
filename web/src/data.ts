@@ -802,3 +802,37 @@ export async function caseCopy(ref: string, action: CopyAction): Promise<CopyRes
   if (res.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
 }
+
+/** The agent's guesses on the case copy (tracelink/guesses.py, relate/guesses.ts): never records; what each would
+ * change is worked out by the server (or Relate in the browser), not by the agent. */
+export interface GuessFinding { check: string; title: string; members: string[]; names: string[]; why?: string; refs?: string[] }
+export interface CaseGuess {
+  guessId: string; kind: "link" | "same"; type: string | null; a: string; b: string; aName: string | null; bName: string | null;
+  refs: string[]; reason: string; by: string; at: string; status: string; says: string;
+  whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
+}
+export interface GuessRun { mode: "agent" | "scripted"; model: string | null; summary: string; made: string[];
+  refused: { kind: string; type: string | null; a: string; b: string; error: string }[]; seconds?: number; note?: string }
+export interface CaseGuesses { ref: string; copy: "none" | "open" | "sealed"; guesses: CaseGuess[]; inBrowser?: boolean;
+  agent?: { live: boolean; model: string | null }; run?: GuessRun }
+export type GuessResult = { ok: true; data: CaseGuesses } | { ok: false; message: string };
+
+export async function caseGuesses(ref: string, propose = false): Promise<GuessResult> {
+  if (!FIRM_REF.test(ref)) return { ok: false, message: "Guesses are for one firm (NV-T-nnn)." };
+  if (isStaticSite) {
+    const r = await relateCall(propose ? "propose" : "guesses", [ref]);
+    return r.status === 200 ? { ok: true, data: r.body as unknown as CaseGuesses } : { ok: false, message: String(r.body.error ?? r.status) };
+  }
+  let res: Response;
+  try {
+    const path = `api/case/${encodeURIComponent(ref)}/guesses`;
+    res = propose
+      ? await fetch(path, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" })
+      : await fetch(path, { cache: "no-store" });
+  } catch {
+    return { ok: false, message: "The server did not answer. Is python server.py running?" };
+  }
+  const b = (await res.json().catch(() => null)) as (CaseGuesses & { error?: string }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+}

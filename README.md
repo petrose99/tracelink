@@ -267,7 +267,7 @@ When a case page opens, the server copies the case out of the office store (Neo4
 director, address, account or payments with it, their own records (accounts, returns, customs entries, invoices,
 ledger lines, register entries), and what those records name (payments with the account at the other end, clearing
 agents, suppliers). Records are matched on their lasting keys (tax numbers, record ids), never on internal ids. Each
-copy has a server worker thread of its own (Relate allows one writer per file); the agent's guesses will go here,
+copy has a server worker thread of its own (Relate allows one writer per file); the agent's guesses go here,
 never into the office store. The nine checks then run on the copy and must give the case the same findings as the
 office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
 alike. Closing the case seals the copy: the file's sha256 plus a plain JSON export beside it that rebuilds it.
@@ -282,10 +282,30 @@ under 0.5 s. On the no-install demo the case copy is an in-memory Relate graph i
 queries. This is the use Neo4j described for Relate at its launch (11 Nov 2026): pull one slice of a larger graph
 into a file of its own, work it, and dispose of it as needed.
 
+### The agent suggests links on the case copy; the checks say what they would change
+
+The case copy is the only place the agent may write, and only guesses, through two narrow tools:
+`propose_link` (a person or party DIRECTS or OWNS a firm, a firm HOLDS an account or is LOCATED_AT an address) and
+`propose_same_taxpayer` (two register entries are one firm, one person or one party abroad). Each guess must cite
+records that are in the copy and give a one-line reason; it is stored as a `:Guess` node with no `id` and no links,
+so no check, search, record card or brief ever meets it. The agent's own Cypher on the copy stays read-only: any
+write clause or procedure call is refused before it runs. After each guess the server, not the agent, loads the
+copy into a throwaway in-memory Relate graph, makes the guess real there, works out the shared-director/address/
+account/agent links again and reruns the nine checks: "Bluewater Supply Co may own part of Kite Motors → R2 Foreign
+owner ships goods in would also be raised for Kite Motors". A guess can also make a finding go ("Elm Minerals and
+Zephyr Pharma may be one firm → R4 no longer raised"); the case page says to check the records first. What the agent
+says a check does counts for nothing. With no model key (and on the no-install demo, where the same rules run in the
+browser) a scripted set of suggestions for the demo cases goes through the same tools (`agent/offline_guesses.json`).
+
+```bash
+python -m agent.propose NV-T-043      # the case copy, then the agent's suggestions and what each would change
+```
+
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
 - A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint.
+- Throwaway in-memory Relate graphs (`:memory:`, and `new RelateDb()` in the browser) to test what an agent's guess would change.
 - Cypher for the nine checks (`checks/R*.cypher`), including `CALL {}` subqueries and `shortestPath`.
 - A full-text index with fuzzy and prefix terms (`db.index.fulltext.queryNodes`) for names as each source writes them.
 - Relate's MCP server (`relate serve --mcp`) next to Tracelink's own.

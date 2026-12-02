@@ -129,6 +129,14 @@ for (const width of [1440, 390]) {
         errs.push(`sources: expected only the two demonstrations removed, got ${JSON.stringify(chk.gone)}`);
       if (!/claims? checked against the records/.test(chk.facts)) errs.push(`facts: no "claims checked" heading (${chk.facts})`);
     }
+    // 4zd: on two demo firms, ask the agent for suggested links; each shows what the checks would find with it.
+    if (name === "NV-T-047" || name === "NV-T-043") {
+      const gr = page.waitForResponse((r) => r.url().endsWith("/guesses") && r.request().method() === "POST" || r.url().includes("propose"), { timeout: 180000 }).catch(() => null);
+      await page.getByRole("button", { name: /Ask the agent (for suggestions|again)/ }).click();
+      await gr;
+      await page.waitForSelector("section[aria-labelledby='guess-h'] article.guess", { timeout: 60000 }).catch(() => errs.push("guesses: none shown"));
+      info.guesses = await page.evaluate(() => [...document.querySelectorAll("section[aria-labelledby='guess-h'] article.guess h3")].map((h) => h.textContent));
+    }
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {
       // @ts-ignore

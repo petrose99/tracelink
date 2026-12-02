@@ -201,8 +201,8 @@ def investigate(run, ref, cfg=None, log=None, script=SCRIPT):
         for p in plan:
             dispatch(desk, p["tool"], p["args"])
             steps.append({"tool": p["tool"], "args": p["args"]})
-        summary = (f"{len(desk.made)} scripted guess{'es' if len(desk.made) != 1 else ''} for this demo case."
-                   if plan else "No scripted guesses for this case. With a model key the agent looks for its own.")
+        summary = (f"{len(desk.made)} scripted suggestion{'s' if len(desk.made) != 1 else ''} for this demo case."
+                   if plan else "No scripted suggestions for this case. With a model key the agent looks for its own.")
         return _out(desk, "scripted", None, summary, steps, cfg)
     desk = Desk(run, ref, cfg["model"])
     specs = tool_specs()

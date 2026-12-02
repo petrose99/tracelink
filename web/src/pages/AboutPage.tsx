@@ -71,7 +71,8 @@ export function AboutPage() {
             <p className="small">
               Each case gets its own Relate file: when a case opens, its firm and everything two steps out are copied from the office store into
               <span className="mono"> cases/&lt;ref&gt;.rl</span>, and the nine checks on the copy must find the same. When the case closes, the
-              copy is sealed with a fingerprint. On the no-install demo the copy is a Relate graph in your browser.
+              copy is sealed with a fingerprint. On the no-install demo the copy is a Relate graph in your browser. The agent may suggest
+              links there, as guesses, never records; Tracelink reruns the nine checks as if each were true and shows what would change.
             </p>
           </li>
           <li className="panel stack-sm">

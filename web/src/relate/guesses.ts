@@ -1,0 +1,188 @@
+/**
+ * The agent's guesses on a case copy, in the browser: the same rules as tracelink/guesses.py. A guess is stored on
+ * the copy as a :Guess node (no `id`, no links, so no check or search meets it). What it would change is worked out
+ * here, never taken from the agent: the copy is loaded into a throwaway in-memory Relate graph, the guess is made
+ * real there, the shared-director/address/account/agent links are worked out again, and the nine checks run.
+ * On the static site there is no model: the scripted guesses for the demo cases (agent/offline_guesses.json) come in
+ * data/checks.json and go through the same rules. tests/test_static_site.py compares the result with Python's.
+ *
+ * No imports on purpose (types only): Node runs it with --experimental-strip-types for that test.
+ */
+import type { CheckFile, Dump, Exec, Hit } from "./explorer";
+
+export interface ScriptStep { tool: "propose_link" | "propose_same_taxpayer"; args: { a: string; b: string; type?: string; refs: string[]; reason: string } }
+export interface GuessConf {
+  derive: string[];                                   // the world's derived-link queries, in order
+  derivedTypes: string[];
+  links: Record<string, [string[], string[]]>;        // type -> labels allowed at a, at b
+  same: string[];
+  reasonMax: number;
+  script: { by: string; cases: Record<string, ScriptStep[]> };
+}
+export interface Finding { check: string; title: string; members: string[]; names: string[] }
+export interface WhatIf { added: Finding[]; gone: Finding[]; caseFirm: { before: number; after: number }; ms: number }
+export interface Guess {
+  guessId: string; case: string; kind: "link" | "same"; type: string | null; a: string; b: string;
+  aName: string | null; bName: string | null; refs: string[]; reason: string; by: string; at: string;
+  status: string; says: string; whatIf: WhatIf;
+}
+
+export class Refused extends Error {}
+
+const TYPE = /^[A-Z][A-Z_]{0,40}$/;
+
+function rows(exec: Exec, q: string, p: Record<string, unknown> | null = null): Record<string, unknown>[] {
+  const r = exec(q, p);
+  if (r.error) throw new Error(`guess: ${r.error.split("\n")[0]}`);
+  return r.rows;
+}
+
+function kindOf(exec: Exec, key: string): { labels: string[]; name: string | null } | null {
+  const r = rows(exec, "MATCH (n {id: $id}) RETURN labels(n) AS labels, n.label AS name", { id: key });
+  return r.length ? { labels: r[0].labels as string[], name: (r[0].name as string) ?? null } : null;
+}
+
+function missing(exec: Exec, refs: string[]): string[] {
+  const found = new Set(rows(exec, "UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id", { ids: refs }).map((r) => r.id as string));
+  const rest = refs.filter((i) => !found.has(i));
+  if (rest.length) {
+    for (const r of rows(exec, "UNWIND $ids AS i MATCH ()-[r]->() WHERE r.sourcePk = i RETURN DISTINCT r.sourcePk AS id", { ids: rest })) found.add(r.id as string);
+  }
+  return refs.filter((i) => !found.has(i));
+}
+
+/** Every guess on the copy, oldest first. */
+export function listing(exec: Exec): Guess[] {
+  const gs = rows(exec, "MATCH (g:Guess) RETURN properties(g) AS g").map((r) => {
+    const g = { ...(r.g as Record<string, unknown>) };
+    if (typeof g.whatIf === "string") g.whatIf = JSON.parse(g.whatIf);
+    g.type ??= null;
+    return g as unknown as Guess;
+  });
+  return gs.sort((x, y) => Number(x.guessId.split("-").pop()) - Number(y.guessId.split("-").pop()));
+}
+
+/** The guess as it would be stored, or Refused with the reason in plain words (tracelink/guesses.py check_guess). */
+export function checkGuess(exec: Exec, conf: GuessConf, kind: "link" | "same", a0: string, b0: string, type0: string | null | undefined,
+                           refs0: string[], reason0: string) {
+  const a = String(a0 ?? "").trim(), b = String(b0 ?? "").trim(), reason = String(reason0 ?? "").split(/\s+/).filter(Boolean).join(" ");
+  const refs = (refs0 ?? []).map((x) => String(x).trim()).filter(Boolean);
+  if (!a || !b || a === b) throw new Refused("a guess is about two different records: give both ids");
+  if (!reason) throw new Refused("give a one-line reason");
+  if (reason.length > conf.reasonMax) throw new Refused(`keep the reason to one line (${conf.reasonMax} characters)`);
+  if (!refs.length) throw new Refused("cite the records the guess rests on (refs)");
+  const ka = kindOf(exec, a), kb = kindOf(exec, b);
+  if (!ka) throw new Refused(`${a} is not in this case's copy`);
+  if (!kb) throw new Refused(`${b} is not in this case's copy`);
+  let type: string | null = null;
+  if (kind === "link") {
+    type = String(type0 ?? "").trim().toUpperCase();
+    const allowed = conf.links[type];
+    if (!allowed) throw new Refused(`a proposed link is one of ${Object.keys(conf.links).join(", ")}`);
+    if (!ka.labels.some((l) => allowed[0].includes(l)) || !kb.labels.some((l) => allowed[1].includes(l))) {
+      throw new Refused(`${type} goes from a ${[...allowed[0]].sort().join(" or ")} to a ${[...allowed[1]].sort().join(" or ")}`);
+    }
+    if (rows(exec, `MATCH ({id: $a})-[:${type}]->({id: $b}) RETURN 1 AS x`, { a, b }).length) throw new Refused(`the register already has ${a} ${type} ${b}`);
+  } else if (!ka.labels.some((l) => kb.labels.includes(l) && conf.same.includes(l))) {
+    throw new Refused("two entries can be the same only if both are firms, both people or both parties abroad");
+  }
+  const bad = missing(exec, [...new Set(refs)]);
+  if (bad.length) throw new Refused(`${bad.slice(0, 6).join(", ")} ${bad.length === 1 ? "is" : "are"} not in this case's copy`);
+  for (const g of listing(exec)) {
+    const sameEnds = new Set([g.a, g.b]).size === new Set([a, b, g.a, g.b]).size;
+    if (g.kind === kind && g.type === type && sameEnds && (kind === "same" || g.a === a)) throw new Refused(`already proposed as ${g.guessId}`);
+  }
+  return { kind, type, a, b, aName: ka.name, bName: kb.name, refs, reason };
+}
+
+/** Make the guess real in a throwaway graph (never the copy), then work out the derived links again. */
+export function apply(exec: Exec, conf: GuessConf, g: Pick<Guess, "kind" | "type" | "a" | "b" | "guessId">): void {
+  if (g.kind === "link") {
+    if (!g.type || !TYPE.test(g.type)) throw new Refused("bad link type");
+    const from = String(rows(exec, "MATCH (m:GraphMeta) RETURN toString(m.windowFrom) AS f")[0].f);
+    const p = { sourcePk: `guess:${g.guessId}`, status: "guess" };
+    const extra = g.type === "DIRECTS" || g.type === "OWNS" ? ", r.validFrom = date($f)" + (g.type === "OWNS" ? ", r.sharePct = 50.0" : "") : "";
+    rows(exec, `MATCH (a {id: $a}), (b {id: $b}) CREATE (a)-[r:${g.type}]->(b) SET r = $p${extra}`, { a: g.a, b: g.b, p, f: from });
+  } else {
+    const d = conf.derivedTypes;
+    const out = rows(exec, "MATCH (b {id: $b})-[r]->(x) WHERE NOT type(r) IN $d RETURN type(r) AS t, properties(r) AS p, x.id AS x", { b: g.b, d });
+    const inn = rows(exec, "MATCH (x)-[r]->(b {id: $b}) WHERE NOT type(r) IN $d RETURN type(r) AS t, properties(r) AS p, x.id AS x", { b: g.b, d });
+    const move = (rs: Record<string, unknown>[], outward: boolean) => {
+      for (const r of rs) {
+        const t = String(r.t);
+        if (r.x == null || r.x === g.a || !TYPE.test(t)) continue;
+        const p = Object.fromEntries(Object.entries(r.p as Record<string, unknown>).filter(([, v]) => v != null));
+        rows(exec, outward ? `MATCH (a {id: $a}), (x {id: $x}) CREATE (a)-[r:${t}]->(x) SET r = $p`
+                           : `MATCH (a {id: $a}), (x {id: $x}) CREATE (x)-[r:${t}]->(a) SET r = $p`, { a: g.a, x: r.x, p });
+      }
+    };
+    move(out, true);
+    move(inn, false);
+    rows(exec, "MATCH (b {id: $b}) DETACH DELETE b", { b: g.b });
+  }
+  for (const t of conf.derivedTypes) rows(exec, `MATCH ()-[r:${t}]->() DELETE r`);
+  for (const q of conf.derive) rows(exec, q);
+}
+
+const key = (h: Hit) => `${h.check}|${[...h.members].sort().join("+")}`;
+
+/** What the nine checks find on the copy with the guess made real, against the copy as it is. `scratch` makes an
+ * empty in-memory Relate graph and gives its exec and a way to free it. */
+export function whatIf(copyExec: Exec, part: Dump, files: CheckFile[], conf: GuessConf, g: Pick<Guess, "kind" | "type" | "a" | "b" | "guessId">,
+                       ref: string, scratch: () => { exec: Exec; free: () => void }): WhatIf {
+  const t0 = performance.now();
+  const before = runAll(copyExec, files);
+  const s = scratch();
+  let after: Hit[];
+  try {
+    for (const b of part.batches) {
+      const r = s.exec(b.cypher, b.rows ? { rows: b.rows } : null);
+      if (r.error) throw new Error(`guess: ${r.error.split("\n")[0]}`);
+    }
+    rows(s.exec, "MATCH (x:Guess) DETACH DELETE x");
+    apply(s.exec, conf, g);
+    after = runAll(s.exec, files);
+  } finally {
+    s.free();
+  }
+  const kb = new Map(before.map((h) => [key(h), h])), ka = new Map(after.map((h) => [key(h), h]));
+  const added = [...ka].filter(([k]) => !kb.has(k)).map(([, h]) => h);
+  const gone = [...kb].filter(([k]) => !ka.has(k)).map(([, h]) => h);
+  const ids = [...new Set([...added, ...gone].flatMap((h) => h.members))];
+  const names = new Map(rows(copyExec, "UNWIND $ids AS i MATCH (t:Taxpayer {id: i}) RETURN t.id AS id, t.label AS name", { ids }).map((r) => [r.id as string, r.name as string]));
+  const title = new Map(files.map((f) => [f.id, f.title]));
+  const show = (h: Hit): Finding => ({ check: h.check, title: title.get(h.check) ?? "", members: h.members, names: h.members.map((m) => names.get(m) ?? m) });
+  const mine = (hs: Hit[]) => hs.filter((h) => h.members.includes(ref)).length;
+  return { added: added.map(show), gone: gone.map(show), caseFirm: { before: mine(before), after: mine(after) }, ms: Math.round(performance.now() - t0) };
+}
+
+/** The checks in the order Python's checks.run gives them (by check, then value high to low). */
+function runAll(exec: Exec, files: CheckFile[]): Hit[] {
+  const p = rows(exec, "MATCH (g:GraphMeta) RETURN toString(g.windowFrom) AS f, toString(g.windowTo) AS t, g.floor AS floor")[0];
+  const params = { from: String(p.f), to: String(p.t), floor: Number(p.floor), home: "XN" };
+  const out: Hit[] = [];
+  for (const f of files) for (const r of rows(exec, f.cypher, params)) out.push({ check: f.id, members: r.members as string[], value: Number(r.value) });
+  return out;
+}
+
+/** The what-if in one plain line (tracelink/guesses.py say). */
+export function say(w: WhatIf): string {
+  if (!w.added.length && !w.gone.length) return "With this guess the nine checks find the same as without it.";
+  const parts = [...w.added.map((h) => `${h.check} would also raise ${h.names.join(" and ")}`),
+                 ...w.gone.map((h) => `${h.check} would no longer raise ${h.names.join(" and ")}`)];
+  return `With this guess, ${parts.join("; ")}.`;
+}
+
+/** Check, store and work out one guess on the copy. Returns the stored guess, or throws Refused. */
+export function propose(copyExec: Exec, part: Dump, files: CheckFile[], conf: GuessConf, ref: string, by: string, step: ScriptStep,
+                        scratch: () => { exec: Exec; free: () => void }): Guess {
+  const kind = step.tool === "propose_link" ? "link" : "same";
+  const c = checkGuess(copyExec, conf, kind, step.args.a, step.args.b, kind === "link" ? step.args.type : null, step.args.refs, step.args.reason);
+  const n = rows(copyExec, "MATCH (g:Guess) RETURN count(g) AS n")[0].n as number;
+  const at = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const g = { ...c, guessId: `G-${ref}-${Number(n) + 1}`, case: ref, by, status: "proposed", at };
+  const w = whatIf(copyExec, part, files, conf, g, ref, scratch);
+  const stored = { ...g, whatIf: JSON.stringify(w), says: say(w) };
+  rows(copyExec, "CREATE (x:Guess) SET x = $g", { g: Object.fromEntries(Object.entries(stored).filter(([, v]) => v != null)) });
+  return { ...g, whatIf: w, says: stored.says } as Guess;
+}
