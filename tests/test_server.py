@@ -161,7 +161,7 @@ def test_refusals(site):
     assert get(base, "/api/case/SIM-T-001")[0] == 400
     assert get(base, "/api/group/NV-T-001+NV-T-002")[0] == 404
     assert get(base, "/api/nope")[0] == 404
-    code, ctype, _ = get(base, "/api/graph/schema")
+    code, ctype, _ = get(base, "/api/views")
     assert code == 503 and ctype.startswith("application/json")
     assert get(base, "/data/planted.json")[0] == 404
     assert get(base, "/../data/planted.json")[0] == 404

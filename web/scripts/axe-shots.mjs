@@ -19,20 +19,20 @@ const meta = await (await fetch(`${base}/data/meta.json`)).json();
 const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
-const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
   const ctx = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 } });
   const page = await ctx.newPage();
   const errs = [];
-  // The graph explorer and saved views answer 503 until the server offers them; the browser logs each as a console
-  // error, which is expected and checked by the response handler below instead. Headless WebGL driver notes are
-  // noise from the test browser, not the page.
+  // Saved views and export answer 503 (this server keeps no workspace); the browser logs each as a console error, which
+  // is expected and checked by the response handler below instead. Headless WebGL driver notes are noise from the test
+  // browser, not the page.
   page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/status of 503|GL Driver Message/.test(m.text())) errs.push(`${m.type()}: ${m.text()}`); });
   page.on("pageerror", (e) => errs.push(`pageerror: ${e.message}`));
   page.on("requestfailed", (r) => errs.push(`requestfailed: ${r.url()}`));
-  page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/graph/") && !r.url().includes("/api/views")) errs.push(`http ${r.status()}: ${r.url()}`); });
+  page.on("response", (r) => { if (r.status() >= 400 && !r.url().includes("/api/views") && !r.url().includes("/api/graph/export")) errs.push(`http ${r.status()}: ${r.url()}`); });
   for (const [name, hash] of screens) {
     errs.length = 0;
     await page.goto(`${base}/${hash}`);
@@ -54,7 +54,16 @@ for (const width of [1440, 390]) {
       return r.violations.map((v) => `${v.impact} ${v.id} (${v.nodes.length})`);
     });
     const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-    if (["worklist", "checks", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
+    if (name === "graph") {
+      // Run a query on Relate through the Cypher box and wait for the answer.
+      await page.fill(".rel-cypher-text", "MATCH path = (t1:Taxpayer)<-[:DIRECTS]-(p:Person)-[:DIRECTS]->(t2:Taxpayer)\nWHERE t1.id < t2.id\nRETURN path LIMIT 100");
+      const cy = page.waitForResponse((r) => r.url().endsWith("/api/graph/cypher"));
+      await page.click(".rel-cypher-bar .btn.primary");
+      info.cypherStatus = (await cy).status();
+      await page.waitForTimeout(2000);
+      info.cypher = await page.evaluate(() => document.querySelector(".rel-query")?.innerText?.slice(-200).replace(/\s+/g, " "));
+    }
+    if (["worklist", "checks", "graph", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
       await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
     const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
     bad += problems.length;

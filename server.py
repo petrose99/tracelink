@@ -18,8 +18,16 @@ The case API answers in demo mode (one synthetic world, "norvale"):
   /api/groups                     every case in queue order, without proofs
   /api/group/<key>                one case (key = member refs joined by +) with proofs
 
-Anything else under /api answers JSON (404, or 503 for the graph explorer and saved views, which this server does not
-offer yet), and every write is refused (405). The server listens on 127.0.0.1 only and answers only requests
+The graph explorer (tracelink/graphapi.py) answers from Relate too:
+
+  /api/graph/schema               labels and relationship types with counts, families, the time range
+  /api/graph/search?q=&limit=     ids and names that start with q
+  /api/graph/node/<id>            one node and its expand menu
+  /api/graph/expand/<id>?type=&family=&dir=&limit=   its neighbours
+  POST /api/graph/cypher {query}  the analyst's own read-only Cypher (10 s, 500 rows), on its own connection
+
+Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
+and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
 addressed to this machine. It never reads data/planted.json.
 """
 
@@ -33,13 +41,16 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
+import relate  # noqa: E402
+
 from agent.graph import Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
+from tracelink import graphapi as G  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
 DIST = ROOT / "web" / "dist"
@@ -47,6 +58,7 @@ WORLD = "norvale"
 FIRM = re.compile(r"^NV-T-\d{1,6}\Z")
 CASE_REF = re.compile(r"^NV-T-\d{1,6}(\+NV-T-\d{1,6}){0,49}\Z")
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
+CYPHER_BODY = 8 * 1024
 
 
 class World:
@@ -65,6 +77,12 @@ class World:
         self.loaded = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(pathlib.Path(store).stat().st_mtime))
         self.static = {"meta.json": self.cases.meta, "worklist.json": self.cases.rows}
         self.memo = {}
+        self.explorer = G.Explorer(self.db, self.loaded)
+        self.pool.submit(self.explorer.schema).result()    # the legend is counted once, at start
+        # The Cypher box gets its own read-only connection and thread, so a slow query never holds up the case pages.
+        self.box_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-cypher")
+        self.box = self.box_pool.submit(lambda: G.CypherBox(relate.connect(str(store), read_only=True))).result()
+        self.box_busy = threading.Lock()
 
     def stamp(self):
         return {"mode": "demo", "world": WORLD}
@@ -121,6 +139,38 @@ class World:
             return 404, {"error": "no such group case"}
         return 200, {"group": self.cases.group_answer(g)}
 
+    # ---------- graph explorer ----------
+    def _graph(self, fn, *a):
+        try:
+            out = self.pool.submit(fn, *a).result()
+        except G.BadRequest as e:
+            return 400, {"error": str(e)}
+        if out is None:
+            return 404, {"error": "no such node"}
+        return 200, out
+
+    def graph_schema(self, qs):
+        return self._graph(self.explorer.schema)
+
+    def graph_search(self, qs):
+        return self._graph(self.explorer.search, qs.get("q", ""), qs.get("limit"))
+
+    def graph_node(self, nid, qs):
+        return self._graph(self.explorer.node, nid)
+
+    def graph_expand(self, nid, qs):
+        return self._graph(self.explorer.expand, nid, qs.get("type"), qs.get("family"), qs.get("dir") or "both",
+                           qs.get("limit"))
+
+    def cypher(self, query):
+        # Queries take turns on the box's one connection; a query that waits longer than one run could take is turned away.
+        if not self.box_busy.acquire(timeout=G.TIMEOUT_S + 2):
+            return 429, {"error": "Another query is still running; try again in a moment."}
+        try:
+            return self.box_pool.submit(self.box.answer, query).result()
+        finally:
+            self.box_busy.release()
+
     def data(self, name):
         """The static export: meta.json, worklist.json, cases/<ref>.json."""
         if name in self.static:
@@ -166,10 +216,12 @@ def handler(world):
             self.body(code, json.dumps(obj, default=str).encode(), "application/json; charset=utf-8")
 
         def do_GET(self):  # noqa: N802
-            path = unquote(urlsplit(self.path).path)
+            url = urlsplit(self.path)
+            path = unquote(url.path)
             try:
                 if path.startswith("/api/"):
-                    return self.json(*self.api(path))
+                    qs = {k: v[0] for k, v in parse_qs(url.query).items()}
+                    return self.json(*self.api(path, qs))
                 if path.startswith("/data/"):
                     obj = world.data(path[len("/data/"):])
                     if obj is None:
@@ -182,13 +234,20 @@ def handler(world):
 
         do_HEAD = do_GET
 
-        def api(self, path):
+        def api(self, path, qs):
             if path == "/api/health":
                 return world.health()
             if path == "/api/groups":
                 return world.groups()
-            if path.startswith("/api/graph/") or path == "/api/views" or path.startswith("/api/views/"):
-                return 503, {"error": "not on this server yet"}
+            if path == "/api/graph/schema":
+                return world.graph_schema(qs)
+            if path == "/api/graph/search":
+                return world.graph_search(qs)
+            m = re.fullmatch(r"/api/graph/(node|expand)/(.+)", path)
+            if m:
+                return (world.graph_node if m.group(1) == "node" else world.graph_expand)(m.group(2), qs)
+            if path.startswith("/api/graph/export") or path == "/api/views" or path.startswith("/api/views/"):
+                return 503, {"error": "saved views and export are not on this server"}
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
@@ -211,9 +270,35 @@ def handler(world):
             return self.body(200, f.read_bytes(), ctype, cache)
 
         def refuse(self):
-            self.json(405, {"error": "read-only: this server takes GET only"})
+            self.json(405, {"error": "read-only: this server takes GET, and POST for the Cypher box only"})
 
-        do_POST = do_PUT = do_PATCH = do_DELETE = refuse
+        def do_POST(self):  # noqa: N802
+            if urlsplit(self.path).path != "/api/graph/cypher":
+                return self.refuse()
+            origin = self.headers.get("Origin")
+            if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
+                return self.json(403, {"error": "the Cypher box answers this machine's pages only"})
+            if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
+                return self.json(415, {"error": "send JSON: {\"query\": \"...\"}"})
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                n = -1
+            if not 0 < n <= CYPHER_BODY:
+                return self.json(413, {"error": f"the body must be 1 to {CYPHER_BODY} bytes"})
+            try:
+                body = json.loads(self.rfile.read(n))
+            except ValueError:
+                return self.json(400, {"error": "the body is not JSON"})
+            if not isinstance(body, dict) or not isinstance(body.get("query"), str):
+                return self.json(400, {"error": "send {\"query\": \"...\"}"})
+            try:
+                return self.json(*world.cypher(body["query"]))
+            except Exception as e:      # noqa: BLE001
+                sys.stderr.write(f"error on cypher: {type(e).__name__}: {e}\n")
+                return self.json(500, {"error": "the server could not answer"})
+
+        do_PUT = do_PATCH = do_DELETE = refuse
 
         def log_message(self, fmt, *args):  # the path only, never query strings
             sys.stderr.write("%s %s %s\n" % (self.command, urlsplit(self.path).path, args[1] if len(args) > 1 else ""))

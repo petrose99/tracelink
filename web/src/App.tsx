@@ -4,8 +4,9 @@ import { Worklist } from "./pages/Worklist";
 import { CasePage } from "./pages/CasePage";
 import { ChecksPage } from "./pages/ChecksPage";
 import { AboutPage } from "./pages/AboutPage";
+import { GraphExplorer } from "./pages/Relationships";
 
-export type Route = { page: "worklist" | "case" | "checks" | "about"; arg?: string; query: URLSearchParams };
+export type Route = { page: "worklist" | "case" | "checks" | "graph" | "about"; arg?: string; query: URLSearchParams };
 
 function parse(): Route {
   const h = window.location.hash.replace(/^#\/?/, "");
@@ -13,13 +14,14 @@ function parse(): Route {
   const [page, arg] = path.split("/");
   const query = new URLSearchParams(qs || "");
   if (page === "case" && arg) return { page: "case", arg, query };
-  if (page === "checks" || page === "about") return { page, arg, query };
+  if (page === "checks" || page === "about" || page === "graph") return { page, arg, query };
   return { page: "worklist", query };
 }
 
 const NAV: [Route["page"], string, string][] = [
   ["worklist", "#/", "Worklist"],
   ["checks", "#/checks", "Checks"],
+  ["graph", "#/graph", "Graph"],
   ["about", "#/about", "About"],
 ];
 
@@ -27,6 +29,7 @@ const TITLES: Record<Route["page"], string> = {
   worklist: "Worklist",
   case: "Case",
   checks: "Checks",
+  graph: "Graph",
   about: "About",
 };
 
@@ -105,6 +108,17 @@ export function App() {
           <CasePage refId={route.arg!} meta={meta} />
         ) : route.page === "checks" ? (
           <ChecksPage meta={meta} />
+        ) : route.page === "graph" ? (
+          <section className="stack" aria-labelledby="graph-page-h">
+            <div className="stack-sm">
+              <h1 id="graph-page-h">Graph</h1>
+              <p className="lede">
+                Ask the Relate store yourself. Type Cypher or pick an example, search for a firm, person or record, and
+                double-click a dot to open its links. The store is opened read-only, so nothing here can change it.
+              </p>
+            </div>
+            <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")! : "NV-T-047"} />
+          </section>
         ) : route.page === "about" ? (
           <AboutPage />
         ) : (

@@ -155,10 +155,25 @@ function stylesOf(v: SavedView): StyleRules {
  * family a step). Selection is one state, so a row and a dot stay in step both ways. Expand (double-click) and Hide are
  * undoable (P14, P16). Screen readers always get the table: when it is not on screen it is kept as a visually hidden
  * copy. */
-function DrawingBlock({ d: caseBase, cypher = false }: { d: Drawing; cypher?: boolean }) {
+/** The graph page (#/graph): one firm's drawing to start from, with search and the Cypher box on top. Every dot, line and
+ * query answer comes from the Relate store through the server's read-only connection. */
+export function GraphExplorer({ seed }: { seed: string }) {
+  const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
+  useEffect(() => {
+    setD(null);
+    let live = true;
+    loadDrawing(seed).then((x) => live && setD(x));
+    return () => { live = false; };
+  }, [seed]);
+  if (d === null) return <p className="muted" role="status">Reading the graph from Relate…</p>;
+  if (d.state !== "ok") return <p className="muted">The graph did not answer ({d.state === "error" ? d.message : d.state}). Is <code>python server.py</code> running?</p>;
+  return <DrawingBlock d={d.data} cypher startWith="cypher" />;
+}
+
+function DrawingBlock({ d: caseBase, cypher = false, startWith = "search" }: { d: Drawing; cypher?: boolean; startWith?: "search" | "cypher" }) {
   // cypher: the graph page's Cypher box (read-only). The case page never passes it.
   const withCypher = cypher && caseBase.mode === "demo";
-  const [ask, setAsk] = useState<"search" | "cypher">("search");
+  const [ask, setAsk] = useState<"search" | "cypher">(startWith);
   // A query that replaced the drawing becomes its base; Undo (or "Back to …") brings the case's drawing back.
   const [qbase, setQbase] = useState<Drawing | null>(null);
   const [qtable, setQtable] = useState<CypherAnswer | null>(null);

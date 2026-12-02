@@ -134,7 +134,7 @@ export function GraphCypher({ onAnswer, fill }: {
           autoComplete="off"
           autoCapitalize="off"
           maxLength={4000}
-          placeholder={"MATCH path = (a:Firm)-[:INVOICES_TO]->(b:Firm)\nRETURN path LIMIT 50"}
+          placeholder={"MATCH path = (p:Person)-[:DIRECTS]->(t:Taxpayer)\nRETURN path LIMIT 50"}
           aria-describedby={`${id}-help`}
           value={text}
           onChange={(e) => setText(e.target.value)}
