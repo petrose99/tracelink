@@ -14,6 +14,7 @@ import relate
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from checks import run as checks  # noqa: E402
+from tracelink import names  # noqa: E402
 
 MAX_ROWS = 200
 
@@ -104,6 +105,16 @@ class Graph:
         info["roles"] = [x for x in info["roles"] if x.get("who")]
         return {"taxpayer": t[0]["t"], **info, "counts": counts}
 
+    def find_name(self, name):
+        """Taxpayers, people and foreign parties by name, as the register, customs or a bank wrote it (typos too).
+        Each says which records tie each spelling to it; register entries sharing a name are never merged."""
+        found = names.find(self.rows, name, 8)
+        for e in found:
+            e.pop("score", None)
+        return {"query": name, "found": found,
+                "rule": "A spelling counts for a taxpayer only through a record: the register, a customs entry "
+                        "quoting its tax number, or a bank account the bank lists as its own."}
+
     def money(self, tin):
         """Bank payments in and out of the taxpayer's accounts, grouped by counterparty, with payment ids."""
         return self.rows("""
@@ -185,6 +196,9 @@ TOOLS = {
     "schema": ("What is in the graph: labels, relationship types, window and money floor.", {}),
     "taxpayer": ("Register details and connections of one taxpayer.", {"tin": "taxpayer id, e.g. NV-T-012"}),
     "money": ("Bank payments in and out of a taxpayer's accounts by counterparty.", {"tin": "taxpayer id"}),
+    "find_name": ("Find a taxpayer, person or foreign party by name when you have no id: as the register, customs "
+                  "or a bank wrote it, typos included. Says which records tie each spelling to it; namesakes stay "
+                  "separate.", {"name": "a name, e.g. ELM MINRALS (PTY)"}),
     "run_checks": ("Hits of the nine relationship checks for one taxpayer (or all if tin is empty).",
                    {"tin": "taxpayer id or empty"}),
     "record": ("One record or party by id with its neighbours.", {"id": "any node id"}),
@@ -202,6 +216,8 @@ def call(g, name, args):
             return g.taxpayer(args["tin"])
         if name == "money":
             return g.money(args["tin"])
+        if name == "find_name":
+            return g.find_name(args["name"])
         if name == "run_checks":
             return g.run_checks(args.get("tin") or None)
         if name == "record":

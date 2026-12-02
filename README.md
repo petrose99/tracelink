@@ -104,6 +104,39 @@ that cites no record, or any record that is not in the store, is removed with th
 on the static site) and runs one labelled made-up claim, citing `PAY-99999`, through the same check, so the officer
 sees it removed: nothing reaches the request without a record.
 
+## One firm, many spellings
+
+Customs, the banks and the company register each keep their own copy of a trader's name. In the demo, Pine
+Trading's bank keeps it as "PIE TRADING"; customs typed Harbor Packaging as "AHRBOR PACKAGING" on two entries. Type
+either into the search on the Graph page and the right taxpayer comes first, with the record that says why.
+
+One Relate full-text index covers every copy (built in `world/generate.py`, queried in `tracelink/names.py`):
+
+```cypher
+CREATE FULLTEXT INDEX names FOR (n:Taxpayer|Person|ForeignParty|ClearingAgent|Declaration|BankAccount)
+       ON EACH [n.label, n.importerName, n.holderName]
+CALL db.index.fulltext.queryNodes('names', 'ahrbor~ AND packaging*') YIELD node, score
+```
+
+A spelling counts for a taxpayer only when a record ties it there: the register itself, a customs entry (it quotes the
+importer's tax number), or a bank account the bank lists as the taxpayer's (bank records carry no tax
+number; an account two parties hold ties its spelling to neither). Two register entries with the same name are never
+merged: they come back side by side with the reason ("Same name as NV-P-363, another person on the register. Kept
+apart: different person ids, and they share no firm, bank account, address or director."). The agent and the MCP
+server have the same search as the tool `find_name`.
+
+On a 600-firm world (`tests/test_names.py`): every misspelt register name is found by its right name, every customs
+and bank spelling finds its taxpayer in the first three (the test samples one in five; `TRACELINK_FULL=1` runs
+all, and full runs on seeds 7 and 23 missed none), and every pair of namesake directors stays two people.
+
+## Relate features used
+
+- Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
+- Cypher for the nine checks (`checks/R*.cypher`), including `CALL {}` subqueries and `shortestPath`.
+- A full-text index with fuzzy and prefix terms (`db.index.fulltext.queryNodes`) for names as each source writes them.
+- Relate's MCP server (`relate serve --mcp`) next to Tracelink's own.
+- Relate's WebAssembly build: the no-install demo runs the same checks, search and Cypher box in the browser.
+
 ## Open the store with the relate CLI
 
 `data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 68 firms with their directors, addresses,
@@ -157,6 +190,7 @@ Tracelink's tools, on a Relate connection opened read-only (Relate refuses every
 | `worklist` | This month's cases, ranked by the money behind them, with firm names and slot or queue |
 | `case` | One case: each check that fired, why, what to ask, what to rule out, its record ids and its Cypher |
 | `taxpayer`, `money`, `record` | A firm's register details, its payments by counterparty, any record with its neighbours |
+| `find_name` | A firm, person or foreign party by name as the register, customs or a bank wrote it, with the records that tie each spelling to it |
 | `checks` | The nine checks, or one check's Cypher file and the parameters it runs with |
 | `connection_path` | The shortest chain of records between two firms (Relate `shortestPath`, register rows and payments only) |
 | `cypher`, `schema` | Your own read-only Cypher; labels, link types, the window and the money floor |

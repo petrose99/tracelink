@@ -32,6 +32,7 @@ const RECORD_LABELS = ["Payment", "Declaration", "Invoice", "Return", "LedgerEnt
 const EXPAND_LIMIT = 25, EXPAND_MAX = 100, EXPAND_RAW = 2000;
 const SEARCH_LIMIT = 10, SEARCH_MAX = 25, SEARCH_RAW = 200;
 const QUERY_MIN = 2, QUERY_MAX = 80;
+const ACCEPTS = "A firm, person, account or record id (NV-T-047), or a name as any record writes it";
 const ID = /^[A-Za-z0-9_.:-]{1,120}$/;
 
 const REL_CAPTION: Record<string, string> = {
@@ -218,6 +219,192 @@ function list(v: unknown, most: number, name: string, pat: RegExp): string[] {
 
 export const SOURCES_MAX = 200;
 
+// ── one firm, many spellings (tracelink/names.py, the same steps) ──────────────────────────────────────────────
+// The register, customs and the banks each keep their own copy of a name; Relate's full-text index `names` covers
+// every copy. A spelling is put under a party only through a record: the register, a customs entry quoting the tax
+// number, or a bank account the bank lists as its own. Register entries sharing a name are never merged.
+
+type Row = Record<string, unknown>;
+type Rows = (cy: string, p: Record<string, unknown>) => Row[];
+export interface Spelling { text: string; where: string; records: string[]; count: number; why: string }
+interface SpellAcc { text: string; where: string; seen: Set<string>; why: string }
+export interface NameHit {
+  id: string; name: string; kind: string; score: number; exact: boolean; spellings: Spelling[];
+  sameName?: { other: string; otherName: string; shares: string[]; why: string }[];
+}
+
+const NAME_RAW = 60;
+const NAME_STOP = new Set(["pty", "ltd", "limited", "co", "cc", "inc", "plc", "sa", "gmbh", "group", "the", "and", "of",
+  "or", "not", "to"]);
+const NAME_KINDS = ["Taxpayer", "Person", "ForeignParty", "ClearingAgent"];
+
+const NAME_HITS = `
+CALL db.index.fulltext.queryNodes('names', $q) YIELD node, score
+WITH node, score LIMIT $raw
+OPTIONAL MATCH (node)-[:IMPORTED_BY]->(imp:Taxpayer)
+OPTIONAL MATCH (h)-[:HOLDS]->(node)
+WITH node, score, imp, collect(h) AS hs
+RETURN node.id AS id, labels(node) AS labels, node.label AS label, node.importerName AS importerName,
+       node.holderName AS holderName, score, imp.id AS impId, imp.label AS impLabel,
+       [x IN hs | {id: x.id, label: x.label, labels: labels(x)}] AS holders`;
+
+const SAME_NAME = `
+MATCH (p) WHERE p.id IN $ids AND (p:Person OR p:Taxpayer)
+MATCH (o) WHERE o.id <> p.id AND labels(o) = labels(p) AND toLower(o.label) = toLower(p.label)
+OPTIONAL MATCH (p)-[:DIRECTS|OWNS]->(t:Taxpayer)<-[:DIRECTS|OWNS]-(o)
+OPTIONAL MATCH (p)-[:HOLDS]->(b:BankAccount)<-[:HOLDS]-(o)
+OPTIONAL MATCH (p)-[:LOCATED_AT]->(a:Address)<-[:LOCATED_AT]-(o)
+OPTIONAL MATCH (p)<-[:DIRECTS|OWNS]-(d:Person)-[:DIRECTS|OWNS]->(o)
+RETURN p.id AS id, o.id AS other, o.label AS otherLabel, collect(DISTINCT t.id) AS firms,
+       collect(DISTINCT b.id) AS accounts, collect(DISTINCT a.id) AS addresses, collect(DISTINCT d.id) AS directors
+ORDER BY id, other`;
+
+const SPELT = `
+MATCH (t {id: $id})
+OPTIONAL MATCH (d:Declaration)-[:IMPORTED_BY]->(t)
+WITH t, collect(d) AS ds
+OPTIONAL MATCH (t)-[:HOLDS]->(b:BankAccount)
+WITH t, ds, collect(b) AS bs
+RETURN t.label AS label,
+       [x IN ds WHERE x.importerName IS NOT NULL | {text: x.importerName, rec: x.id}] AS customs,
+       [x IN bs WHERE x.holderName IS NOT NULL | {text: x.holderName, rec: x.id}] AS bank`;
+
+export function nameWords(text: unknown): string[] {
+  return (String(text ?? "").toLowerCase().match(/[a-z0-9]+/g) ?? []).filter((w) => w.length > 1 && !NAME_STOP.has(w)).slice(0, 6);
+}
+
+const nameTerm = (w: string, last: boolean) => (w.length < 4 || last ? `${w}*` : `${w}~`);
+
+export function nameQueries(text: string): string[] {
+  const ws = nameWords(text);
+  if (!ws.length) return [];
+  const head = ws.slice(0, -1).map((w) => nameTerm(w, false));
+  const last = ws[ws.length - 1];
+  const lasts = [nameTerm(last, true), ...(last.length >= 4 ? [nameTerm(last, false)] : [])];
+  const out = lasts.map((x) => [...head, x].join(" AND "));
+  if (ws.length > 1) out.push(ws.map((w) => nameTerm(w, false)).join(" OR "));
+  return out;
+}
+
+type Source = [string, string, string[], string, string, string, string];
+
+function sourceOf(h: Row): Source | null {
+  const labels = (h.labels as string[]) ?? [];
+  if (labels.includes("Declaration")) {
+    if (!h.impId || !h.importerName) return null;
+    return [String(h.impId), String(h.impLabel), ["Taxpayer"], String(h.importerName), "customs entry", String(h.id),
+      `customs entries quote tax number ${h.impId}`];
+  }
+  if (labels.includes("BankAccount")) {
+    const hs = (h.holders as { id: string; label: string; labels: string[] }[]) ?? [];
+    if (hs.length !== 1 || !h.holderName) return null;
+    const x = hs[0];
+    return [x.id, x.label, [...x.labels], String(h.holderName), "bank account", String(h.id),
+      `the bank lists ${h.id} as the account of ${x.id}`];
+  }
+  const kind = NAME_KINDS.find((k) => labels.includes(k));
+  if (!kind) return null;
+  const where = kind === "Taxpayer" ? "taxpayer register" : kind === "Person" ? "company register" : "register";
+  return [String(h.id), String(h.label), [kind], String(h.label), where, String(h.id), "the register's own name"];
+}
+
+const nameKindOf = (labels: string[]) => NAME_KINDS.find((k) => labels.includes(k)) ?? labels[0] ?? "";
+const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+function apart(r: Row): { other: string; otherName: string; shares: string[]; why: string } {
+  const shared: [string[], string][] = [[r.firms as string[], "named on firm"], [r.directors as string[], "director"],
+    [r.accounts as string[], "bank account"], [r.addresses as string[], "address"]];
+  const has = shared.filter(([v]) => v && v.length).map(([v, w]) => `${w} ${sorted(v).slice(0, 3).join(", ")}`);
+  const other = String(r.other);
+  const person = other.startsWith("NV-P");
+  const who = person ? "person" : "taxpayer";
+  const ids = person ? "person ids" : "tax numbers";
+  const why = has.length
+    ? `Same name as ${other}, another ${who} on the register. Kept apart: different ${ids}, but they share ${has.join("; ")}: check whether they are one.`
+    : `Same name as ${other}, another ${who} on the register. Kept apart: different ${ids}, and they share no firm, bank account, address or director.`;
+  return { other, otherName: String(r.otherLabel), shares: has, why };
+}
+
+export function findNames(rows: Rows, text: string, limit = 10): NameHit[] {
+  const qs = nameQueries(text);
+  if (!qs.length) return [];
+  const multi = nameWords(text).length > 1;
+  const found = new Map<string, NameHit & { acc: Map<string, SpellAcc> }>();
+  for (let i = 0; i < qs.length; i++) {
+    const exact = i < qs.length - (multi ? 1 : 0);
+    if (!exact && found.size >= 5) break;
+    let hits: Row[];
+    try { hits = rows(NAME_HITS, { q: qs[i], raw: NAME_RAW }); } catch { return []; }
+    for (const h of hits) {
+      const s = sourceOf(h);
+      if (!s) continue;
+      const [eid, label, labels, spelt, where, rec, why] = s;
+      let e = found.get(eid);
+      if (!e) {
+        e = { id: eid, name: label, kind: nameKindOf(labels), score: 0, exact, spellings: [], acc: new Map() };
+        found.set(eid, e);
+      }
+      e.score = Math.max(e.score, Number(h.score ?? 0));
+      e.exact = e.exact || exact;
+      const key = `${spelt}\u0000${where}`;
+      let sp = e.acc.get(key);
+      if (!sp) { sp = { text: spelt, where, seen: new Set(), why }; e.acc.set(key, sp); }
+      sp.seen.add(rec);
+    }
+  }
+  const out = [...found.values()].sort((a, b) => Number(!a.exact) - Number(!b.exact) ||
+    round(b.score, 6) - round(a.score, 6) || cmp(a.id, b.id)).slice(0, limit);
+  const same = new Map<string, NameHit["sameName"]>();
+  const ids = out.filter((e) => e.kind === "Taxpayer" || e.kind === "Person").map((e) => e.id);
+  if (ids.length) for (const r of rows(SAME_NAME, { ids })) {
+    const k = String(r.id);
+    if (!same.has(k)) same.set(k, []);
+    same.get(k)!.push(apart(r));
+  }
+  const reg = (w: string) => w !== "taxpayer register" && w !== "company register";
+  return out.map((e) => {
+    const sp: Spelling[] = [...e.acc.values()].map((s) => {
+      const seen = [...s.seen].sort();
+      return { text: s.text, where: s.where, why: s.why, records: seen.slice(0, 3), count: seen.length };
+    }).sort((a, b) => Number(reg(a.where)) - Number(reg(b.where)) || b.count - a.count || cmp(a.text, b.text));
+    const r: NameHit = { id: e.id, name: e.name, kind: e.kind, score: round(e.score, 4), exact: e.exact, spellings: sp };
+    if (same.has(e.id)) r.sameName = same.get(e.id);
+    return r;
+  });
+}
+
+export function foundAs(e: NameHit, typed: string): Spelling | null {
+  const ws = nameWords(typed);
+  const holds = (t: string) => { const have = nameWords(t); return ws.length > 0 && ws.every((w) => have.some((h) => h.startsWith(w))); };
+  if (holds(e.name)) return null;
+  const other = e.spellings.filter((s) => s.text !== e.name && holds(s.text));
+  if (!other.length) return null;
+  let s = other[0];
+  for (const x of other.slice(1)) if (x.count > s.count || (x.count === s.count && x.text > s.text)) s = x;
+  return { text: s.text, where: s.where, records: s.records, count: s.count, why: s.why };
+}
+
+export function spellingsOf(rows: Rows, nid: string): Spelling[] {
+  let got: Row[];
+  try { got = rows(SPELT, { id: nid }); } catch { return []; }
+  if (!got.length || !got[0].label) return [];
+  const r = got[0];
+  const by = new Map<string, SpellAcc>();
+  const parts: [string, { text: string; rec: string }[], string][] = [
+    ["customs entry", (r.customs as { text: string; rec: string }[]) ?? [], `customs entries quote tax number ${nid}`],
+    ["bank account", (r.bank as { text: string; rec: string }[]) ?? [], `the bank lists the account as ${nid}'s`]];
+  for (const [where, xs, why] of parts) for (const x of xs) {
+    if (x.text.toLowerCase() === String(r.label).toLowerCase()) continue;
+    const k = `${x.text}\u0000${where}`;
+    if (!by.has(k)) by.set(k, { text: x.text, where, seen: new Set(), why });
+    by.get(k)!.seen.add(x.rec);
+  }
+  return [...by.values()].map((s) => {
+    const seen = [...s.seen].sort();
+    return { text: s.text, where: s.where, why: s.why, records: seen.slice(0, 3), count: seen.length };
+  }).sort((a, b) => cmp(a.where, b.where) || b.count - a.count || cmp(a.text, b.text));
+}
+
 export class Explorer {
   private schemaV: Record<string, unknown> | null = null;
   private exec: Exec;
@@ -284,7 +471,7 @@ export class Explorer {
                    OR toLower(coalesce(n.label, '')) CONTAINS (' ' + $q)
                    OR toLower(coalesce(n.invoiceNumber, '')) STARTS WITH $q)
             RETURN n LIMIT $raw`, { q: low, raw: SEARCH_RAW });
-    const found: [number, boolean, string, Record<string, unknown>][] = [];
+    const found: [number, number, string, Record<string, unknown>][] = [];
     for (const r of rows) {
       const n = r.n as WNode;
       const g = gnode(n.labels, n.properties);
@@ -293,11 +480,34 @@ export class Explorer {
       const name = String(n.properties.label || n.properties.invoiceNumber || "").toLowerCase();
       const rank = ident === low ? 0 : ident.startsWith(low) ? 1 : name.startsWith(low) ? 2 : 3;
       g.matched = rank < 2 ? "id" : "name";
-      found.push([rank, g.kind !== "Taxpayer", String(g.caption).toLowerCase(), g]);
+      found.push([rank, Number(g.kind !== "Taxpayer"), String(g.caption).toLowerCase(), g]);
     }
-    found.sort((a, b) => a[0] - b[0] || Number(a[1]) - Number(b[1]) || cmp(a[2], b[2]));
+    // One firm, many spellings (findNames above): names as customs and the banks wrote them, through the full-text index.
+    const byId = new Map(found.map((x) => [String(x[3].id), x[3]]));
+    const spelt = findNames((cy, p) => this.q(cy, p), qs, limit);
+    const extra = spelt.filter((e) => !byId.has(e.id)).map((e) => e.id);
+    const nodes = new Map<string, WNode>();
+    if (extra.length) for (const r of this.q("MATCH (n) WHERE n.id IN $ids RETURN n", { ids: extra })) {
+      const n = r.n as WNode;
+      nodes.set(String(n.properties.id), n);
+    }
+    spelt.forEach((e, i) => {
+      let g = byId.get(e.id) ?? null;
+      if (!g && nodes.has(e.id)) {
+        const n = nodes.get(e.id)!;
+        g = gnode(n.labels, n.properties);
+        if (!g) return;
+        g.matched = "spelling";
+        found.push([e.exact ? 4 : 5, i, "", g]);
+      }
+      if (!g) return;
+      const fa = foundAs(e, qs);
+      if (fa) g.foundAs = fa;
+      if (e.sameName) g.sameName = e.sameName;
+    });
+    found.sort((a, b) => a[0] - b[0] || a[1] - b[1] || cmp(a[2], b[2]));
     const shown = found.slice(0, limit).map((x) => x[3]);
-    return { q: qs, accepts: "A firm, person, account or record id (NV-T-047), or a name", results: shown,
+    return { q: qs, accepts: ACCEPTS, results: shown,
       total: found.length, shown: shown.length, capped: rows.length >= SEARCH_RAW, state: shown.length ? "ok" : "empty" };
   }
 
@@ -333,8 +543,10 @@ export class Explorer {
     const g = this.find(nid);
     if (!g) return null;
     const [avail, byFamily] = this.available(nid as string);
-    return { node: g, available: avail, byFamily, neighbourCount: Object.values(byFamily).reduce((s, x) => s + x, 0),
-      dataAsAt: this.dataAsAt };
+    const out: Record<string, unknown> = { node: g, available: avail, byFamily,
+      neighbourCount: Object.values(byFamily).reduce((s, x) => s + x, 0), dataAsAt: this.dataAsAt };
+    if (g.kind === "Taxpayer" || g.kind === "ForeignParty") out.spellings = spellingsOf((cy, p) => this.q(cy, p), nid as string);
+    return out;
   }
 
   expand(nid: unknown, type?: unknown, family?: unknown, dir: unknown = "both", limitIn?: unknown): Record<string, unknown> | null {

@@ -411,6 +411,8 @@ input[type="date"] { font: 400 13px/1.45 var(--sans); color: var(--ink); backgro
 .rel-search-list li { display: grid; gap: 1px; padding: 7px 10px; cursor: pointer; border-bottom: 1px solid var(--line-2); }
 .rel-search-list li[aria-selected="true"] { background: var(--signal-wash); }
 .rel-search-name { font: 500 13px/1.35 var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.rel-search-spelt { overflow-wrap: anywhere; }
+.nowrap { white-space: nowrap; }
 .rel-search-words { margin: 0; padding: 7px 10px; }
 .rel-legend ul.chips { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .rel-expand summary { cursor: pointer; font: 500 12.5px/1.4 var(--sans); color: var(--blue); }

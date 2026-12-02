@@ -506,6 +506,20 @@ function NodeGraph({ n, expandBy }: { n: DrawNode; expandBy?: (k: string, f: Exp
       <Props rows={[
         ["Links in the graph", fmt(info.neighbourCount ?? avail.reduce((s, x) => s + x.count, 0))],
       ]} />
+      {info.spellings && info.spellings.length > 0 && (
+        <div className="stack-sm">
+          <p className="h-small">Written differently in other records</p>
+          <ul className="plain small">
+            {info.spellings.map((s) => (
+              <li key={`${s.where}|${s.text}`}>
+                “{s.text}” <span className="muted">on {s.count > 1 ? `${fmt(s.count)} ${s.where.replace("entry", "entries").replace("account", "accounts")}` : s.where}{" "}
+                ({s.records.map((r, i) => <span key={r}>{i ? ", " : ""}<span className="mono nowrap">{r}</span></span>)}{s.count > s.records.length ? ", …" : ""})</span>
+                <br /><span className="note-line">Same taxpayer: {s.why}.</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {canOpen && (
         <details className="rel-expand">
           <summary>Expand by link type</summary>

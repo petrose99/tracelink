@@ -70,7 +70,7 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
   else if (st.t === "ok" && (st.r.capped || st.r.total > st.r.shown)) words = `Showing ${st.r.shown} of ${st.r.total}${st.r.capped ? "+" : ""}: type more to narrow.`;
   else if (st.t === "ok") words = st.r.shown === 1 ? "1 match." : `${st.r.shown} matches.`;
   const expanded = open && shownText.length > 0;
-  const hint = accepts ?? "Name, TIN, case reference or record id";
+  const hint = accepts ?? "A firm, person, account or record id (NV-T-047), or a name as any record writes it";
 
   return (
     <div className="rel-search" onBlur={onBlur}>
@@ -108,6 +108,13 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
             >
               <span className="rel-search-name">{g.caption || g.id}</span>
               <span className="note-line">{kindText(g.kind)}{g.caption !== g.id ? <> · <span className="mono">{g.id}</span></> : null}</span>
+              {g.foundAs && (
+                <span className="note-line rel-search-spelt">
+                  Written “{g.foundAs.text}” on {g.foundAs.count > 1 ? `${g.foundAs.count} ${g.foundAs.where.replace("entry", "entries").replace("account", "accounts")}` : `${g.foundAs.where} ${g.foundAs.records[0]}`}: {g.foundAs.why}
+                </span>
+              )}
+              {!g.foundAs && g.matched === "spelling" && <span className="note-line rel-search-spelt">Close to what you typed</span>}
+              {g.sameName?.map((x) => <span key={x.other} className="note-line rel-search-spelt">{x.why}</span>)}
             </li>
           ))}
         </ul>

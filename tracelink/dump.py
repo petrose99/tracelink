@@ -21,6 +21,8 @@ import re
 
 import relate
 
+from world.generate import NAME_INDEX
+
 LABEL = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,60}\Z")
 
 
@@ -97,6 +99,9 @@ def dump(db):
         body = ", ".join(f"{k}: {cast(k, t)}" for k, t in keys)
         batches.append({"cypher": f"UNWIND $rows AS row MATCH (a:{al} {{id: row.s}}), (b:{bl} {{id: row.e}}) "
                                   f"CREATE (a)-[:{rtype} {{{body}}}]->(b)", "rows": rows})
+    # The full-text index over every copy of a name (one firm, many spellings: tracelink/names.py).
+    if any(r["type"] == "FULLTEXT" and r["name"] == "names" for r in db.execute("SHOW INDEXES")):
+        batches.append({"cypher": NAME_INDEX, "rows": None})
     return {"version": 1, "nodes": nodes, "relationships": rels, "batches": batches}
 
 

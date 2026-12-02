@@ -37,6 +37,8 @@ Rules:
 - Use only what the tools return. Never guess a number, a name or a link.
 - Start with `taxpayer` and `run_checks` for the taxpayer, then follow the connections that matter
   (`money`, `record`, or your own read-only `cypher`).
+- Given a name and no id, use `find_name`: it finds the taxpayer however customs or a bank spelt it, and says
+  which record ties each spelling to it. Two register entries with one name are two parties.
 - In Cypher, every node's id is the `id` property, e.g. MATCH (t:Taxpayer {id: 'NV-T-012'}); `label` is its name.
 - A check hit is a reason to look, not proof of wrongdoing. Say what a lawful explanation could be.
 - Every finding must cite the ids of the records it rests on (payment, declaration, return, invoice,

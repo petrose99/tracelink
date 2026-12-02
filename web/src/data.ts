@@ -474,7 +474,7 @@ export interface GExpand {
 }
 export interface GNodeInfo {
   node: GNode; available: { type: string; direction: "out" | "in"; family: string; caption: string; count: number }[];
-  byFamily: Record<string, number>; neighbourCount: number; dataAsAt?: string | null;
+  byFamily: Record<string, number>; neighbourCount: number; dataAsAt?: string | null; spellings?: GSpelling[];
 }
 export type ExpandDir = "out" | "in" | "both";
 export interface ExpandFilter { type?: string; family?: string; dir?: ExpandDir; limit?: number }
@@ -520,8 +520,12 @@ export function loadSchema(): Promise<GraphAnswer<GSchema>> {
 
 /** `GET /api/graph/search?q=&limit=`: the search bar. Prefix match on ids and name words (demo), case references
  * . No reason field. */
+/** One firm, many spellings (tracelink/names.py): a name as one source system writes it, and why it is this party's. */
+export interface GSpelling { text: string; where: string; records: string[]; count: number; why: string }
+export interface GSameName { other: string; otherName: string; shares: string[]; why: string }
 export interface GSearch {
-  q: string; accepts?: string; results: (GNode & { matched?: "id" | "name" | "ref" })[];
+  q: string; accepts?: string;
+  results: (GNode & { matched?: "id" | "name" | "ref" | "spelling"; foundAs?: GSpelling; sameName?: GSameName[] })[];
   total: number; shown: number; capped: boolean; state: "ok" | "empty";
 }
 export const searchGraph = (q: string, signal?: AbortSignal, limit = 10) =>

@@ -55,6 +55,11 @@ TOOLS = [
     spec("taxpayer", "Register details of one firm: directors and owners, addresses, accounts, links it shares with "
          "other firms (with the register rows behind them) and record counts.",
          {"tin": S | {"description": "taxpayer id, e.g. NV-T-047"}}, ["tin"]),
+    spec("find_name", "Find a firm, person or foreign party by name when you have no id, as the register, customs "
+         "or a bank wrote it (typos, upper case, '(PTY)', cut-off bank copies). Each result lists its spellings, the "
+         "records that tie each to it (a customs entry quotes the tax number; the bank lists whose account it is"
+         ") and, for a name two register entries share, why they stay apart.",
+         {"name": S | {"description": "a name, e.g. ELM MINRALS (PTY)"}}, ["name"]),
     spec("money", "Bank payments in and out of a firm's accounts, by counterparty, with payment ids.",
          {"tin": S | {"description": "taxpayer id"}}, ["tin"]),
     spec("record", "Any record or party by id (payment, declaration, return, invoice, person, account...) with its "
@@ -74,7 +79,7 @@ TOOLS = [
          "what it is. Run it on every id you cite.",
          {"ids": {"type": "array", "items": S, "maxItems": 100}}, ["ids"]),
 ]
-TOOLS[5]["inputSchema"]["properties"]["check"] = S | {"description": "R1 to R9 (optional)"}
+next(t for t in TOOLS if t["name"] == "checks")["inputSchema"]["properties"]["check"] = S | {"description": "R1 to R9 (optional)"}
 
 PROMPTS = [{"name": "investigate_case", "description": "Brief me on one case from the worklist, every claim cited.",
             "arguments": [{"name": "ref", "description": "case ref, e.g. NV-T-047", "required": True}]}]
@@ -162,6 +167,8 @@ class Tracelink:
             return self.worklist()
         if name == "case":
             return self.case(a["ref"])
+        if name == "find_name":
+            return self.g.find_name(a["name"])
         if name in ("taxpayer", "money"):
             return getattr(self.g, name)(a["tin"])
         if name == "record":

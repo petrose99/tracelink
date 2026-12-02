@@ -29,6 +29,8 @@ import time
 
 import relate
 
+from tracelink import names
+
 # ── vocabulary ───────────────────────────────────────────────────────────────
 
 HIDDEN_TYPES = frozenset({"SHARES_AGENT"})
@@ -38,6 +40,7 @@ RECORD_LABELS = ("Payment", "Declaration", "Invoice", "Return", "LedgerEntry")
 
 EXPAND_LIMIT, EXPAND_MAX, EXPAND_RAW = 25, 100, 2_000
 SEARCH_LIMIT, SEARCH_MAX, SEARCH_RAW = 10, 25, 200
+ACCEPTS = "A firm, person, account or record id (NV-T-047), or a name as any record writes it"
 QUERY_MIN, QUERY_MAX = 2, 80
 ID = re.compile(r"^[A-Za-z0-9_.:-]{1,120}\Z")
 
@@ -220,6 +223,10 @@ class Explorer:
     def q(self, cy, p=None):
         return list(self.db.execute(cy, p or {}))
 
+    def rows(self, cy, p=None):
+        """Rows as plain dicts (for tracelink/names.py)."""
+        return [{k: plain(v) for k, v in dict(r).items()} for r in self.q(cy, p)]
+
     # ---------- schema ----------
     def schema(self):
         if self._schema is None:
@@ -274,9 +281,34 @@ class Explorer:
             rank = 0 if ident == low else 1 if ident.startswith(low) else 2 if name.startswith(low) else 3
             g["matched"] = "id" if rank < 2 else "name"
             found.append((rank, g["kind"] != "Taxpayer", g["caption"].lower(), g))
+        # One firm, many spellings (tracelink/names.py): names as customs and the banks wrote them, and register
+        # names with a slip of the pen, through Relate's full-text index. Never merges two register entries.
+        by_id = {x[3]["id"]: x[3] for x in found}
+        spelt = names.find(self.rows, q, limit)
+        extra = [e["id"] for e in spelt if e["id"] not in by_id]
+        nodes = {}
+        if extra:
+            for r in self.q("MATCH (n) WHERE n.id IN $ids RETURN n", {"ids": extra}):
+                nodes[_props(r["n"])["id"]] = r["n"]
+        for i, e in enumerate(spelt):
+            g = by_id.get(e["id"])
+            if g is None and e["id"] in nodes:
+                n = nodes[e["id"]]
+                g = gnode(n.labels, _props(n))
+                if not g:
+                    continue
+                g["matched"] = "spelling"
+                found.append((4 if e["exact"] else 5, i, "", g))
+            if g is None:
+                continue
+            fa = names.found_as(e, q)
+            if fa:
+                g["foundAs"] = fa
+            if e.get("sameName"):
+                g["sameName"] = e["sameName"]
         found.sort(key=lambda x: x[:3])
         shown = [x[3] for x in found[:limit]]
-        return {"q": q, "accepts": "A firm, person, account or record id (NV-T-047), or a name", "results": shown,
+        return {"q": q, "accepts": ACCEPTS, "results": shown,
                 "total": len(found), "shown": len(shown), "capped": len(rows) >= SEARCH_RAW,
                 "state": "ok" if shown else "empty"}
 
@@ -314,8 +346,11 @@ class Explorer:
         if g is None:
             return None
         avail, by_family = self._available(nid)
-        return {"node": g, "available": avail, "byFamily": by_family, "neighbourCount": sum(by_family.values()),
-                "dataAsAt": self.data_as_at}
+        out = {"node": g, "available": avail, "byFamily": by_family, "neighbourCount": sum(by_family.values()),
+               "dataAsAt": self.data_as_at}
+        if g["kind"] in ("Taxpayer", "ForeignParty"):
+            out["spellings"] = names.spellings_of(self.rows, nid)
+        return out
 
     # ---------- expand ----------
     def expand(self, nid, type_=None, family=None, dir_="both", limit=EXPAND_LIMIT):

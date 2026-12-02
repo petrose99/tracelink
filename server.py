@@ -21,7 +21,7 @@ The case API answers in demo mode (one synthetic world, "norvale"):
 The graph explorer (tracelink/graphapi.py) answers from Relate too:
 
   /api/graph/schema               labels and relationship types with counts, families, the time range
-  /api/graph/search?q=&limit=     ids and names that start with q
+  /api/graph/search?q=&limit=     ids and names that start with q, and names as any record spells them (tracelink/names.py)
   /api/graph/node/<id>            one node and its expand menu
   /api/graph/expand/<id>?type=&family=&dir=&limit=   its neighbours
   POST /api/graph/cypher {query}  the analyst's own read-only Cypher (10 s, 500 rows), on its own connection

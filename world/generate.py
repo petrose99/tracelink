@@ -56,6 +56,7 @@ HS = ["8471.30", "6204.62", "8708.29", "3004.90", "1006.30", "7308.90", "8517.62
 class World:
     def __init__(self, seed):
         self.r = random.Random(seed)
+        self.clean_names = {}           # register label -> the name before noisy() (tests only, never written)
         self.nodes = {k: [] for k in ("Taxpayer", "Person", "ForeignParty", "ClearingAgent", "Address",
                                       "BankAccount", "Declaration", "Invoice", "Payment", "Return", "LedgerEntry")}
         self.links = []                 # (type, from_label, from_id, to_label, to_id, props)
@@ -355,6 +356,7 @@ def build(seed, firms=None):
 
     if firms and firms > BASE_FIRMS:
         grow(w, firms - BASE_FIRMS)
+    spellings(w, seed)
     return w
 
 
@@ -433,6 +435,52 @@ def noisy(r, s):
     return s
 
 
+def as_written(r, name, source):
+    """How another source system writes a firm's name: customs officers type it from the entry form, banks keep
+    their own upper-case, cut-off copy. Most records match the register; some do not."""
+    x = r.random()
+    if source == "customs":
+        if x < 0.12:
+            return typo(r, name).upper()
+        if x < 0.24:
+            return f"{name.upper()} (PTY)"
+        if x < 0.32:
+            return typo(r, name)
+        return name
+    if x < 0.45:
+        return name.upper()
+    if x < 0.55:
+        return name.upper()[:16].rstrip()
+    if x < 0.65:
+        return typo(r, name).upper()
+    return name
+
+
+def spellings(w, seed):
+    """Give each customs entry the importer's name as customs wrote it (importerName) and each bank account its
+    holder's name as the bank keeps it (holderName). Customs entries quote the importer's tax number (the
+    IMPORTED_BY link); bank records carry no tax number and match only through the account the bank's register
+    gives the holder. Shared accounts get no holder name (the bank's copy names one holder; we cannot say which).
+    Own random streams per firm, so the world's main stream, ids and checks are unchanged."""
+    names = {t["id"]: t["label"] for k in ("Taxpayer", "ForeignParty", "Person") for t in w.nodes[k]}
+    importer = {l[2]: l[4] for l in w.links if l[0] == "IMPORTED_BY"}
+    holders = {}
+    for l in w.links:
+        if l[0] == "HOLDS":
+            holders.setdefault(l[4], []).append(l[2])
+    usual = {}
+    for d in w.nodes["Declaration"]:
+        tin = importer[d["id"]]
+        if tin not in usual:
+            usual[tin] = as_written(random.Random(f"customs:{seed}:{tin}"), names[tin], "customs")
+        rr = random.Random(f"customs:{seed}:{d['id']}")
+        d["importerName"] = typo(rr, names[tin]).upper() if rr.random() < 0.08 else usual[tin]
+    for b in w.nodes["BankAccount"]:
+        hs = holders.get(b["id"], [])
+        if len(hs) == 1:
+            b["holderName"] = as_written(random.Random(f"bank:{seed}:{b['id']}"), names[hs[0]], "bank")
+
+
 def grow(w, extra):
     """Add `extra` ordinary firms after the planted ones. Uses the world's own random stream, after everything else,
     so the first 68 firms (and the nine planted cases) are the same as in the small demo for the same seed."""
@@ -448,6 +496,7 @@ def grow(w, extra):
             label = noisy(r, clean)
             if label not in used:
                 used.add(label)
+                w.clean_names[label] = clean
                 st["names misspelt or abbreviated"] += label != clean
                 return label, lasts[last]
 
@@ -676,11 +725,17 @@ def write(w, out, timings=None):
         db.execute(q)
     if timings is not None:
         timings.update(load=t1 - t0, derive=time.perf_counter() - t1)
+    db.execute(NAME_INDEX)
     db.execute("CREATE (:GraphMeta {synthetic: true, country: 'Norvale', currency: $cur, windowFrom: date($f), "
                "windowTo: date($t), floor: $floor})",
                {"cur": CUR, "f": w.start.isoformat(), "t": w.end.isoformat(), "floor": FLOOR})
     return db
 
+
+# One full-text index over every copy of a name: the register's, customs' and the banks' (tracelink/names.py).
+NAME_INDEX = ("CREATE FULLTEXT INDEX names IF NOT EXISTS "
+              "FOR (n:Taxpayer|Person|ForeignParty|ClearingAgent|Declaration|BankAccount) "
+              "ON EACH [n.label, n.importerName, n.holderName]")
 
 # ISO strings in, proper dates in the graph.
 DATES = [

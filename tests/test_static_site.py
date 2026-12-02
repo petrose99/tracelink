@@ -88,12 +88,14 @@ def test_dump_loads_into_relate_in_the_browser_and_the_nine_checks_agree(files):
 
 
 def test_explorer_answers_match_python(db, files):
-    ids = ["NV-T-047", "NV-T-048", "NV-P-047", "NV-T-001", "PAY-00077", "NOPE-1", "bad id!"]
+    ids = ["NV-T-047", "NV-T-048", "NV-P-047", "NV-T-001", "PAY-00077", "NOPE-1", "bad id!", "NV-T-016", "NV-T-067"]
     agent = list(db.execute("MATCH (a:ClearingAgent) RETURN a.id AS id LIMIT 1"))[0]["id"]
     acct = list(db.execute("MATCH (b:BankAccount) RETURN b.id AS id LIMIT 1"))[0]["id"]
     ids += [agent, acct]
     reqs = [{"op": "schema", "args": []}]
-    reqs += [{"op": "search", "args": [q, None]} for q in ("elm", "NV-T-04", "rosa", "pay-0007", "x", "zzzz")]
+    reqs += [{"op": "search", "args": [q, None]} for q in ("elm", "NV-T-04", "rosa", "pay-0007", "x", "zzzz",
+                                                                   "Pie Trading", "AHRBOR PACKAGING", "Elm Minrals",
+                                                                   "sable foods (pty)", "Rosa Lima", "pty ltd")]
     reqs += [{"op": "search", "args": ["nv", "3"]}, {"op": "search", "args": ["nv", "99"]}]
     reqs += [{"op": "node", "args": [i]} for i in ids]
     reqs += [{"op": "expand", "args": [i, None, None, "both", None]} for i in ids]
