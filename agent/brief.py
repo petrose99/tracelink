@@ -14,6 +14,7 @@ import json
 import os
 import pathlib
 import sys
+import urllib.error
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -21,6 +22,9 @@ sys.path.insert(0, str(ROOT))
 from agent.graph import TOOLS, Graph, call  # noqa: E402
 
 MAX_TURNS = 14
+CHAT_TIMEOUT_S = 60
+RETRY = {408, 429, 500, 502, 503, 504}     # busy or down: try the next model
+GOOGLE_FALLBACK = "gemini-3.5-flash-lite"
 
 SYSTEM = """You are a case agent at the Norvale Revenue Office. You help a tax officer understand one taxpayer
 by reading a graph of records: the company register, bank payments, customs declarations, invoices, tax
@@ -30,6 +34,7 @@ Rules:
 - Use only what the tools return. Never guess a number, a name or a link.
 - Start with `taxpayer` and `run_checks` for the taxpayer, then follow the connections that matter
   (`money`, `record`, or your own read-only `cypher`).
+- In Cypher, every node's id is the `id` property, e.g. MATCH (t:Taxpayer {id: 'NV-T-012'}); `label` is its name.
 - A check hit is a reason to look, not proof of wrongdoing. Say what a lawful explanation could be.
 - Every finding must cite the ids of the records it rests on (payment, declaration, return, invoice,
   ledger ids, or register rows like company-register:...). Cite only ids a tool returned.
@@ -57,8 +62,37 @@ def chat(messages, cfg):
                        "temperature": 0.1}).encode()
     req = urllib.request.Request(cfg["base"].rstrip("/") + "/chat/completions", data=body, method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['key']}"})
-    with urllib.request.urlopen(req, timeout=120) as r:
+    with urllib.request.urlopen(req, timeout=CHAT_TIMEOUT_S) as r:
         return json.loads(r.read())["choices"][0]["message"]
+
+
+class ModelDown(Exception):
+    """No model in the list answered."""
+
+
+def busy(e):
+    """A short reason when the model was busy or unreachable (worth trying the next one); None for any other error."""
+    if isinstance(e, urllib.error.HTTPError):
+        return f"HTTP {e.code}" if e.code in RETRY else None
+    if isinstance(e, (urllib.error.URLError, TimeoutError, ConnectionError)):
+        return "no answer"
+    return None
+
+
+def ask_model(messages, cfg):
+    """One chat turn. A busy or unreachable model hands over to the next in cfg['queue'] for the rest of the run;
+    cfg['model'] always names the one that answered last, and cfg['tried'] lists the ones that did not."""
+    while True:
+        try:
+            return chat(messages, cfg)
+        except Exception as e:      # noqa: BLE001 - sorted by busy(): retry, or give up on this run
+            why = busy(e)
+            if why is None:
+                raise
+            cfg.setdefault("tried", []).append({"model": cfg["model"], "error": why})
+            if not cfg.get("queue"):
+                raise ModelDown(", ".join(f"{t['model']}: {t['error']}" for t in cfg["tried"])) from e
+            cfg["model"] = cfg["queue"].pop(0)
 
 
 def load_env(path=ROOT / ".env"):
@@ -75,8 +109,22 @@ def config():
     key = os.environ.get("LLM_API_KEY")
     if not key:
         return None
-    return {"key": key, "base": os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1"),
-            "model": os.environ.get("LLM_MODEL", "gpt-4o-mini")}
+    base = os.environ.get("LLM_BASE_URL", "https://api.openai.com/v1")
+    model = os.environ.get("LLM_MODEL", "gpt-4o-mini")
+    # Models to try, in order, when the first is busy (Gemma on Google AI Studio answers 503 at peak times).
+    fb = os.environ.get("LLM_FALLBACK_MODELS")
+    if fb is None:
+        fb = GOOGLE_FALLBACK if "generativelanguage.googleapis.com" in base else ""
+    queue = [m.strip() for m in fb.split(",") if m.strip() and m.strip() != model]
+    return {"key": key, "base": base, "model": model, "queue": queue, "tried": []}
+
+
+def describe():
+    """What the agent will run on, without calling anything: for the page to say before the officer asks."""
+    cfg = config()
+    if not cfg:
+        return {"live": False, "model": None, "fallbacks": [], "tools": list(TOOLS)}
+    return {"live": True, "model": cfg["model"], "fallbacks": cfg["queue"], "tools": list(TOOLS)}
 
 
 def parse_final(text):
@@ -104,12 +152,11 @@ def llm_run(g, user, cfg, log=None):
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
     steps = []
     for _ in range(MAX_TURNS):
-        msg = chat(messages, cfg)
+        msg = ask_model(messages, cfg)
         messages.append({k: v for k, v in msg.items() if k in ("role", "content", "tool_calls")})
         calls = msg.get("tool_calls") or []
         if not calls:
-            out = verify(g, parse_final(msg.get("content")))
-            return {**out, "mode": f"agent ({cfg['model']})", "steps": steps}
+            return done(g, msg, cfg, steps)
         for c in calls:
             name = c["function"]["name"]
             args = json.loads(c["function"].get("arguments") or "{}")
@@ -119,15 +166,22 @@ def llm_run(g, user, cfg, log=None):
                 log(name, args)
             messages.append({"role": "tool", "tool_call_id": c["id"], "content": json.dumps(result)[:12000]})
     messages.append({"role": "user", "content": "Stop using tools now and give the final JSON."})
-    msg = chat(messages, cfg)
-    return {**verify(g, parse_final(msg.get("content"))), "mode": f"agent ({cfg['model']})", "steps": steps}
+    return done(g, ask_model(messages, cfg), cfg, steps)
+
+
+def done(g, msg, cfg, steps):
+    out = verify(g, parse_final(msg.get("content")))
+    return {"summary": str(out.get("summary") or ""), "findings": out["findings"], "dropped": out["dropped"],
+            "next_steps": [str(x) for x in out.get("next_steps") or []],
+            "mode": "agent", "model": cfg["model"], "tried": cfg.get("tried", []), "steps": steps}
 
 
 def offline(g, tin):
     """The briefing without a language model: the check hits and the direct connections, each with its records."""
     t = g.taxpayer(tin)
     if "error" in t:
-        return {"summary": t["error"], "findings": [], "next_steps": [], "mode": "offline"}
+        return {"summary": t["error"], "findings": [], "dropped": [], "next_steps": [], "mode": "offline",
+                "model": None, "tried": [], "steps": []}
     name = t["taxpayer"]["label"]
     hits = g.run_checks(tin)
     findings = [{"text": f"{h['check']} {h['title']}: {h['why']}.", "refs": h["refs"]} for h in hits]
@@ -142,23 +196,39 @@ def offline(g, tin):
     summary = (f"{name} ({tin}): {n} relationship check{'s' if n != 1 else ''} fired."
                if n else f"{name} ({tin}): no relationship check fired.")
     nxt = ["Ask the taxpayer for its related-party list and the contracts behind the payments cited."] if n else []
-    return {**verify(g, {"summary": summary, "findings": findings, "next_steps": nxt}), "mode": "offline", "steps": []}
+    return {**verify(g, {"summary": summary, "findings": findings, "next_steps": nxt}), "mode": "offline",
+            "model": None, "tried": [], "steps": []}
 
 
 def brief(g, tin, question=None, log=None):
+    """The briefing on one taxpayer (and the officer's question, if any). It never raises for a model problem: a model
+    that is down, busy on every fallback, or answers something that is not the JSON asked for gives the offline
+    briefing with a `note` saying why."""
     cfg = config()
     if not cfg:
+        b = offline(g, tin)
         if question:
-            return {"summary": "Questions need a language model: set LLM_API_KEY (see README). "
-                               "Here is the offline briefing instead.", **{k: v for k, v in offline(g, tin).items()
-                                                                           if k != "summary"}}
-        return offline(g, tin)
+            b["note"] = "Questions need a language model (set LLM_API_KEY, see README). This is the offline briefing."
+        return b
     user = f"Brief me on taxpayer {tin}." + (f" The officer asks: {question}" if question else "")
-    return llm_run(g, user, cfg, log)
+    try:
+        return llm_run(g, user, cfg, log)
+    except ModelDown as e:
+        why = f"No model answered ({e})."
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        why = f"{cfg['model']} did not give a briefing in the form asked ({type(e).__name__})."
+    except urllib.error.HTTPError as e:
+        why = f"{cfg['model']} refused the request (HTTP {e.code})."
+    return {**offline(g, tin), "note": why + " This is the offline briefing from the nine checks.",
+            "tried": cfg.get("tried", [])}
 
 
 def show(b):
-    print(f"[{b['mode']}] {b['summary']}\n")
+    print(f"[{b['mode']}{' ' + b['model'] if b.get('model') else ''}] {b['summary']}\n")
+    for t in b.get("tried") or []:
+        print(f"({t['model']} did not answer: {t['error']})")
+    if b.get("note"):
+        print(f"({b['note']})\n")
     for i, f in enumerate(b["findings"], 1):
         print(f"{i}. {f['text']}\n   records: {', '.join(f['refs'][:12])}{' …' if len(f['refs']) > 12 else ''}")
     if b.get("dropped"):

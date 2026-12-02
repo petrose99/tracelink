@@ -7,6 +7,7 @@ import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
 import { RelationshipsPanel } from "./Relationships";
 import { OutcomeBlock, OutcomesProvider } from "./Outcomes";
+import { BriefPanel } from "./BriefPanel";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -97,6 +98,8 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </aside>
         <div className="stack case-main">
           {isGroup && <MembersCard c={c} />}
+          <BriefPanel firm={isGroup ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref}
+            forGroup={isGroup} />
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (
             <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} caseRef={c.ref} />

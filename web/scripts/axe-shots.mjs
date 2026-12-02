@@ -53,6 +53,20 @@ for (const width of [1440, 390]) {
       ds.forEach((d) => { d.open = true; });
       return ds.length;
     });
+    // 4e: on the demo firm and the first case, press "Brief me", wait for the brief, and open its first record card.
+    if (name === "NV-T-047" || name === wl[0].ref) {
+      const br = page.waitForResponse((r) => r.url().endsWith("/brief"), { timeout: 180000 });
+      await page.getByRole("button", { name: "Brief me", exact: true }).click();
+      const res = await br;
+      const b = await res.json();
+      info.brief = { status: res.status(), mode: b.mode, model: b.model, findings: b.findings?.length, cards: Object.keys(b.records ?? {}).length };
+      await page.waitForSelector(".brief-out", { timeout: 10000 });
+      if (res.status() !== 200 || !b.findings?.length) errs.push(`brief: ${res.status()}, ${b.findings?.length} findings`);
+      const refs = b.findings?.flatMap((f) => f.refs) ?? [];
+      if (refs.some((r) => !b.records?.[r])) errs.push("brief: a cited record has no card");
+      await page.click(".brief-ref >> nth=0");
+      if (!(await page.isVisible(".brief-card"))) errs.push("brief: the record card did not open");
+    }
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {
       // @ts-ignore

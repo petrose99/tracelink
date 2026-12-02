@@ -26,6 +26,12 @@ The graph explorer (tracelink/graphapi.py) answers from Relate too:
   /api/graph/expand/<id>?type=&family=&dir=&limit=   its neighbours
   POST /api/graph/cypher {query}  the analyst's own read-only Cypher (10 s, 500 rows), on its own connection
 
+The case agent (agent/brief.py) answers on its own read-only connection and thread:
+
+  POST /api/case/<ref>/brief {question?}   a briefing on one firm, every finding with the records it cites (and a
+                                  card per record); a model when LLM_API_KEY is set, else offline from the checks.
+                                  One brief at a time; the plain briefing (no question) is kept per firm.
+
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
 addressed to this machine. It never reads data/planted.json.
@@ -47,6 +53,7 @@ ROOT = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 import relate  # noqa: E402
 
+from agent import brief as A  # noqa: E402
 from agent.graph import Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
@@ -59,6 +66,7 @@ FIRM = re.compile(r"^NV-T-\d{1,6}\Z")
 CASE_REF = re.compile(r"^NV-T-\d{1,6}(\+NV-T-\d{1,6}){0,49}\Z")
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 CYPHER_BODY = 8 * 1024
+QUESTION_MAX = 500
 
 
 class World:
@@ -86,6 +94,11 @@ class World:
         self.box_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-cypher")
         self.box = self.box_pool.submit(lambda: G.CypherBox(relate.connect(str(store), read_only=True))).result()
         self.box_busy = threading.Lock()
+        # The case agent: its own read-only connection on its own thread, one briefing at a time.
+        self.agent_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-agent")
+        self.agent_graph = self.agent_pool.submit(Graph, store).result()
+        self.agent_busy = threading.Lock()
+        self.briefs = {}
 
     def stamp(self):
         return {"mode": "demo", "world": WORLD}
@@ -104,7 +117,8 @@ class World:
         sch = self.explorer.schema()
         return 200, {"graph": {"loadedAt": self.loaded, "commit": None, "families": None, "engine": "Relate"},
                      "relate": {**sch["totals"],
-                                "checks": len(checks.IDS), "checksMs": self.checks_ms}}
+                                "checks": len(checks.IDS), "checksMs": self.checks_ms},
+                     "agent": A.describe()}
 
     def _firm(self, ref):
         if not FIRM.match(ref):
@@ -176,6 +190,30 @@ class World:
             return self.box_pool.submit(self.box.answer, query).result()
         finally:
             self.box_busy.release()
+
+    def brief(self, ref, question=None):
+        """The agent's briefing on one firm. The plain one (no question) is kept, so a second click costs no model call."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        key = (ref, question or "")
+        if not question and key in self.briefs:
+            return 200, {**self.briefs[key], "kept": True}
+        if not self.agent_busy.acquire(timeout=1):
+            return 429, {"error": "The agent is briefing another case. Try again in a moment."}
+        try:
+            def run():
+                t0 = time.perf_counter()
+                b = A.brief(self.agent_graph, ref, question)
+                refs = [r for f in b["findings"] for r in f["refs"]]
+                return {"ref": ref, "question": question, **b, "records": self.agent_graph.cards(refs),
+                        "seconds": round(time.perf_counter() - t0, 1)}
+            out = self.agent_pool.submit(run).result()
+        finally:
+            self.agent_busy.release()
+        if not question and not out.get("note"):
+            self.briefs[key] = out
+        return 200, {**out, "kept": False}
 
     def data(self, name):
         """The static export: meta.json, worklist.json, cases/<ref>.json."""
@@ -276,16 +314,18 @@ def handler(world):
             return self.body(200, f.read_bytes(), ctype, cache)
 
         def refuse(self):
-            self.json(405, {"error": "read-only: this server takes GET, and POST for the Cypher box only"})
+            self.json(405, {"error": "read-only: this server takes GET, and POST for the Cypher box and the case brief only"})
 
         def do_POST(self):  # noqa: N802
-            if urlsplit(self.path).path != "/api/graph/cypher":
+            path = unquote(urlsplit(self.path).path)
+            m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
+            if path != "/api/graph/cypher" and not m:
                 return self.refuse()
             origin = self.headers.get("Origin")
             if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
-                return self.json(403, {"error": "the Cypher box answers this machine's pages only"})
+                return self.json(403, {"error": "this server answers this machine's pages only"})
             if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
-                return self.json(415, {"error": "send JSON: {\"query\": \"...\"}"})
+                return self.json(415, {"error": "send JSON"})
             try:
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
@@ -296,12 +336,22 @@ def handler(world):
                 body = json.loads(self.rfile.read(n))
             except ValueError:
                 return self.json(400, {"error": "the body is not JSON"})
-            if not isinstance(body, dict) or not isinstance(body.get("query"), str):
-                return self.json(400, {"error": "send {\"query\": \"...\"}"})
+            if not isinstance(body, dict):
+                return self.json(400, {"error": "send a JSON object"})
             try:
+                if m:
+                    q = body.get("question")
+                    if q is not None and not isinstance(q, str):
+                        return self.json(400, {"error": "question must be text"})
+                    q = " ".join((q or "").split())
+                    if len(q) > QUESTION_MAX:
+                        return self.json(400, {"error": f"keep the question under {QUESTION_MAX} characters"})
+                    return self.json(*world.brief(m.group(1), q or None))
+                if not isinstance(body.get("query"), str):
+                    return self.json(400, {"error": "send {\"query\": \"...\"}"})
                 return self.json(*world.cypher(body["query"]))
             except Exception as e:      # noqa: BLE001
-                sys.stderr.write(f"error on cypher: {type(e).__name__}: {e}\n")
+                sys.stderr.write(f"error on {path}: {type(e).__name__}: {e}\n")
                 return self.json(500, {"error": "the server could not answer"})
 
         do_PUT = do_PATCH = do_DELETE = refuse

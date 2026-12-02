@@ -156,6 +156,44 @@ export interface GraphHealth {
   graph: { loadedAt?: string; commit?: string; families?: string[] } | null;
   /** The Relate store's size and how long the nine checks took when the server started. */
   relate?: { nodes: number; relationships: number; checks: number; checksMs: number };
+  /** How the case agent runs: a model (with fallbacks when it is busy) or offline from the checks. */
+  agent?: AgentInfo;
+}
+
+export interface AgentInfo { live: boolean; model: string | null; fallbacks: string[]; tools: string[] }
+
+/** One record a briefing cites: a node's kind and values, or the register row behind a link. */
+export interface BriefRecord {
+  kind: string;
+  values: Record<string, unknown>;
+  link?: { type: string; from: string; fromName: string | null; to: string; toName: string | null };
+}
+export interface BriefFinding { text: string; refs: string[]; unknownRefs?: string[] }
+/** `POST /api/case/<ref>/brief`: the agent's briefing on one firm. Every kept finding cites records that exist. */
+export interface Brief {
+  ref: string; question: string | null; summary: string;
+  findings: BriefFinding[]; dropped: BriefFinding[]; next_steps: string[];
+  mode: "agent" | "offline"; model: string | null; tried: { model: string; error: string }[];
+  steps: { tool: string; args: Record<string, unknown> }[];
+  note?: string; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
+}
+export type BriefResult = { ok: true; data: Brief } | { ok: false; message: string };
+
+export async function loadBrief(ref: string, question?: string, signal?: AbortSignal): Promise<BriefResult> {
+  if (!FIRM_REF.test(ref)) return { ok: false, message: "Briefings are for one firm (NV-T-nnn)." };
+  let res: Response;
+  try {
+    res = await fetch(`api/case/${encodeURIComponent(ref)}/brief`, {
+      method: "POST", cache: "no-store", signal,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(question ? { question } : {}),
+    });
+  } catch {
+    return { ok: false, message: signal?.aborted ? "Stopped." : "The server did not answer. Is python server.py running?" };
+  }
+  const b = (await res.json().catch(() => null)) as (Brief & { error?: string }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
 }
 
 export interface GraphRecords {

@@ -131,6 +131,35 @@ class Graph:
                 "UNWIND $ids AS i MATCH ()-[r]->() WHERE r.sourcePk = i RETURN DISTINCT r.sourcePk AS id", {"ids": rest})}
         return {i: (i in nodes or i in pks) for i in ids}
 
+    def cards(self, ids):
+        """A short card for each id that names a record: a node's kind and values, or for a register row the link it
+        stands for (who, what, whom). For the briefing panel, so every citation opens on the record itself."""
+        ids = list(dict.fromkeys(ids))[:200]
+        out = {}
+        for r in self.rows("UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id, n AS n", {"ids": ids}):
+            n = r["n"]
+            out[r["id"]] = {"kind": (n.pop("labels") or ["Record"])[0], "values": {k: v for k, v in n.items() if k != "id"}}
+        pays = [i for i, c in out.items() if c["kind"] == "Payment"]
+        if pays:   # who paid whom: the holders of the two accounts
+            for r in self.rows("""UNWIND $ids AS i MATCH (p:Payment {id: i})-[:PAID_FROM]->(a:BankAccount)
+                    MATCH (p)-[:PAID_TO]->(b:BankAccount)
+                    OPTIONAL MATCH (x)-[:HOLDS]->(a) OPTIONAL MATCH (y)-[:HOLDS]->(b)
+                    RETURN i AS id, x.id AS fromId, x.label AS fromName, y.id AS toId, y.label AS toName""",
+                               {"ids": pays}):
+                out[r["id"]]["link"] = {"type": "PAID", "from": r["fromId"], "fromName": r["fromName"],
+                                        "to": r["toId"], "toName": r["toName"]}
+        rest = [i for i in ids if i not in out]
+        if rest:
+            for r in self.rows("""UNWIND $ids AS i MATCH (a)-[r]->(b) WHERE r.sourcePk = i
+                    RETURN i AS id, type(r) AS type, a.id AS fromId, a.label AS fromName, b.id AS toId,
+                           b.label AS toName, r AS r""", {"ids": rest}):
+                if r["id"] in out:
+                    continue
+                vals = {k: v for k, v in r["r"].items() if k not in ("type", "sourcePk", "evidenceIds")}
+                out[r["id"]] = {"kind": "Register row", "link": {"type": r["type"], "from": r["fromId"],
+                                "fromName": r["fromName"], "to": r["toId"], "toName": r["toName"]}, "values": vals}
+        return out
+
     def taxpayers(self):
         return self.rows("MATCH (t:Taxpayer) RETURN t.id AS id, t.label AS name, t.sector AS sector, "
                          "t.status AS status ORDER BY id")

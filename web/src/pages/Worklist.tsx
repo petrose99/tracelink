@@ -65,7 +65,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
         <Headline meta={meta} />
         <p className="wl-intro">
           Nine relationship checks find links between firms that their returns do not declare, ordered by the amount behind each one.
-          A flag is a question, not a finding.
+          An agent drafts each case brief from the graph; every claim cites its records. A flag is a question, not a finding.
         </p>
       </div>
 
