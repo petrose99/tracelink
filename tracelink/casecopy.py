@@ -1,0 +1,344 @@
+"""The case's own working copy: one firm's corner of the office store, copied into a Relate file of its own.
+
+When a case opens, its records are copied out of the office store (the Neo4j graph server when it runs, else
+data/demo.rl; both are only read) into cases/<ref>.rl. The office store holds the whole economy; the case copy holds
+what this case needs, and it is the one place the case is worked (the agent's guesses go here, never into the office
+store). Relate allows one writer per file, so the server gives each case copy a worker thread of its own.
+
+What is copied ("two steps out"):
+  the firms   - the case firm; every firm on a finding with it (the peers the checks compare it with); every firm it
+                shares a director, an address or a bank account with (not a known shared address such as a business
+                park), and every firm it paid or was paid by;
+  step one    - each of those firms' own records: accounts, returns, customs entries, invoices, ledger lines, and
+                the people, parties abroad and addresses on the register with it;
+  step two    - what those records name: the payments on its accounts and the account at the other end with its
+                holder, the clearing agent and supplier on a customs entry, the parties a return names, the supplier
+                on an invoice, and the other firms a person, party abroad or address is on the register of;
+  plus the office's settings (GraphMeta: the window and floor the checks use) and a CaseCopy note.
+Every link between two copied records comes too. Records are matched on their lasting keys (tax numbers, register
+and record ids: the `id` property), never on the store's internal ids.
+
+On close the copy is sealed: the file is closed, its sha256 taken, and a plain JSON export written beside it
+(cases/<ref>.json: the load script that rebuilds the same graph) with cases/<ref>.seal.json holding both
+fingerprints. A sealed copy is never opened for writing again.
+
+    python -m tracelink.casecopy NV-T-047            # cases/NV-T-047.rl from the office store (or data/demo.rl)
+    python -m tracelink.casecopy NV-T-047 --seal     # ... and seal it
+"""
+
+import argparse
+import datetime as dt
+import hashlib
+import json
+import pathlib
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import relate
+
+from checks import run as checks
+from tracelink import dump as D
+from tracelink import office as O
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+CASES = ROOT / "cases"
+
+REGISTER_TIES = "SHARES_DIRECTOR|SHARES_ADDRESS|SHARES_ACCOUNT"
+DERIVED = ["SHARES_DIRECTOR", "SHARES_ADDRESS", "SHARES_ACCOUNT", "SHARES_AGENT"]
+
+# Each query reads only; $ref is the case firm, $firms the firms whose records are copied, $ids record ids.
+Q_REGISTER = (f"MATCH (t:Taxpayer {{id: $ref}})-[s:{REGISTER_TIES}]-(o:Taxpayer) "
+              "WHERE s.knownShared IS NULL RETURN DISTINCT o.id AS id")
+Q_PAID = ("MATCH (t:Taxpayer {id: $ref})-[:HOLDS]->(:BankAccount)<-[:PAID_FROM|PAID_TO]-(:Payment)"
+          "-[:PAID_FROM|PAID_TO]->(:BankAccount)<-[:HOLDS]-(o:Taxpayer) WHERE o.id <> $ref RETURN DISTINCT o.id AS id")
+Q_STEP1 = ("MATCH (t:Taxpayer)-[r]-(x) WHERE t.id IN $firms AND NOT type(r) IN $derived "
+           "RETURN DISTINCT x.id AS id, labels(x) AS labels")
+Q_STEP2_RECORDS = ("MATCH (x)-[]-(y) WHERE x.id IN $ids AND "
+                   "(x:BankAccount OR x:Declaration OR x:Return OR x:Invoice OR x:LedgerEntry) "
+                   "RETURN DISTINCT y.id AS id, labels(y) AS labels")
+Q_STEP2_PARTIES = ("MATCH (x)-[:DIRECTS|OWNS|LOCATED_AT]-(o:Taxpayer) WHERE x.id IN $ids AND x.knownShared IS NULL "
+                   "RETURN DISTINCT o.id AS id")
+Q_FAR_END = ("MATCH (p:Payment)-[:PAID_FROM|PAID_TO]->(a:BankAccount) WHERE p.id IN $ids "
+             "OPTIONAL MATCH (h)-[:HOLDS]->(a) RETURN DISTINCT a.id AS a, h.id AS h")
+Q_NODES = "MATCH (n) WHERE n.id IN $ids RETURN labels(n) AS labels, properties(n) AS props"
+Q_META = "MATCH (n:GraphMeta) RETURN labels(n) AS labels, properties(n) AS props"
+Q_LINKS = ("MATCH (a)-[r]->(b) WHERE a.id IN $ids AND b.id IN $ids "
+           "RETURN a.id AS s, labels(a) AS al, type(r) AS type, properties(r) AS props, b.id AS e, labels(b) AS bl")
+
+RECORDS = {"BankAccount", "Declaration", "Return", "Invoice", "LedgerEntry"}
+
+
+def rows(db, q, p=None):
+    return [dict(r) for r in db.execute(q, p or {})]
+
+
+def firms_of(db, ref, hits):
+    """The firms whose own records are copied: the case firm, its peers on a finding, its register ties, its payees."""
+    peers = {m for h in hits if ref in h["members"] for m in h["members"]}
+    reg = {r["id"] for r in rows(db, Q_REGISTER, {"ref": ref})}
+    paid = {r["id"] for r in rows(db, Q_PAID, {"ref": ref})}
+    return sorted({ref} | peers | reg | paid), {"peers": sorted(peers - {ref}), "register": sorted(reg),
+                                                 "payments": sorted(paid)}
+
+
+def select(db, ref, hits):
+    """(ids to copy, the firms whose records came along, why each firm is there)."""
+    firms, why = firms_of(db, ref, hits)
+    ids = set(firms)
+    step1 = rows(db, Q_STEP1, {"firms": firms, "derived": DERIVED})
+    ids |= {r["id"] for r in step1}
+    records = [r["id"] for r in step1 if RECORDS & set(r["labels"])]
+    parties = [r["id"] for r in step1 if not RECORDS & set(r["labels"])]
+    step2 = rows(db, Q_STEP2_RECORDS, {"ids": records})
+    ids |= {r["id"] for r in step2}
+    ids |= {r["id"] for r in rows(db, Q_STEP2_PARTIES, {"ids": parties})}
+    payments = [r["id"] for r in step2 if "Payment" in r["labels"]]
+    for r in rows(db, Q_FAR_END, {"ids": payments}):
+        ids |= {x for x in (r["a"], r["h"]) if x}
+    ids.discard(None)
+    return sorted(ids), firms, why
+
+
+def extract(db, ref, hits, source):
+    """The case copy as a load script (tracelink/dump.py's format), read from `db` (Relate or Bolt) with plain reads."""
+    ids, firms, why = select(db, ref, hits)
+    nodes = rows(db, Q_NODES, {"ids": ids}) + rows(db, Q_META)
+    links = rows(db, Q_LINKS, {"ids": ids})
+    note = {"case": ref, "source": source, "copiedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "firms": firms}
+    extra = ["CREATE (:CaseCopy {case: " + checks.literal(ref) + ", source: " + checks.literal(source)
+             + ", copiedAt: " + checks.literal(note["copiedAt"]) + ", firms: ["
+             + ", ".join(checks.literal(f) for f in firms) + "]})"]
+    script = D.build(nodes, links, names=True, extra=extra)
+    return script, {**note, "why": why, "records": len(nodes) - 1, "links": len(links)}
+
+
+def load(db, script):
+    """Run a load script into an empty Relate graph (a file or the browser's in-memory one)."""
+    for b in script["batches"]:
+        db.execute(b["cypher"], {"rows": b["rows"]} if b["rows"] is not None else None)
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def case_hits(hits, ref):
+    return [h for h in hits if ref in h["members"]]
+
+
+class CaseCopy:
+    """One case's Relate file. The caller keeps every call on one thread (the server: the case's own worker)."""
+
+    def __init__(self, ref, folder=CASES):
+        self.ref, self.folder = ref, pathlib.Path(folder)
+        self.path = self.folder / f"{ref}.rl"
+        self.export = self.folder / f"{ref}.json"
+        self.seal_path = self.folder / f"{ref}.seal.json"
+        self.info_path = self.folder / f"{ref}.info.json"
+        self.db = None
+
+    @property
+    def sealed(self):
+        return self.seal_path.is_file()
+
+    def exists(self):
+        return self.path.is_file()
+
+    def make(self, source_db, source_name, hits):
+        """Copy the case out of the source store into a new file (an older unsealed copy is replaced)."""
+        t0 = time.perf_counter()
+        script, info = extract(source_db, self.ref, hits, source_name)
+        info["readMs"] = round((time.perf_counter() - t0) * 1000)
+        return self.write(script, info)
+
+    def write(self, script, info):
+        """Write an extracted copy (extract()) into a new file on this thread, which then owns its connection."""
+        if self.sealed:
+            raise ValueError("this case copy is sealed")
+        self.close()
+        self.folder.mkdir(parents=True, exist_ok=True)
+        for p in (self.path, self.export):
+            p.unlink(missing_ok=True)
+        t1 = time.perf_counter()
+        self.db = relate.connect(str(self.path))
+        load(self.db, script)
+        self.db.flush()
+        info = {**info, "writeMs": round((time.perf_counter() - t1) * 1000)}
+        self.info_path.write_text(json.dumps(info, indent=1))
+        return info
+
+    def note(self, **extra):
+        """Add to the copy's info file (e.g. the checks' result)."""
+        info = {**(self.info() or {}), **extra}
+        self.info_path.write_text(json.dumps(info, indent=1))
+        return info
+
+    def open(self):
+        """The copy's connection (writable unless sealed). Opens the file if a past run made it."""
+        if self.db is None:
+            if not self.exists():
+                raise FileNotFoundError(self.path)
+            self.db = relate.connect(str(self.path), read_only=self.sealed)
+        return self.db
+
+    def info(self):
+        return json.loads(self.info_path.read_text()) if self.info_path.is_file() else None
+
+    def check(self, source_hits):
+        """The nine checks on the copy: its findings for this firm, and whether they equal the office store's."""
+        mine = case_hits(checks.run(self.open()), self.ref)
+        return {"findings": len(mine), "same": O.same_hits(mine, case_hits(source_hits, self.ref)),
+                "checks": sorted({h["check"] for h in mine}, key=lambda i: int(i[1:]))}
+
+    def counts(self):
+        return O.totals(self.open())
+
+    def seal(self):
+        """Close the file, fingerprint it and write the plain JSON export beside it. Returns the seal."""
+        if self.sealed:
+            return json.loads(self.seal_path.read_text())
+        db = self.open()
+        script = D.dump(db)
+        n = O.totals(db)
+        self.close()
+        text = json.dumps(script, separators=(",", ":"), sort_keys=True)
+        self.export.write_text(text)
+        seal = {"case": self.ref, "file": self.path.name, "sha256": sha256(self.path),
+                "export": self.export.name, "exportSha256": hashlib.sha256(text.encode()).hexdigest(),
+                "nodes": n["nodes"], "relationships": n["relationships"],
+                "sealedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        self.seal_path.write_text(json.dumps(seal, indent=1))
+        return seal
+
+    def seal_info(self):
+        return json.loads(self.seal_path.read_text()) if self.sealed else None
+
+    def close(self):
+        if self.db is not None:
+            try:
+                self.db.close()
+            finally:
+                self.db = None
+
+
+
+class Desk:
+    """The server's case copies: one worker thread per case copy (Relate allows one writer per file).
+
+    `read(fn)` runs fn(source_db, source_name) where the office store is read: the server's own worker thread for
+    data/demo.rl, or a fresh Bolt connection to the office graph server. `hits` are the office store's findings."""
+
+    def __init__(self, folder, read, hits):
+        self.folder, self.read, self.hits = pathlib.Path(folder), read, hits
+        self.lock = threading.Lock()
+        self.desks = {}      # ref -> (pool, CaseCopy, lock)
+
+    def _desk(self, ref):
+        with self.lock:
+            if ref not in self.desks:
+                pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"case-{ref}")
+                self.desks[ref] = (pool, CaseCopy(ref, self.folder), threading.Lock())
+            return self.desks[ref]
+
+    def status(self, ref):
+        """What the case page shows: no copy yet, an open copy (its size, source, checks), or a sealed one."""
+        pool, cc, _ = self._desk(ref)
+        info = cc.info() if cc.exists() else None
+        if info is None:
+            return {"ref": ref, "state": "none", "file": f"cases/{ref}.rl"}
+        out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": f"cases/{ref}.rl",
+               **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
+                                           "writeMs", "check")}}
+        if cc.sealed:
+            out["seal"] = cc.seal_info()
+        return out
+
+    def open(self, ref):
+        """Make the copy if there is none (a copy kept from an earlier run is opened as it is)."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if cc.exists() and cc.info() is not None:
+                return self.status(ref)
+            script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
+            pool.submit(cc.write, script, info).result()
+            chk = pool.submit(cc.check, self.hits).result()
+            pool.submit(cc.note, check=chk).result()
+        return self.status(ref)
+
+    def seal(self, ref):
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            pool.submit(cc.seal).result()
+        return self.status(ref)
+
+    def run(self, ref, fn):
+        """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd)."""
+        pool, cc, _ = self._desk(ref)
+        return pool.submit(lambda: fn(cc.open())).result()
+
+    def close(self):
+        with self.lock:
+            for pool, cc, _ in self.desks.values():
+                pool.submit(cc.close).result()
+                pool.shutdown()
+            self.desks.clear()
+
+
+def _timed_extract(db, ref, hits, name):
+    t0 = time.perf_counter()
+    script, info = extract(db, ref, hits, name)
+    return script, {**info, "readMs": round((time.perf_counter() - t0) * 1000)}
+
+def source(office_uri=None, store=ROOT / "data" / "demo.rl"):
+    """(db, name): the office graph server if it runs and holds a world, else data/demo.rl read-only."""
+    db = O.connect(uri=office_uri)
+    if db is not None and O.has_world(db):
+        return db, db.engine
+    if db is not None:
+        db.close()
+    return relate.connect(str(store), read_only=True), "demo file"
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("ref", help="the case firm, e.g. NV-T-047")
+    ap.add_argument("--office", default=None, help="the office store's Bolt address, or 'off' for data/demo.rl")
+    ap.add_argument("--store", default=str(ROOT / "data" / "demo.rl"))
+    ap.add_argument("--out", default=str(CASES), help="the folder for case copies (default cases/)")
+    ap.add_argument("--seal", action="store_true", help="seal the copy after making it")
+    a = ap.parse_args(argv)
+    src, name = source(a.office, a.store)
+    try:
+        hits = checks.run(src)
+        if not any(r["id"] == a.ref for r in rows(src, "MATCH (t:Taxpayer {id: $ref}) RETURN t.id AS id",
+                                                    {"ref": a.ref})):
+            raise SystemExit(f"no firm {a.ref} in the office store")
+        cc = CaseCopy(a.ref, a.out)
+        if cc.sealed:
+            raise SystemExit(f"{cc.path} is sealed: {cc.seal_info()['sha256']}")
+        info = cc.make(src, name, hits)
+        chk = cc.check(hits)
+        cc.note(check=chk)
+    finally:
+        src.close()
+    print(f"{cc.path}: {info['records']} records, {info['links']} links from the {name} "
+          f"({len(info['firms'])} firms) in {info['readMs'] + info['writeMs']} ms")
+    print(f"the nine checks on the copy: {chk['findings']} findings for {a.ref} "
+          f"({', '.join(chk['checks']) or 'none'}), {'the same as' if chk['same'] else 'NOT the same as'} the office store")
+    if a.seal:
+        s = cc.seal()
+        print(f"sealed: sha256 {s['sha256']}  export {cc.export} sha256 {s['exportSha256']}")
+    cc.close()
+    print(f"open it: relate --read-only -d {cc.path} \"MATCH (c:CaseCopy) RETURN c.case, c.source, c.firms\"")
+
+
+if __name__ == "__main__":
+    main()

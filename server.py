@@ -34,6 +34,12 @@ The case agent (agent/brief.py) answers on its own read-only connection and thre
                                   One brief at a time; the plain briefing (no question) is kept per firm.
   GET /api/sources?ids=a,b        "Check the brief's sources": each cited id opened in the store, found or not.
 
+Each case is worked in its own Relate file (tracelink/casecopy.py), with a worker thread of its own:
+
+  GET /api/case/<ref>/copy        the case copy: none yet, open (records, links, source, the checks on it), or sealed
+  POST /api/case/<ref>/copy {}    copy the case out of the office store into cases/<ref>.rl (kept if it exists)
+  POST /api/case/<ref>/seal {}    close it: sha256 of the file and a plain JSON export beside it; never written again
+
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
 addressed to this machine. It never reads data/planted.json.
@@ -61,6 +67,7 @@ from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
 from tracelink import office as O  # noqa: E402
+from tracelink.casecopy import CASES, Desk  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
 DIST = ROOT / "web" / "dist"
@@ -78,7 +85,7 @@ class World:
     A Relate connection belongs to the thread that opened it, so one worker thread opens the store and runs every
     query; request threads hand it work and wait."""
 
-    def __init__(self, store, office_uri=None):
+    def __init__(self, store, office_uri=None, cases_dir=CASES):
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate")
         self.graph = self.pool.submit(Graph, store).result()   # read_only=True: Relate refuses any write
         self.db = self.graph.db
@@ -105,6 +112,33 @@ class World:
         self.agent_graph = self.agent_pool.submit(Graph, store).result()
         self.agent_busy = threading.Lock()
         self.briefs = {}
+        # Each case is worked in its own Relate file under cases/, copied out of the office store when the case opens.
+        self.office_uri = office_uri
+        self.copies = Desk(cases_dir, self._read_office, self.cases.hits)
+
+    def _read_office(self, fn):
+        """fn(db, name) where the worklist came from: the office graph server over Bolt, else data/demo.rl."""
+        if self.office["engine"] != "demo file":
+            db = O.connect(uri=self.office_uri)
+            if db is not None:
+                try:
+                    return fn(db, db.engine)
+                finally:
+                    db.close()
+        return self.pool.submit(fn, self.db, "demo file").result()
+
+    def copy_status(self, ref):
+        return self._firm(ref) or (200, self.copies.status(ref))
+
+    def copy_open(self, ref):
+        return self._firm(ref) or (200, self.copies.open(ref))
+
+    def copy_seal(self, ref):
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        s = self.copies.seal(ref)
+        return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
 
     def stamp(self):
         return {"mode": "demo", "world": WORLD}
@@ -321,6 +355,7 @@ def handler(world):
             if path.startswith("/api/graph/export") or path == "/api/views" or path.startswith("/api/views/"):
                 return 503, {"error": "saved views and export are not on this server"}
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
+                            (r"/api/case/([^/]+)/copy", world.copy_status),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
                             (r"/api/group/([^/]+)", world.group),
@@ -342,12 +377,13 @@ def handler(world):
             return self.body(200, f.read_bytes(), ctype, cache)
 
         def refuse(self):
-            self.json(405, {"error": "read-only: this server takes GET, and POST for the Cypher box and the case brief only"})
+            self.json(405, {"error": "this server takes GET, and POST for the Cypher box, the case brief and the case copy only"})
 
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            if path != "/api/graph/cypher" and not m:
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal)", path)
+            if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
             if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
@@ -367,6 +403,8 @@ def handler(world):
             if not isinstance(body, dict):
                 return self.json(400, {"error": "send a JSON object"})
             try:
+                if cm:
+                    return self.json(*(world.copy_open if cm.group(2) == "copy" else world.copy_seal)(cm.group(1)))
                 if m:
                     q = body.get("question")
                     if q is not None and not isinstance(q, str):
@@ -390,8 +428,8 @@ def handler(world):
     return Handler
 
 
-def serve(store, port, quiet=False, office_uri=None):
-    world = World(store, office_uri)
+def serve(store, port, quiet=False, office_uri=None, cases_dir=CASES):
+    world = World(store, office_uri, cases_dir)
     srv = ThreadingHTTPServer(("127.0.0.1", port), handler(world))
     if quiet:
         srv.RequestHandlerClass.log_message = lambda *a: None

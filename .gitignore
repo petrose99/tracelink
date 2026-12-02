@@ -8,3 +8,4 @@ data/*.rl.*
 node_modules/
 web/dist/
 site/
+cases/

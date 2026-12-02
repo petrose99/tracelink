@@ -66,23 +66,31 @@ def _props(props):
 
 
 def dump(db):
+    nodes = ({"labels": n.labels, "props": n.properties} for n in (r["n"] for r in db.execute("MATCH (n) RETURN n")))
+    links = ({"s": r["s"], "al": r["al"], "type": r["r"].type, "props": r["r"].properties, "e": r["e"], "bl": r["bl"]}
+             for r in db.execute("MATCH (a)-[r]->(b) RETURN a.id AS s, labels(a) AS al, r, b.id AS e, labels(b) AS bl"))
+    names = any(r["type"] == "FULLTEXT" and r["name"] == "names" for r in db.execute("SHOW INDEXES"))
+    return build(nodes, links, names)
+
+
+def build(nodes, links, names=False, extra=()):
+    """The load script from node rows {labels, props} and link rows {s, al, type, props, e, bl} (s and e: the ends'
+    `id`). `names` adds the full-text name index; `extra` are statements run last (no rows)."""
     groups, rgroups = {}, {}
-    nodes = rels = 0
-    for r in db.execute("MATCH (n) RETURN n"):
-        n = r["n"]
-        p = _props(n.properties)
-        labels = tuple(sorted(n.labels))
+    n_nodes = n_rels = 0
+    for n in nodes:
+        p = _props(n["props"])
+        labels = tuple(sorted(n["labels"]))
         sig = (labels, tuple(sorted((k, kind(v)) for k, v in p.items())))
         groups.setdefault(sig, []).append({"p": {k: plain(v) for k, v in p.items()}})
-        nodes += 1
-    for r in db.execute("MATCH (a)-[r]->(b) RETURN a.id AS s, labels(a) AS al, r, b.id AS e, labels(b) AS bl"):
+        n_nodes += 1
+    for r in links:
         if r["s"] is None or r["e"] is None:
             raise ValueError("a relationship end has no id; the dump finds ends by id")
-        rel = r["r"]
-        p = _props(rel.properties)
-        sig = (rel.type, key_label(r["al"]), key_label(r["bl"]), tuple(sorted((k, kind(v)) for k, v in p.items())))
+        p = _props(r["props"])
+        sig = (r["type"], key_label(r["al"]), key_label(r["bl"]), tuple(sorted((k, kind(v)) for k, v in p.items())))
         rgroups.setdefault(sig, []).append({"s": r["s"], "e": r["e"], "p": {k: plain(v) for k, v in p.items()}})
-        rels += 1
+        n_rels += 1
 
     batches = []
     for (labels, keys), rows in sorted(groups.items()):
@@ -100,9 +108,10 @@ def dump(db):
         batches.append({"cypher": f"UNWIND $rows AS row MATCH (a:{al} {{id: row.s}}), (b:{bl} {{id: row.e}}) "
                                   f"CREATE (a)-[:{rtype} {{{body}}}]->(b)", "rows": rows})
     # The full-text index over every copy of a name (one firm, many spellings: tracelink/names.py).
-    if any(r["type"] == "FULLTEXT" and r["name"] == "names" for r in db.execute("SHOW INDEXES")):
+    if names:
         batches.append({"cypher": NAME_INDEX, "rows": None})
-    return {"version": 1, "nodes": nodes, "relationships": rels, "batches": batches}
+    batches += [{"cypher": q, "rows": None} for q in extra]
+    return {"version": 1, "nodes": n_nodes, "relationships": n_rels, "batches": batches}
 
 
 def main(argv=None):
