@@ -54,6 +54,24 @@ lawful records at this size. The background economy is made up and built lawful,
 accuracy on real data. One gap is known: ordinary customers of one supplier who all use one customs agent at list
 price would be flagged by R3.
 
+## Would the usual audit pick have found them?
+
+Written down before the run. In each economy of the sweep, four ways a tax office often picks firms for audit
+without looking at linked records choose as many firms as the worklist holds (16 of 2,000). Each uses only one
+firm's own records. The returns in these worlds carry no amounts, so turnover and claims are read from the
+firm's own bank lines and customs entries.
+
+| Pick | How the 16 are chosen |
+|---|---|
+| Largest turnover | the 16 firms with the most money received into their own bank accounts in the year |
+| Largest refund or input-credit claims | the 16 firms with the most purchases that earn input credit: money paid out of their own accounts plus the customs value of their imports |
+| Sector rotation | this year's sector, drawn by lot from the sectors with at least 16 firms; 16 of its firms drawn at random |
+| Random draw | 16 firms drawn at random from the whole register |
+
+The draws use their own seed (`usual-pick:<economy seed>`), never the world's. A hidden pattern counts as reached
+when the pick includes at least one of its firms. That is generous: auditing one firm on its own records does not
+show a link it left off its return. The result is counted next to the checks' 360 of 360.
+
 ## Open the store with the relate CLI
 
 `data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 68 firms with their directors, addresses,
