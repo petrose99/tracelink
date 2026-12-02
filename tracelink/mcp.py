@@ -22,6 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent.graph import Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
+from tracelink import graphapi as G  # noqa: E402
 from tracelink.cases import ASKS, Cases  # noqa: E402
 
 PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -60,6 +61,11 @@ TOOLS = [
          "records that tie each to it (a customs entry quotes the tax number; the bank lists whose account it is"
          ") and, for a name two register entries share, why they stay apart.",
          {"name": S | {"description": "a name, e.g. ELM MINRALS (PTY)"}}, ["name"]),
+    spec("dealings", "Who else does this party deal with? From a director, clearing agent, address, party abroad or "
+         "bank account (its id): every taxpayer it connects to, how (director, customs entries cleared, imports, "
+         "payments...), the record ids behind each tie, and the worklist case each firm is on (null = no case), so "
+         "one information request can go to several firms.",
+         {"id": S | {"description": "a party id, e.g. NV-P-047, NV-A-001, FP-..., ADR-..., ACC-0001"}}, ["id"]),
     spec("money", "Bank payments in and out of a firm's accounts, by counterparty, with payment ids.",
          {"tin": S | {"description": "taxpayer id"}}, ["tin"]),
     spec("record", "Any record or party by id (payment, declaration, return, invoice, person, account...) with its "
@@ -92,6 +98,17 @@ class Tracelink:
         self.g = Graph(store)
         ids = {iid: checks.load(iid)[0] for iid in checks.IDS}
         self.cases = Cases(self.g.db, self.g.hits(), ids)
+
+    def dealings(self, nid):
+        try:
+            d = G.Explorer(self.g.db).dealings(nid)
+        except G.BadRequest as e:
+            return {"error": str(e)}
+        if d is None:
+            return {"error": f"no party with id {nid}"}
+        return {"party": {"id": d["node"]["id"], "kind": d["node"]["kind"], "name": d["node"]["caption"]},
+                "firms": [{**f, "case": self.cases.case_of(f["id"])} for f in d["firms"]],
+                "total": d["total"], "capped": d["capped"]}
 
     def name(self, tin):
         return self.cases.taxpayers.get(tin, {}).get("name")
@@ -173,6 +190,8 @@ class Tracelink:
             return getattr(self.g, name)(a["tin"])
         if name == "record":
             return self.g.record(a["id"])
+        if name == "dealings":
+            return self.dealings(a["id"])
         if name == "checks":
             return self.checks(a.get("check") or None)
         if name == "connection_path":

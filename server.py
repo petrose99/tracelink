@@ -24,6 +24,7 @@ The graph explorer (tracelink/graphapi.py) answers from Relate too:
   /api/graph/search?q=&limit=     ids and names that start with q, and names as any record spells them (tracelink/names.py)
   /api/graph/node/<id>            one node and its expand menu
   /api/graph/expand/<id>?type=&family=&dir=&limit=   its neighbours
+  /api/graph/dealings/<id>        who else a person, clearing agent, address, party abroad or account deals with
   POST /api/graph/cypher {query}  the analyst's own read-only Cypher (10 s, 500 rows), on its own connection
 
 The case agent (agent/brief.py) answers on its own read-only connection and thread:
@@ -183,6 +184,13 @@ class World:
         return self._graph(self.explorer.expand, nid, qs.get("type"), qs.get("family"), qs.get("dir") or "both",
                            qs.get("limit"))
 
+    def graph_dealings(self, nid, qs):
+        """Who else this party deals with; each firm carries its worklist case, if it has one."""
+        st, body = self._graph(self.explorer.dealings, nid)
+        if st == 200:
+            body = {**body, "firms": [{**f, "case": self.cases.case_of(f["id"])} for f in body["firms"]]}
+        return st, body
+
     def cypher(self, query):
         # Queries take turns on the box's one connection; a query that waits longer than one run could take is turned away.
         if not self.box_busy.acquire(timeout=G.TIMEOUT_S + 2):
@@ -302,9 +310,10 @@ def handler(world):
                 return world.graph_search(qs)
             if path == "/api/sources":
                 return world.sources(qs)
-            m = re.fullmatch(r"/api/graph/(node|expand)/(.+)", path)
+            m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)
             if m:
-                return (world.graph_node if m.group(1) == "node" else world.graph_expand)(m.group(2), qs)
+                return {"node": world.graph_node, "expand": world.graph_expand,
+                        "dealings": world.graph_dealings}[m.group(1)](m.group(2), qs)
             if path.startswith("/api/graph/export") or path == "/api/views" or path.startswith("/api/views/"):
                 return 503, {"error": "saved views and export are not on this server"}
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),

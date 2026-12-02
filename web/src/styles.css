@@ -584,3 +584,14 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 .brief-map-say p { margin: 0; }
 .brief-map-say { display: grid; gap: 2px; min-height: 3.2em; }
 .brief-map .rel-zoom { display: none; }
+
+/* 4u: who else a party deals with (inspector), the graph page's first-picture caption, separate groups of a query */
+.deal { border-top: 1px solid var(--line); padding-top: 8px; }
+.deal-firms > li + li { margin-top: 8px; }
+.deal-firms ul { margin: 2px 0 0; padding-left: 12px; border-left: 2px solid var(--line); }
+.deal-firms .mono { overflow-wrap: anywhere; }
+.rel-caption { max-width: 80ch; }
+.rel-groups { border-left: 3px solid var(--line-strong); padding: 2px 0 2px 10px; }
+.rel-groups ul { margin: 0; }
+.rel-groups ul.plain { gap: 2px; }
+.rel-groups .linkish { min-height: 24px; text-align: left; }

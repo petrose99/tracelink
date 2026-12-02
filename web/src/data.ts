@@ -282,7 +282,7 @@ export type GraphAnswer<T> =
 async function staticApi<T>(path: string): Promise<GraphAnswer<T>> {
   const [route, query = ""] = path.split("?");
   const qs = new URLSearchParams(query);
-  const g = /^graph\/(schema|search|node|expand)(?:\/(.+))?$/.exec(route);
+  const g = /^graph\/(schema|search|node|expand|dealings)(?:\/(.+))?$/.exec(route);
   let reply: { status: number; body: Record<string, unknown> };
   if (route === "health") reply = await relateHealth();
   else if (g) {
@@ -733,4 +733,29 @@ export async function runCypher(query: string, signal?: AbortSignal): Promise<Cy
   const b = (await res.json().catch(() => null)) as (CypherAnswer & { error?: string; refused?: string; detail?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? `The server refused it (${res.status}).`, refused: b?.refused, detail: b?.detail };
+}
+
+/* ---------- Who else does this party deal with? (4u) ----------
+ * From a director, clearing agent, address, party abroad or bank account: every taxpayer it connects to, how, and the
+ * record ids behind each tie (graphapi.py Explorer.dealings; on the static site Relate in this browser answers). */
+export interface DealWay { how: string; caption: string; records: string[]; count: number; more: number; amount: number | null }
+export interface DealFirm { id: string; name: string; ways: DealWay[]; records: number; case?: string | null }
+export interface Dealings { node: GNode; this: string; firms: DealFirm[]; total: number; shown: number; capped: boolean; state: "ok" | "empty" }
+export const DEAL_KINDS: ReadonlySet<DrawKind> = new Set<DrawKind>(["person", "address", "account", "agent", "foreign"]);
+const dealP = new Map<string, Promise<GraphAnswer<Dealings>>>();
+export function loadDealings(id: string): Promise<GraphAnswer<Dealings>> {
+  let p = dealP.get(id);
+  if (!p) {
+    p = api<Dealings>(`graph/dealings/${encodeURIComponent(id)}`);
+    dealP.set(id, p);
+    p.then((a) => { if (a.state !== "ok") dealP.delete(id); });
+  }
+  return p;
+}
+/** firm id → the worklist case it is on (the first, in worklist order). The same rule as tracelink/cases.py case_of. */
+export async function caseIndex(): Promise<Map<string, string>> {
+  const rows = await loadRows();
+  const m = new Map<string, string>();
+  for (const r of rows) for (const f of r.ref.split("+")) if (!m.has(f)) m.set(f, r.ref);
+  return m;
 }

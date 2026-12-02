@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
-import { loadNodeInfo, loadSchema, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNodeInfo, type GSchema, type GraphAnswer } from "../data";
+import { DealingsPanel, dealsWith } from "./Dealings";
+import { loadNodeInfo, loadSchema, type Dealings, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNodeInfo, type GSchema, type GraphAnswer } from "../data";
 import { CLOSED, graphId, kindKeyOfLabel, opens } from "../graphSource";
 import { hubCount, kindWord, nodeName, ringLayout, tableOrder } from "../relLayout";
 import {
@@ -614,7 +615,8 @@ function Props({ rows }: { rows: [string, ReactNode][] }) {
 
 export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
   d: Drawing; sel: Sel; onSelect: (s: Sel) => void; me: string; styles: StyleRules;
-  actions: { expand: (k: string) => void; hide: (keys: string[]) => void; canExpand: (k: string) => number; expandBy?: (k: string, f: ExpandFilter, what: string) => void };
+  actions: { expand: (k: string) => void; hide: (keys: string[]) => void; canExpand: (k: string) => number; expandBy?: (k: string, f: ExpandFilter, what: string) => void;
+    drawDealings?: (k: string, a: Dealings) => void };
 }) {
   const byKey = new Map(d.nodes.map((n) => [n.key, n]));
   if (!sel) return null;
@@ -656,6 +658,7 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
           ["Lines", String(lines.length)],
         ]} />
         <p className="small">{nodeAbout(n, hub)}</p>
+        {dealsWith(n) && <DealingsPanel n={n} me={me} onDraw={actions.drawDealings ? (a) => actions.drawDealings!(n.key, a) : undefined} />}
         {opens(n) ? <NodeGraph n={n} expandBy={actions.expandBy} /> : !n.hub && !more && <p className="small">This dot {CLOSED}.</p>}
         {lines.length > 0 && (
           <ul className="plain small">

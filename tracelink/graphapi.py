@@ -44,6 +44,22 @@ ACCEPTS = "A firm, person, account or record id (NV-T-047), or a name as any rec
 QUERY_MIN, QUERY_MAX = 2, 80
 ID = re.compile(r"^[A-Za-z0-9_.:-]{1,120}\Z")
 
+# "Who else does this party deal with?" (4u): from a party, every taxpayer it connects to and the records between them.
+DEALS_KINDS = ("Person", "ClearingAgent", "Address", "ForeignParty", "BankAccount")
+DEALS_THIS = {"Person": "this person", "ClearingAgent": "this agent", "Address": "this address",
+              "ForeignParty": "this party abroad", "BankAccount": "this account"}
+DEALS_DIRECT = {"DIRECTS": "Director of it (company register)", "OWNS": "Owns shares in it (company register)",
+                "LOCATED_AT": "Registered at {this} (taxpayer register)", "HOLDS": "Holds {this} (bank registry)"}
+DEALS_VIA = {"DECLARED_BY:Declaration": "Customs entries {this} cleared for it",
+             "SUPPLIED_BY:Declaration": "Customs entries: it imported goods from {this}",
+             "SUPPLIED_BY:Invoice": "Invoices from {this} billed to it",
+             "DISCLOSES_RELATED:Return": "Its tax return names {this} as a related party",
+             "REPORTS_PAYEE:Return": "Its withholding tax return reports paying {this}"}
+DEALS_PAID = {"PAID_FROM": "Bank payments from {this} to it", "PAID_TO": "Bank payments from it to {this}"}
+DEALS_ORDER = ["DIRECTS", "OWNS", "LOCATED_AT", "HOLDS", "DISCLOSES_RELATED", "REPORTS_PAYEE", "DECLARED_BY",
+               "SUPPLIED_BY", "PAID_TO", "PAID_FROM"]
+DEALS_MAX, DEALS_RECORDS, DEALS_RAW = 200, 12, 5_000
+
 REL_CAPTION = {
     "FILED": "Filed", "HOLDS": "Holds this bank account", "LOCATED_AT": "At this address", "DIRECTS": "Director",
     "OWNS": "Owner", "IMPORTED_BY": "Imported by", "SUPPLIED_BY": "Supplied by",
@@ -399,6 +415,80 @@ class Explorer:
         return {**base, "nodes": [n for n in nodes.values() if n], "relationships": [x[0] for x in shown],
                 "total": len(lines), "shown": len(shown), "more": len(lines) - len(shown),
                 "capped": len(rows) >= EXPAND_RAW, "undatedKept": True, "state": "ok" if shown else "empty"}
+
+    # ---------- who else does this party deal with ----------
+    def dealings(self, nid):
+        """Every taxpayer a director, clearing agent, address, party abroad or bank account connects to, and the records
+        that connect them: a register row, a customs entry, an invoice, a tax return, or a payment between accounts."""
+        g = self._find(nid)
+        if g is None:
+            return None
+        if g["kind"] not in DEALS_KINDS:
+            raise BadRequest("dealings are for a person, clearing agent, address, party abroad or bank account")
+        this = DEALS_THIS[g["kind"]]
+        firms = {}
+
+        def add(tin, name, key, caption, rec, amount=None):
+            f = firms.setdefault(tin, {"id": tin, "name": name, "ways": {}})
+            w = f["ways"].setdefault(key, {"how": key, "caption": caption, "records": [], "amount": None, "_amounts": {}})
+            if rec is not None and rec not in w["records"]:
+                w["records"].append(rec)
+                if amount is not None:
+                    w["_amounts"][rec] = amount
+
+        raw = 0
+        rows = self.q("""
+            MATCH (x {id: $id})-[r]-(t:Taxpayer)
+            RETURN type(r) AS type, r.sourcePk AS rec, t.id AS tin, t.label AS name LIMIT $raw""",
+                      {"id": nid, "raw": DEALS_RAW})
+        raw = max(raw, len(rows))
+        for r in rows:
+            if r["type"] in HIDDEN_TYPES:
+                continue
+            add(r["tin"], r["name"], r["type"], DEALS_DIRECT.get(r["type"], REL_CAPTION.get(r["type"], r["type"])).format(this=this),
+                r["rec"])
+        rows = self.q("""
+            MATCH (x {id: $id})-[r1]-(rec)-[r2]-(t:Taxpayer)
+            WHERE rec:Declaration OR rec:Invoice OR rec:Return
+            RETURN type(r1) AS type, labels(rec) AS kinds, rec.id AS rec, t.id AS tin, t.label AS name LIMIT $raw""",
+                       {"id": nid, "raw": DEALS_RAW})
+        raw = max(raw, len(rows))
+        for r in rows:
+            kind = "Declaration" if "Declaration" in r["kinds"] else "Invoice" if "Invoice" in r["kinds"] else "Return"
+            key = f"{r['type']}:{kind}"
+            add(r["tin"], r["name"], key, DEALS_VIA.get(key, f"{KIND_WORD.get(kind, kind)} records").format(this=this), r["rec"])
+        if g["kind"] == "BankAccount":
+            accts = [nid]
+        else:
+            accts = [r["id"] for r in self.q("MATCH (x {id: $id})-[:HOLDS]->(a:BankAccount) RETURN a.id AS id", {"id": nid})]
+        if accts:
+            rows = self.q("""
+                MATCH (a:BankAccount)<-[r1]-(p:Payment)-[r2]->(b:BankAccount)<-[:HOLDS]-(t:Taxpayer)
+                WHERE a.id IN $accts AND NOT b.id IN $accts
+                RETURN type(r1) AS side, p.id AS rec, p.amount AS amount, t.id AS tin, t.label AS name LIMIT $raw""",
+                           {"accts": accts, "raw": DEALS_RAW})
+            raw = max(raw, len(rows))
+            for r in rows:
+                key = r["side"]   # PAID_FROM: the payment left this party's account, so the firm was paid
+                add(r["tin"], r["name"], key, DEALS_PAID[key].format(this=this), r["rec"], float(r["amount"] or 0))
+        out = []
+        for f in firms.values():
+            ways = sorted(f["ways"].values(), key=lambda w: (DEALS_ORDER.index(w["how"].split(":")[0])
+                                                             if w["how"].split(":")[0] in DEALS_ORDER else 99, w["how"]))
+            for w in ways:
+                w["records"].sort()
+                amounts = w.pop("_amounts")
+                if amounts:   # summed in record order, so Relate in the browser adds them up the same way
+                    w["amount"] = round(sum(amounts[r] for r in w["records"]), 2)
+                w["count"] = len(w["records"])
+                w["more"] = max(0, w["count"] - DEALS_RECORDS)
+                w["records"] = w["records"][:DEALS_RECORDS]
+            out.append({"id": f["id"], "name": f["name"], "ways": ways, "records": sum(w["count"] for w in ways)})
+        # A tie on a register (director, owner, address, account holder) first, then the firms with most records.
+        out.sort(key=lambda f: (not any(w["how"] in DEALS_DIRECT for w in f["ways"]), -f["records"], f["id"]))
+        shown = out[:DEALS_MAX]
+        return {"node": g, "this": this, "firms": shown, "total": len(out), "shown": len(shown),
+                "capped": raw >= DEALS_RAW, "state": "ok" if shown else "empty", "dataAsAt": self.data_as_at}
 
 
 def _neg(s):

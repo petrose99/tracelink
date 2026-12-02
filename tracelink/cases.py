@@ -135,6 +135,10 @@ class Cases:
     def groups_of(self, tin):
         return [g for g in self.groups if tin in g["members"]]
 
+    def case_of(self, tin):
+        """The worklist case a firm is on (its first, in worklist order), or None."""
+        return next((g["key"] for g in self.groups if tin in g["members"]), None)
+
     def fired(self, tin):
         return sorted({h["check"] for h in self.hits if tin in h["members"]}, key=lambda i: int(i[1:]))
 

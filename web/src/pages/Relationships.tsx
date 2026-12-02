@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  loadCase, loadDrawing, loadRelationships,
-  type CaseRelationships, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNode, type GraphAnswer,
+  DEAL_KINDS, loadCase, loadDealings, loadDrawing, loadRelationships, loadRows,
+  type CaseRelationships, type Dealings, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNode, type GraphAnswer,
   type CypherAnswer, type RelGroup, type RelQuestion,
 } from "../data";
 import { Term } from "../components";
@@ -15,6 +15,7 @@ import { nodeName } from "../relLayout";
 import { GraphSearch } from "./GraphSearch";
 import { CypherTable, GraphCypher, type CypherHow } from "./GraphCypher";
 import { TimeStrip } from "./GraphTools";
+import { dealingsPart, drawnGroups } from "../dealings";
 
 /* The Relationships panel (DESIGN.md: The Relationship View Rule, The Question Rule). One plain sentence, and possible
  * links folded into "questions to ask". A fired R-check is a card in "Checks that fired". The drawing goes here. A
@@ -144,16 +145,20 @@ type Replay = { e: string; f?: ExpandFilter } | { p: string };
  * copy. */
 /** The graph page (#/graph): one firm's drawing to start from, with search and the Cypher box on top. Every dot, line and
  * query answer comes from the Relate store through the server's read-only connection. */
-export function GraphExplorer({ seed, finding, starter }: { seed: string; finding?: { caseRef: string; check: string } | null; starter?: number | null }) {
+export function GraphExplorer({ seed, finding, starter }: { seed: string | null; finding?: { caseRef: string; check: string } | null; starter?: number | null }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
+  const [caption, setCaption] = useState<string | null>(null);
   // From a case page's "Run it in the Cypher box": the finding's own query, put in the box (not run).
-  // From #/graph?q=<n> (or a bare #/graph, which opens on the first starter): that starter, put in the box and run (4p).
+  // From #/graph?q=<n>: that starter, put in the box and run (4p). A bare #/graph (seed null) opens on the worklist's
+  // top case with its neighbourhood two steps out (4u), so the first picture is one connected story.
   const [fill0, setFill0] = useState<{ text: string; words: string; run?: boolean } | null>(null);
   const fCase = finding?.caseRef, fCheck = finding?.check;
   useEffect(() => {
     setD(null);
+    setCaption(null);
     let live = true;
-    loadDrawing(seed).then((x) => live && setD(x));
+    if (seed) loadDrawing(seed).then((x) => live && setD(x));
+    else firstPicture().then(([x, words]) => { if (live) { setD(x); setCaption(words); } });
     return () => { live = false; };
   }, [seed]);
   useEffect(() => {
@@ -172,11 +177,47 @@ export function GraphExplorer({ seed, finding, starter }: { seed: string; findin
   }, [fCase, fCheck, starter]);
   if (d === null) return <p className="muted" role="status">Reading the graph from Relate…</p>;
   if (d.state !== "ok") return <p className="muted">The graph did not answer ({d.state === "error" ? d.message : d.state}). Is <code>python server.py</code> running?</p>;
-  return <DrawingBlock d={d.data} cypher startWith="cypher" fill0={fill0} />;
+  // The first picture opens with the short Search bar, so the drawing is on the first screen; Cypher is one press away.
+  return <DrawingBlock d={d.data} cypher startWith={caption ? "search" : "cypher"} fill0={fill0} caption={caption} />;
 }
 
-function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null }: {
+/** Firms drawn around each party in the first picture, at most. */
+const FIRST_PER_PARTY = 6;
+/** Firms "Draw these firms" adds from a party's dealings, at most. */
+const DRAW_DEALINGS = 40;
+
+/** The graph page's first picture (4u): the worklist's top case (read from worklist.json) in the middle, its parties, and
+ * the other firms each party deals with, two steps out; every firm of the case is marked as this case. */
+async function firstPicture(): Promise<[GraphAnswer<Drawing>, string | null]> {
+  const rows = await loadRows().catch(() => []);
+  const top = rows[0]?.ref;
+  if (!top) return [await loadDrawing("NV-T-047"), null];
+  const members = top.split("+");
+  const a = await loadDrawing(members[0]);
+  if (a.state !== "ok") return [a, null];
+  let d: Drawing = { ...a.data, nodes: a.data.nodes.map((n) => (n.ref && members.includes(n.ref) ? { ...n, seed: true } : n)) };
+  const parties = d.nodes.filter((n) => DEAL_KINDS.has(n.kind) && !n.hub && !n.seed);
+  const answers = await Promise.all(parties.map((n) => loadDealings(graphId(n.key))));
+  let more = 0;
+  parties.forEach((n, i) => {
+    const x = answers[i];
+    if (x.state !== "ok") return;
+    const part = dealingsPart(d, n.key, x.data, FIRST_PER_PARTY);
+    more += Math.max(0, x.data.firms.length - FIRST_PER_PARTY);
+    d = { ...d, nodes: [...d.nodes, ...part.nodes], edges: [...d.edges, ...part.edges] };
+  });
+  const name = (ref: string) => d.nodes.find((n) => n.ref === ref)?.label ?? ref;
+  const who = members.map((m) => `${name(m)} (${m})`).join(" and ");
+  const firms = d.nodes.filter((n) => n.kind === "firm" && !n.seed).length;
+  const it = members.length > 1 ? "them" : "it";
+  const words = `Top of today's worklist: ${who}, highlighted. Around ${it}: the people, address, accounts and parties abroad on ${members.length > 1 ? "their" : "its"} records; one step further, the other firms those deal with (${firms === 1 ? "1 firm" : `${firms} firms`}${more ? `, ${more} more not drawn` : ""}). Pick a dot and press “Who else does it deal with?”, or search or type Cypher to draw something else.`;
+  return [{ state: "ok", data: { ...d, total: d.edges.length } }, words];
+}
+
+function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null }: {
   d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
+  /** One line saying what the opening drawing shows and why (the graph page's first picture). */
+  caption?: string | null;
   /** Text to put in the Cypher box when the page opens (a finding's query from the case page). */
   fill0?: { text: string; words: string; run?: boolean } | null;
 }) {
@@ -284,6 +325,19 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
     const filtered = off.length ? " Link types switched off stay hidden." : "";
     setNote(`${add.length === 1 ? "1 dot" : `${add.length} dots`} added${what ? ` for ${what}` : ` around ${name}`}${of}.${filtered}`);
     setBehind({ text: queryForExpand(graphId(k), filter), what: what ? `the ${what}` : filter?.type ? `the ${filter.type} links of ${name}` : `opening ${name}` });
+  };
+  /** "Who else does it deal with?" → Draw: the party's firms as dots, joined to it by one line per kind of tie. Undoable. */
+  const drawDealings = (k: string, a: Dealings) => {
+    const x = dealingsPart(d, k, a, DRAW_DEALINGS);
+    const add = [...new Set([...x.nodes.map((m) => m.key), ...x.keys])].filter((y) => !shown.has(y));
+    if (!add.length && !x.edges.length) { setNote(`All of ${a.node.caption}'s firms are already drawn.`); return; }
+    setAdded((p) => ({ nodes: [...p.nodes, ...x.nodes], edges: [...p.edges, ...x.edges] }));
+    setHidden((h) => h.filter((y) => !add.includes(y)));
+    setExtra((y) => [...y, ...add]);
+    setUndo((u) => [...u, { kind: "expand", keys: add, nodes: x.nodes.map((m) => m.key), edges: x.edges.map((e) => e.key) }]);
+    setReplay((r) => [...r, { e: "" }]);
+    setGrewFrom(k);
+    setNote(`${add.length === 1 ? "1 firm" : `${add.length} firms`} that ${a.node.caption} deals with drawn${a.firms.length > DRAW_DEALINGS ? ` (the ${DRAW_DEALINGS} with most records)` : ""}.`);
   };
   /** A search pick: put the node in the scene (once, merged by id) and select it. Undoable like an expand. */
   const pick = (g: GNode) => {
@@ -451,7 +505,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
       {phone && strip}
       <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
         {sel ? (
-          <SelDetail d={d} sel={sel} onSelect={setSel} me={d.ref} styles={styles} actions={{ expand, hide, canExpand: expandable, expandBy: expandWith }} />
+          <SelDetail d={d} sel={sel} onSelect={setSel} me={d.ref} styles={styles} actions={{ expand, hide, canExpand: expandable, expandBy: expandWith, drawDealings }} />
         ) : (
           <>
             <Overview part={part} styles={styles} editing={editing} onEdit={setEditing} onSelect={setSel} sw={switches} />
@@ -525,9 +579,26 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
       {ask === "cypher" && <GraphCypher onAnswer={onCypher} fill={fillQ} />}
     </div>
   );
+  // A query that draws several unconnected groups: name each, so a newcomer does not read them as one picture (4u).
+  const groups = useMemo(() => (qbase ? drawnGroups(nodes, edges) : []), [qbase, nodes, edges]);
+  const GROUPS_SHOWN = 6;
+  const groupList = groups.length > 1 && (
+    <div className="rel-groups stack-sm">
+      <p className="small"><strong>{groups.length} separate groups</strong>: each is one pattern; firms in different groups are not linked.</p>
+      <ul className="plain small">
+        {groups.slice(0, GROUPS_SHOWN).map((g) => (
+          <li key={g.nodes[0]}>
+            <button type="button" className="linkish" onClick={() => setSel(g.nodes.length === 1 ? { t: "node", key: g.nodes[0] } : { t: "many", nodes: g.nodes, edges: g.edges })}>{g.name}</button>
+          </li>
+        ))}
+        {groups.length > GROUPS_SHOWN && <li className="muted">and {groups.length - GROUPS_SHOWN} more groups</li>}
+      </ul>
+    </div>
+  );
+  const firstCaption = caption && !qbase && <p className="small rel-caption">{caption}</p>;
   return (
     <div className="stack-sm" onKeyDown={onKey}>
-      {queryBar}{toolbar}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}
+      {queryBar}{toolbar}{firstCaption}{groupList}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}
       {note && <p className="note-line" aria-hidden="true">{note}</p>}
       {(next || notYet > 0 || d.capped) && (
         <p className="small">

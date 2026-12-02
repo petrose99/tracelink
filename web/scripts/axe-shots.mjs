@@ -68,8 +68,27 @@ for (const width of [1440, 390]) {
       info.linked = await page.evaluate(() => document.querySelectorAll(".why-linked-list li").length);
       if (!info.linked) errs.push("case: no 'Why these firms are linked' lines");
     }
-    // 4p: a bare #/graph and #/graph?q=<starter> open with a starter already run.
-    if (name === "graph" || name === "graph-starter") {
+    // 4u: a bare #/graph opens on the worklist's top case two steps out, with a caption; pick a party in the table and
+    // ask who else it deals with.
+    if (name === "graph") {
+      await page.waitForSelector(".rel-caption", { timeout: 20000 }).catch(() => {});
+      info.caption = await page.evaluate(() => document.querySelector(".rel-caption")?.textContent?.slice(0, 90) ?? null);
+      if (!info.caption || !info.caption.includes(wl[0].ref.split("+")[0])) errs.push(`graph: no first-picture caption naming ${wl[0].ref}`);
+      const names = await page.evaluate(() => [...document.querySelectorAll(".rel-table button.linkish")].map((b) => b.textContent ?? ""));
+      for (const nm of names.slice(0, 12)) {
+        await page.locator(".rel-table button.linkish", { hasText: nm }).first().click();
+        if (await page.getByRole("button", { name: "Who else does it deal with?" }).count()) { info.dealsFrom = nm; break; }
+      }
+      if (!info.dealsFrom) errs.push("graph: no party in the first picture offers 'Who else does it deal with?'");
+      else {
+        await page.getByRole("button", { name: "Who else does it deal with?" }).click();
+        await page.waitForSelector(".deal-firms li", { timeout: 20000 }).catch(() => {});
+        info.dealFirms = await page.evaluate(() => document.querySelectorAll(".deal-firms > li").length);
+        if (!info.dealFirms) errs.push("graph: 'Who else' listed no firms");
+      }
+    }
+    // 4p: #/graph?q=<starter> opens with the starter already run.
+    if (name === "graph-starter") {
       await page.waitForFunction(() => /\d+ rows?[:,]|Query result/.test(document.querySelector(".rel-query")?.textContent ?? ""), null, { timeout: 20000 }).catch(() => {});
       info.starter = await page.evaluate(() => /(\d+) rows?[:,]/.exec(document.querySelector(".rel-query")?.textContent ?? "")?.[1] ?? null);
       if (info.starter === null) errs.push(`${name}: no starter query was run on open`);
@@ -118,7 +137,9 @@ for (const width of [1440, 390]) {
     });
     const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     if (name === "graph") {
-      // Run a query on Relate through the Cypher box and wait for the answer.
+      // Run a query on Relate through the Cypher box and wait for the answer. The first picture opens on Search (4u).
+      if (!(await page.locator(".rel-cypher-text").count()))
+        await page.getByRole("group", { name: "Ask the graph by" }).getByRole("button", { name: "Cypher", exact: true }).click();
       await page.fill(".rel-cypher-text", "MATCH path = (t1:Taxpayer)<-[:DIRECTS]-(p:Person)-[:DIRECTS]->(t2:Taxpayer)\nWHERE t1.id < t2.id\nRETURN path LIMIT 100");
       if (isStatic) {
         await page.click(".rel-cypher-bar .btn.primary");
@@ -131,6 +152,9 @@ for (const width of [1440, 390]) {
         await page.waitForTimeout(2000);
       }
       info.cypher = await page.evaluate(() => document.querySelector(".rel-query")?.innerText?.slice(-200).replace(/\s+/g, " "));
+      // 4u: the director pairs are separate groups; each is named beside the drawing.
+      info.groups = await page.evaluate(() => [...document.querySelectorAll(".rel-groups li")].slice(0, 2).map((l) => l.textContent));
+      if (!(await page.locator(".rel-groups").count())) errs.push("graph: the query's separate groups are not named");
     }
     if (name === "graph-finding") {
       // The finding's query is already in the box (put there from the case page's link); run it as it stands.

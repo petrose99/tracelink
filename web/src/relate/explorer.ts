@@ -35,6 +35,22 @@ const QUERY_MIN = 2, QUERY_MAX = 80;
 const ACCEPTS = "A firm, person, account or record id (NV-T-047), or a name as any record writes it";
 const ID = /^[A-Za-z0-9_.:-]{1,120}$/;
 
+// "Who else does this party deal with?" (4u), as in graphapi.py.
+const DEALS_KINDS = ["Person", "ClearingAgent", "Address", "ForeignParty", "BankAccount"];
+const DEALS_THIS: Record<string, string> = { Person: "this person", ClearingAgent: "this agent", Address: "this address",
+  ForeignParty: "this party abroad", BankAccount: "this account" };
+const DEALS_DIRECT: Record<string, string> = { DIRECTS: "Director of it (company register)", OWNS: "Owns shares in it (company register)",
+  LOCATED_AT: "Registered at {this} (taxpayer register)", HOLDS: "Holds {this} (bank registry)" };
+const DEALS_VIA: Record<string, string> = { "DECLARED_BY:Declaration": "Customs entries {this} cleared for it",
+  "SUPPLIED_BY:Declaration": "Customs entries: it imported goods from {this}",
+  "SUPPLIED_BY:Invoice": "Invoices from {this} billed to it",
+  "DISCLOSES_RELATED:Return": "Its tax return names {this} as a related party",
+  "REPORTS_PAYEE:Return": "Its withholding tax return reports paying {this}" };
+const DEALS_PAID: Record<string, string> = { PAID_FROM: "Bank payments from {this} to it", PAID_TO: "Bank payments from it to {this}" };
+const DEALS_ORDER = ["DIRECTS", "OWNS", "LOCATED_AT", "HOLDS", "DISCLOSES_RELATED", "REPORTS_PAYEE", "DECLARED_BY",
+  "SUPPLIED_BY", "PAID_TO", "PAID_FROM"];
+const DEALS_MAX = 200, DEALS_RECORDS = 12, DEALS_RAW = 5000;
+
 const REL_CAPTION: Record<string, string> = {
   FILED: "Filed", HOLDS: "Holds this bank account", LOCATED_AT: "At this address", DIRECTS: "Director",
   OWNS: "Owner", IMPORTED_BY: "Imported by", SUPPLIED_BY: "Supplied by",
@@ -591,6 +607,77 @@ export class Explorer {
     return { ...base, nodes: [...nodes.values()].filter(Boolean), relationships: shown.map((x) => x[0]),
       total: lines.length, shown: shown.length, more: lines.length - shown.length,
       capped: rows.length >= EXPAND_RAW, undatedKept: true, state: shown.length ? "ok" : "empty" };
+  }
+  /** "Who else does this party deal with?" (graphapi.py Explorer.dealings): every taxpayer a director, clearing agent,
+   * address, party abroad or bank account connects to, and the records that connect them. */
+  dealings(nid: unknown): Record<string, unknown> | null {
+    const g = this.find(nid);
+    if (!g) return null;
+    const kind = g.kind as string;
+    if (!DEALS_KINDS.includes(kind)) throw new BadRequest("dealings are for a person, clearing agent, address, party abroad or bank account");
+    const thisW = DEALS_THIS[kind];
+    const fill = (t: string) => t.replace("{this}", thisW);
+    type Way = { how: string; caption: string; records: string[]; amount: number | null; amounts: Map<string, number> };
+    const firms = new Map<string, { id: string; name: string; ways: Map<string, Way> }>();
+    const add = (tin: string, name: string, key: string, caption: string, rec: unknown, amount?: number) => {
+      let f = firms.get(tin);
+      if (!f) firms.set(tin, f = { id: tin, name, ways: new Map() });
+      let w = f.ways.get(key);
+      if (!w) f.ways.set(key, w = { how: key, caption, records: [], amount: null, amounts: new Map() });
+      if (rec != null && !w.records.includes(String(rec))) {
+        w.records.push(String(rec));
+        if (amount !== undefined) w.amounts.set(String(rec), amount);
+      }
+    };
+    let raw = 0;
+    let rows = this.q(`
+            MATCH (x {id: $id})-[r]-(t:Taxpayer)
+            RETURN type(r) AS type, r.sourcePk AS rec, t.id AS tin, t.label AS name LIMIT $raw`, { id: nid, raw: DEALS_RAW });
+    raw = Math.max(raw, rows.length);
+    for (const r of rows) {
+      const t = r.type as string;
+      if (HIDDEN_TYPES.has(t)) continue;
+      add(r.tin as string, r.name as string, t, fill(DEALS_DIRECT[t] ?? REL_CAPTION[t] ?? t), r.rec);
+    }
+    rows = this.q(`
+            MATCH (x {id: $id})-[r1]-(rec)-[r2]-(t:Taxpayer)
+            WHERE rec:Declaration OR rec:Invoice OR rec:Return
+            RETURN type(r1) AS type, labels(rec) AS kinds, rec.id AS rec, t.id AS tin, t.label AS name LIMIT $raw`, { id: nid, raw: DEALS_RAW });
+    raw = Math.max(raw, rows.length);
+    for (const r of rows) {
+      const ks = r.kinds as string[];
+      const k = ks.includes("Declaration") ? "Declaration" : ks.includes("Invoice") ? "Invoice" : "Return";
+      const key = `${r.type as string}:${k}`;
+      add(r.tin as string, r.name as string, key, fill(DEALS_VIA[key] ?? `${KIND_WORD[k] ?? k} records`), r.rec);
+    }
+    const accts = kind === "BankAccount" ? [nid as string]
+      : this.q("MATCH (x {id: $id})-[:HOLDS]->(a:BankAccount) RETURN a.id AS id", { id: nid }).map((r) => r.id as string);
+    if (accts.length) {
+      rows = this.q(`
+                MATCH (a:BankAccount)<-[r1]-(p:Payment)-[r2]->(b:BankAccount)<-[:HOLDS]-(t:Taxpayer)
+                WHERE a.id IN $accts AND NOT b.id IN $accts
+                RETURN type(r1) AS side, p.id AS rec, p.amount AS amount, t.id AS tin, t.label AS name LIMIT $raw`, { accts, raw: DEALS_RAW });
+      raw = Math.max(raw, rows.length);
+      for (const r of rows) {
+        const key = r.side as string;
+        add(r.tin as string, r.name as string, key, fill(DEALS_PAID[key]), r.rec, Number(r.amount ?? 0));
+      }
+    }
+    const order = (how: string) => { const i = DEALS_ORDER.indexOf(how.split(":")[0]); return i < 0 ? 99 : i; };
+    const out = [...firms.values()].map((f) => {
+      const ways = [...f.ways.values()].sort((a, b) => order(a.how) - order(b.how) || cmp(a.how, b.how)).map((w) => {
+        const records = sorted(w.records);
+        const amount = w.amounts.size ? Math.round(records.reduce((s, r) => s + (w.amounts.get(r) ?? 0), 0) * 100) / 100 : null;
+        return { how: w.how, caption: w.caption, records: records.slice(0, DEALS_RECORDS), amount, count: records.length,
+          more: Math.max(0, records.length - DEALS_RECORDS) };
+      });
+      return { id: f.id, name: f.name, ways, records: ways.reduce((s, w) => s + w.count, 0) };
+    });
+    const direct = (f: { ways: { how: string }[] }) => (f.ways.some((w) => w.how in DEALS_DIRECT) ? 0 : 1);
+    out.sort((a, b) => direct(a) - direct(b) || b.records - a.records || cmp(a.id, b.id));
+    const shown = out.slice(0, DEALS_MAX);
+    return { node: g, this: thisW, firms: shown, total: out.length, shown: shown.length, capped: raw >= DEALS_RAW,
+      state: shown.length ? "ok" : "empty", dataAsAt: this.dataAsAt };
   }
 }
 

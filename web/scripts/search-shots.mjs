@@ -25,7 +25,7 @@ for (const w of [1440, 390]) {
   const page = await browser.newPage({ viewport: { width: w, height: w > 500 ? 900 : 844 } });
   page.on("pageerror", (e) => errs.push(`${w}: ${e.message}`));
   await page.goto(`${base}/#/graph`, { waitUntil: "networkidle" });
-  // #/graph opens with a starter query in the Cypher box; switch the bar to Search.
+  // #/graph opens on the top case with the Cypher box shown; switch the bar to Search.
   const toSearch = page.getByRole("group", { name: "Ask the graph by" }).getByRole("button", { name: "Search", exact: true });
   await toSearch.waitFor({ timeout: 60000 });
   await toSearch.click();

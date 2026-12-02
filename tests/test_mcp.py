@@ -57,7 +57,7 @@ def test_handshake_and_tools(session):
     assert "Norvale" in init["instructions"]
     names = {t["name"] for t in by[2]["result"]["tools"]}
     assert names == {"worklist", "case", "taxpayer", "find_name", "money", "record", "checks", "connection_path", "cypher",
-                     "schema", "verify_refs"}
+                     "schema", "verify_refs", "dealings"}
     assert all(t["annotations"]["readOnlyHint"] for t in by[2]["result"]["tools"])
     assert by[17]["result"] == {}
 

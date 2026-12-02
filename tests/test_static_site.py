@@ -188,3 +188,17 @@ def test_check_the_sources_matches_python(files):
     assert got[0]["status"] == 200 and got[0]["body"]["records"] == want
     assert [r["found"] for r in want] == [True] * 9 + [False]
     assert got[1]["status"] == 400
+
+
+def test_dealings_match_python(db, files):
+    """Who else a party deals with (4u): the same firms, ways, records and amounts in the browser as in Python."""
+    ids = ["NV-P-047", "NV-T-047", "NOPE-1", "bad id!", "PAY-00077"]
+    for cy in ("MATCH (a:ClearingAgent) RETURN a.id AS id", "MATCH (f:ForeignParty) RETURN f.id AS id",
+               "MATCH (a:Address)<-[:LOCATED_AT]-(t) WITH a, count(t) AS c WHERE c > 1 RETURN a.id AS id",
+               "MATCH (b:BankAccount)<-[:HOLDS]-(:ForeignParty) RETURN b.id AS id LIMIT 3",
+               "MATCH (b:BankAccount)<-[:HOLDS]-(:Taxpayer) RETURN b.id AS id LIMIT 3"):
+        ids += [r["id"] for r in db.execute(cy)]
+    reqs = [{"op": "dealings", "args": [i]} for i in ids]
+    got, want = browser(files, reqs), [py(db, r["op"], r["args"]) for r in reqs]
+    for r, g, w in zip(reqs, got, want):
+        assert g == w, r
