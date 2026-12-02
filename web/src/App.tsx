@@ -77,7 +77,7 @@ export function App() {
             </svg>
             <span>
               <span className="brand-name">Tracelink</span>
-              <span className="brand-sub">Find the links firms didn't declare, with the records to prove it</span>
+              <span className="brand-sub">A worklist for tax officers: links firms didn't declare, from records you already hold</span>
             </span>
           </a>
           <RelateLine />
