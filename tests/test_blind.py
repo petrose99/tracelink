@@ -1,0 +1,53 @@
+"""The blind test's grading rule (docs/BLIND-TEST.md) and the committed result."""
+
+import json
+import pathlib
+
+from world.blind.grade import caught_by, grade_world, summarise
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+
+def hit(check, *members):
+    return {"check": check, "members": sorted(members), "refs": []}
+
+
+def test_one_firm_plant_caught_by_any_result_flagging_it():
+    assert caught_by(["A"], [hit("R7", "A")]) == (True, False, ["R7"])
+    assert caught_by(["A"], [hit("R4", "A", "Z")]) == (True, False, ["R4"])
+
+
+def test_multi_firm_plant_needs_two_of_its_firms_in_one_result():
+    hits = [hit("R4", "A", "Z"), hit("R5", "B", "Y")]
+    assert caught_by(["A", "B"], hits) == (False, True, [])           # each firm flagged, never together: touched
+    assert caught_by(["A", "B", "C"], [hit("R6", "A", "C", "Q")]) == (True, False, ["R6"])
+    assert caught_by(["A", "B"], [hit("R1", "X", "Y")]) == (False, False, [])
+
+
+def test_grade_world_counts_ordinary_flags_and_demo_cases():
+    world = {"seed": 1,
+             "plants": [{"id": "F2-scheme-1", "family": "F2", "role": "scheme", "members": ["A", "B"]},
+                        {"id": "F2-lookalike-1", "family": "F2", "role": "lookalike", "members": ["C", "D"]}],
+             "demo": [{"check": "R9", "members": ["N"], "role": "hit"},
+                      {"check": "R9", "members": ["M"], "role": "lookalike"}]}
+    hits = [hit("R4", "A", "B"), hit("R9", "N"), hit("R3", "O", "P"), hit("R5", "C", "Q")]
+    g = grade_world(hits, world)
+    out = {p["id"]: p["outcome"] for p in g["plants"]}
+    assert out == {"F2-scheme-1": "caught", "F2-lookalike-1": "touched"}
+    assert g["demo"] == {"caught": 1, "of": 1, "lookalikesFlagged": 0, "lookalikes": 1}
+    assert g["ordinary"] == [{"seed": 1, "check": "R3", "members": ["O", "P"]}]
+    s = summarise([g])
+    assert (s["caught"], s["schemes"], s["lookalikesFlagged"], s["lookalikesTouched"], s["ordinaryFlags"]) == (1, 1, 0, 1, 1)
+    assert s["families"]["F2"]["checksCatching"] == ["R4"]
+
+
+def test_committed_result_matches_the_preregistered_design():
+    res = json.loads((ROOT / "results" / "blind.json").read_text())
+    sealed = (ROOT / "results" / "blind-key.sha256").read_text().split()[0]
+    assert res["keySha256"] == sealed
+    assert res["seeds"] == [201, 202, 203, 204, 205] and res["firms"] == 2000
+    s = res["summary"]
+    assert s["schemes"] == 100 and s["lookalikes"] == 100
+    assert s["caught"] + s["touched"] + s["missed"] == 100
+    for f in s["families"].values():
+        assert f["schemes"] == 10 and f["lookalikes"] == 10

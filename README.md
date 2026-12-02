@@ -4,10 +4,52 @@ A worklist for tax officers: links that firms didn't declare, found in records t
 
 > Work in progress. The full README (use case, setup, screenshots) comes with the submission.
 
+## The blind test: 55 of 100 schemes caught, 9 of 100 lawful lookalikes questioned
+
+The checks and the demo's planted cases were written by the same authors, so finding those is only a self-test. The
+evidence is a blind test, written down first in [docs/BLIND-TEST.md](docs/BLIND-TEST.md) (committed on its own, before
+any plant existed): a separate AI session that never saw the checks, their wording, the tests or the results was
+given only the world generator and ten arrangements a tax officer meets, each with a lawful lookalike, in plain
+words. It wrote `world/blind/plants_a.py`, which plants each family twice as a scheme and twice as a lookalike in five
+new 2,000-firm economies (seeds 201–205). The answer key stayed outside the repository; its sha256
+(`results/blind-key.sha256`) was committed before any check ran. Then the nine checks ran **unchanged** and the key was
+opened: `python -m world.blind.grade build …` then `score …`; result in `results/blind.json`.
+
+| | Result | Predicted beforehand |
+|---|---|---|
+| schemes caught | **55 of 100** (2 more touched: a firm flagged, the link not shown) | 40–75 |
+| lawful lookalikes questioned | **9 of 100**, all of one family (F9) | 6–40 |
+| ordinary firms questioned | **0** | 0–5 |
+| nine checks per economy | about 0.6 s | |
+
+Per family (caught, lookalikes questioned; the prediction in brackets) and why each miss happened, in an officer's words:
+
+| Family | Schemes caught | Lookalikes questioned | What the checks do and do not look at |
+|---|---|---|---|
+| F1 Foreign owner, undeclared | 4 of 10 (4–9) | 0 of 10 (0–2) | R2 only looks at a foreign owner that ships goods in through customs. An owner that takes its money as fees, with no goods, is not looked at; R1 needs two local firms paying the same foreign party. |
+| F2 Common control, undeclared | 7 of 10 (6–10) | 0 of 10 (0–2) | The checks join people by their register record. When the same director is registered twice under slightly different spellings, the two records are two people to the checks, so the common control is not seen. |
+| F3 Fees to a related party abroad | 10 of 10 (2–7) | 0 of 10 (0–2) | All ten caught: R1 sees several firms paying one foreign party that none declares related. |
+| F4 Shared premises or bank account | 10 of 10 (5–9) | 0 of 10 (1–7) | All ten caught: R5 sees firms at one address or on one account trading with each other. |
+| F5 Money going round | 3 of 10 (3–7) | 0 of 10 (1–6) | R6 only follows rings of exactly three local firms. Rings of four or five, or a ring with one leg through a foreign party, are not followed. |
+| F6 Through a firm and out again | 7 of 10 (4–8) | 0 of 10 (1–6) | R7 looks at one firm's money in and out. When the money passes through two new local firms in turn, each looks like it keeps a normal share. |
+| F7 Successor firm | 2 of 10 (5–9) | 0 of 10 (0–2) | R8 only looks at a new firm registered after the old firm's last return was filed. Most successors here were registered before that last return went in; a few left less unpaid tax than the 100,000 XTS floor. |
+| F8 Customs value below what was paid | 2 of 10 (3–8) | 0 of 10 (0–5) | R9 matches a payment to an import by the invoice number quoted on it. A balance paid separately without the invoice number, or paid to a different foreign party, is not matched. |
+| F9 Importers moving together | 10 of 10 (4–8) | 9 of 10 (3–8) | All ten caught, and 9 of 10 lawful lookalikes flagged too: unrelated customers of one supplier using one agent at its list price look the same to R3. This is the gap already written up in docs/LIMITS.md; the officer has to ask. |
+| F10 Split invoices | 0 of 10 (0–3) | 0 of 10 (0–1) | No check is written for split invoices or payments; none was caught, as predicted. |
+
+Read it this way: where a check looks, it finds the arrangement even when built by someone else (shared foreign
+payees, shared premises or accounts, importers moving together, pass-through firms); where an arrangement takes a
+shape no check looks at (a ring of five, a director registered twice, a successor that starts before the last return,
+an underpayment settled without the invoice number, split invoices), it is missed. A flag is a question, not a
+finding, and no flag is not a clean bill. Per the pre-registration the checks are not tuned on these plants; any
+change will be reported as a second blind run with new plants and new seeds. One weakness of the test itself, noted by
+the planter: plant firms are added after the ordinary economy (so they carry the highest tax numbers) and only plant
+firms have e-invoices; no check reads either, but a learned model could.
+
 ## Check it works: `python -m tracelink.selfcheck`
 
 One command opens `data/demo.rl` read-only, tries a write (Relate refuses it), runs the nine checks and confirms
-that each planted case is caught, each lawful lookalike is left alone, nothing else fires, and every record a
+that each of the demo's own planted cases (a self-test, see above) is caught, each lawful lookalike is left alone, nothing else fires, and every record a
 finding cites is in the store. It prints the timings and ends with `ready` (exit code 0), or `NOT ready` and why.
 
 ```text
@@ -29,9 +71,9 @@ expected cases from there, after checking that the store's record counts match t
 (71,475 nodes, 152,791 links) gives 9/9 caught, 9/9 lookalikes left alone, no other flags, nine checks in about
 0.5 s.
 
-## Does it hold up in a bigger economy? 40 economies, 80,000 firms
+## Self-test at size: 40 economies, 80,000 firms
 
-The demo has 68 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
+A self-test (same authors wrote the plants and the checks), not evidence; the blind test above is the evidence. The demo has 68 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
 seasonal trade, misspelt names, directors who share a name, declared groups and foreign owners, firms at shared
 addresses, firms gone quiet), hides the same nine patterns and nine lawful lookalikes in each, loads each into
 Relate and runs the nine checks. The full run went on a private Kaggle CPU kernel (`python -m world.kaggle_sweep
@@ -40,8 +82,8 @@ push`, then `wait`); its output is `results/sweep.json` and the About page reads
 | | 40 economies, seeds 1–40 |
 |---|---|
 | firms scanned | 80,000 (2,000 each; ~70,800 nodes and ~150,700 links each) |
-| hidden patterns raised as cases | 360 of 360 |
-| lawful lookalikes flagged | 0 of 360 |
+| self-planted patterns raised as cases (self-test) | 360 of 360 |
+| self-planted lawful lookalikes flagged | none |
 | ordinary firms flagged | 0 |
 | firms on the worklist per economy | 16 of 2,000, every case with its records (2,280 cited in all) |
 | Relate, median per economy | load 24 s, derive links 11 s, nine checks 1.0 s |
@@ -49,14 +91,14 @@ push`, then `wait`); its output is `results/sweep.json` and the About page reads
 Timings are from a 4-core Kaggle machine running four economies at once. Try a small run here:
 `python -m world.sweep --seeds 1-3 --firms 2000 --out /tmp/sweep.json` (about 25 s an economy on one core).
 
-What this shows, and what it doesn't: the checks find what they were written for and do not misfire on ordinary,
+What this shows, and what it doesn't: the checks run at size and find what they were written for and do not misfire on ordinary,
 lawful records at this size. The background economy is made up and built lawful, so this is not a measured
 accuracy on real data. One gap is known: ordinary customers of one supplier who all use one customs agent at list
 price would be flagged by R3 (worked through in [docs/LIMITS.md](docs/LIMITS.md)).
 
 ## Would the usual audit pick have found them?
 
-Written down before the run. In each economy of the sweep, four ways a tax office often picks firms for audit
+Run on the self-test economies above, so it compares ways of picking on patterns the checks were written for; written down before the run. In each economy of the sweep, four ways a tax office often picks firms for audit
 without looking at linked records choose as many firms as the worklist holds (16 of 2,000). Each uses only one
 firm's own records. The returns in these worlds carry no amounts, so turnover and claims are read from the
 firm's own bank lines and customs entries.
@@ -70,14 +112,14 @@ firm's own bank lines and customs entries.
 
 The draws use their own seed (`usual-pick:<economy seed>`), never the world's. A hidden pattern counts as reached
 when the pick includes at least one of its firms. That is generous: auditing one firm on its own records does not
-show a link it left off its return. The result is counted next to the checks' 360 of 360.
+show a link it left off its return. The result is counted next to the checks' result on the same self-test.
 
 Result (the same Kaggle run, `results/sweep.json` → `summary.usualPick`; 640 firms picked by each way, 16 in each of 40
 economies):
 
 | Way of picking | Hidden patterns reached |
 |---|---|
-| Tracelink's nine checks | 360 of 360 |
+| Tracelink's nine checks (self-test) | all |
 | Largest turnover | 0 of 360 |
 | Largest refund or input-credit claims | 0 of 360 |
 | Sector rotation | 5 of 360 (all of the pattern's firms in 1) |

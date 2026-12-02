@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { GLOSSARY } from "../checks";
 import sweep from "../../../results/sweep.json";
 import measured from "../../../results/agent-measure.json";
+import blind from "../../../results/blind.json";
 
 const n = (x: number) => x.toLocaleString("en-GB");
 const ms = (s: number) => `${n(Math.round(s * 1000))} ms`;
@@ -14,6 +15,11 @@ export function AboutPage() {
         <p className="lede">
           Tracelink finds the links firms didn't declare, with the records to prove it. It reads one graph of who owns, directs, pays, invoices and
           imports for whom, runs nine relationship checks on it, and gives a tax officer a short list of questions worth asking.
+        </p>
+        <p>
+          <strong>Blind test:</strong> of {n(blind.summary.schemes)} schemes planted by an AI session that never saw the checks, the checks caught{" "}
+          {n(blind.summary.caught)} and questioned {n(blind.summary.lookalikesFlagged)} of {n(blind.summary.lookalikes)} lawful lookalikes;{" "}
+          <a href="#blind-h" onClick={(e) => { e.preventDefault(); document.getElementById("blind-h")?.scrollIntoView(); }}>every miss explained below</a>.
         </p>
       </div>
 
@@ -38,6 +44,8 @@ export function AboutPage() {
       </section>
 
       <Morning />
+
+      <Blind />
 
       <Payoff />
 
@@ -131,15 +139,80 @@ function Morning() {
   );
 }
 
+/** The blind test (docs/BLIND-TEST.md): plants written by a session that never saw the checks. Numbers from results/blind.json. */
+function Blind() {
+  const s = blind.summary;
+  const fams = Object.entries(s.families) as [keyof typeof blind.explained, (typeof s.families)["F1"]][];
+  const p = blind.predicted;
+  return (
+    <section className="card stack-sm" aria-labelledby="blind-h">
+      <h2 id="blind-h">The blind test: what the checks find when someone else plants the schemes</h2>
+      <p>
+        The demo's nine cases were planted by the people who wrote the checks, so finding them is only a self-test. For evidence, a separate AI
+        session that never saw the checks was given the world generator and ten arrangements a tax officer meets, each with a lawful lookalike,
+        in plain words. It planted each twice as a scheme and twice as a lookalike in {n(blind.seeds.length)} new economies of{" "}
+        {n(blind.firms)} firms. The rules and our predictions were committed first, the answer key was sealed, and the nine checks ran
+        unchanged.
+      </p>
+      <div className="card strip" role="list" aria-label="Blind test results">
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.caught)} of {n(s.schemes)}</span>
+          <span className="metric-label">schemes caught (we predicted {p.all[0]}–{p.all[1]})</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.lookalikesFlagged)} of {n(s.lookalikes)}</span>
+          <span className="metric-label">lawful lookalikes questioned, all one kind</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.ordinaryFlags)}</span>
+          <span className="metric-label">ordinary firms questioned</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.missed)} + {n(s.touched)}</span>
+          <span className="metric-label">schemes missed, plus {n(s.touched)} where a firm was flagged but not the link; why, below</span>
+        </div>
+      </div>
+      <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Blind test by kind of arrangement">
+        <table>
+          <caption className="sr-only">Blind test: schemes caught and lawful lookalikes questioned, by kind of arrangement, out of 10 each; "Lookalikes" counts lawful lookalikes questioned</caption>
+          <thead>
+            <tr>
+              <th scope="col">Arrangement</th>
+              <th scope="col" className="usual-how">What the checks do and do not look at</th>
+              <th scope="col" className="num">Caught</th>
+              <th scope="col" className="num">Lookalikes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {fams.map(([f, x]) => (
+              <tr key={f}>
+                <th scope="row">{x.name}<span className="usual-how-inline">{blind.explained[f]}</span></th>
+                <td className="usual-how">{blind.explained[f]}</td>
+                <td className="num">{x.caught} of {x.schemes}</td>
+                <td className="num">{x.lookalikesFlagged} of {x.lookalikes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted">
+        Where a check looks, it finds the arrangement even when someone else built it; where an arrangement takes a shape no check looks at, it
+        is missed, so no flag is not a clean bill. The checks are not tuned on these plants; any change will be a second blind run with new
+        plants. Rules and predictions: <span className="mono">docs/BLIND-TEST.md</span>; result: <span className="mono">results/blind.json</span>.
+      </p>
+    </section>
+  );
+}
+
 /** The same nine checks on many bigger made-up economies: what they catch and what they leave alone. Numbers from results/sweep.json. */
 function Payoff() {
   const s = sweep.summary;
   const firmsPerWorld = sweep.config.firms;
   return (
     <section className="card stack-sm" aria-labelledby="payoff-h">
-      <h2 id="payoff-h">Does it hold up in a bigger economy?</h2>
+      <h2 id="payoff-h">Self-test at size: does it run in a bigger economy?</h2>
       <p>
-        The demo has {n(68)} firms. To test the checks at size, the same script wrote {n(s.worlds)} economies of {n(firmsPerWorld)} firms each,
+        A self-test, not evidence: the same authors wrote these plants and the checks. The demo has {n(68)} firms. To test the checks at size, the same script wrote {n(s.worlds)} economies of {n(firmsPerWorld)} firms each,
         with different seeds. Each hides the same nine patterns among ordinary trade: seasonal sales, misspelt names, directors who share a
         name, declared groups and foreign owners, firms at shared addresses, firms gone quiet. Each also holds nine lookalikes: firms that
         look linked but are lawful.
@@ -151,7 +224,7 @@ function Payoff() {
         </div>
         <div className="metric" role="listitem">
           <span className="metric-value">{n(s.caught)} of {n(s.planted)}</span>
-          <span className="metric-label">hidden patterns raised as cases</span>
+          <span className="metric-label">self-planted patterns raised as cases (self-test)</span>
         </div>
         <div className="metric" role="listitem">
           <span className="metric-value">{n(s.lookalikesFlagged + s.otherFlags)}</span>
@@ -169,7 +242,7 @@ function Payoff() {
         {ms(s.checksS.median)} (median, on a Kaggle machine running four economies at once).
       </p>
       <p className="small muted">
-        What this shows: the checks find what they were written for and do not misfire on ordinary, lawful records at this size. It is not a
+        What this shows: the checks run at this size and find what they were written for and do not misfire on ordinary, lawful records at this size. It is not a
         measured accuracy on real data; the background economy is made up, and one known gap remains (ordinary customers of one supplier who
         all use one customs agent at list price would be flagged). Run it yourself: <span className="mono">python -m world.sweep --seeds 1-3</span>.
       </p>
@@ -192,7 +265,7 @@ function UsualPick() {
     <section className="card stack-sm" aria-labelledby="usual-h">
       <h2 id="usual-h">Compared with the usual audit pick</h2>
       <p>
-        Would a tax office have found these firms without joining the records? In each of the {n(s.worlds)} economies, four common ways of
+        On the self-test economies above: would a tax office have found these firms without joining the records? In each of the {n(s.worlds)} economies, four common ways of
         choosing firms for audit each picked {n(perWorld)} firms, as many as the worklist holds. Each looks at one firm's own records only. A
         hidden pattern counts as reached if the pick includes any one of its firms, which is generous: auditing one firm on its own books does
         not show a link it left off its return.
@@ -211,7 +284,7 @@ function UsualPick() {
             <tr>
               <th scope="row">Tracelink's nine checks<span className="usual-how-inline">firms linked by records they did not declare</span></th>
               <td className="usual-how">firms linked by records they did not declare</td>
-              <td className="num"><strong>{n(s.caught)} of {n(s.planted)}</strong></td>
+              <td className="num"><strong>all (self-test)</strong></td>
             </tr>
             {rows.map((r) => (
               <tr key={r.label}>

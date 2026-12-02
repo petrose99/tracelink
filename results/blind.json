@@ -1,0 +1,2483 @@
+{
+ "schema": "tracelink.blind/1",
+ "seeds": [
+  201,
+  202,
+  203,
+  204,
+  205
+ ],
+ "firms": 2000,
+ "keySha256": "53a5bf81df23e0ecfd7b084fcd33a3dc338ad55d26a6acacb090c4c4843b6662",
+ "planter": "world/blind/plants_a.py",
+ "summary": {
+  "schemes": 100,
+  "caught": 55,
+  "touched": 2,
+  "missed": 43,
+  "lookalikes": 100,
+  "lookalikesFlagged": 9,
+  "lookalikesTouched": 0,
+  "ordinaryFlags": 0,
+  "demoCaught": 45,
+  "demoOf": 45,
+  "demoLookalikesFlagged": 0,
+  "families": {
+   "F1": {
+    "name": "Foreign owner, undeclared",
+    "schemes": 10,
+    "caught": 4,
+    "touched": 1,
+    "missed": 5,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R1",
+     "R2"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F2": {
+    "name": "Common control, undeclared",
+    "schemes": 10,
+    "caught": 7,
+    "touched": 0,
+    "missed": 3,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R4"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F3": {
+    "name": "Fees to a related party abroad",
+    "schemes": 10,
+    "caught": 10,
+    "touched": 0,
+    "missed": 0,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R1"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F4": {
+    "name": "Shared premises or bank account",
+    "schemes": 10,
+    "caught": 10,
+    "touched": 0,
+    "missed": 0,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R5"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F5": {
+    "name": "Money going round",
+    "schemes": 10,
+    "caught": 3,
+    "touched": 0,
+    "missed": 7,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R6"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F6": {
+    "name": "Through a firm and out again",
+    "schemes": 10,
+    "caught": 7,
+    "touched": 0,
+    "missed": 3,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R7"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F7": {
+    "name": "Successor firm",
+    "schemes": 10,
+    "caught": 2,
+    "touched": 0,
+    "missed": 8,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R8"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F8": {
+    "name": "Customs value below what was paid",
+    "schemes": 10,
+    "caught": 2,
+    "touched": 1,
+    "missed": 7,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R9"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F9": {
+    "name": "Importers moving together",
+    "schemes": 10,
+    "caught": 10,
+    "touched": 0,
+    "missed": 0,
+    "lookalikes": 10,
+    "lookalikesFlagged": 9,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R3"
+    ],
+    "checksFlaggingLookalikes": [
+     "R3"
+    ]
+   },
+   "F10": {
+    "name": "Split invoices",
+    "schemes": 10,
+    "caught": 0,
+    "touched": 0,
+    "missed": 10,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [],
+    "checksFlaggingLookalikes": []
+   }
+  },
+  "perCheck": {
+   "R1": {
+    "schemes": 13,
+    "lookalikes": 0
+   },
+   "R2": {
+    "schemes": 1,
+    "lookalikes": 0
+   },
+   "R3": {
+    "schemes": 10,
+    "lookalikes": 9
+   },
+   "R4": {
+    "schemes": 7,
+    "lookalikes": 0
+   },
+   "R5": {
+    "schemes": 10,
+    "lookalikes": 0
+   },
+   "R6": {
+    "schemes": 3,
+    "lookalikes": 0
+   },
+   "R7": {
+    "schemes": 7,
+    "lookalikes": 0
+   },
+   "R8": {
+    "schemes": 2,
+    "lookalikes": 0
+   },
+   "R9": {
+    "schemes": 2,
+    "lookalikes": 0
+   }
+  }
+ },
+ "worlds": [
+  {
+   "seed": 201,
+   "results": 29,
+   "checksMs": 684,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 202,
+   "results": 32,
+   "checksMs": 616,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 203,
+   "results": 34,
+   "checksMs": 548,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 204,
+   "results": 30,
+   "checksMs": 647,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 205,
+   "results": 27,
+   "checksMs": 671,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  }
+ ],
+ "plants": [
+  {
+   "seed": 201,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Tilbury Supply Ltd owns 49% of the firm and charges it fees; the CIT return names no related party."
+  },
+  {
+   "seed": 201,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "Quenby Machinery SA owns 60% of both firms and sells it goods and charges fees; the CIT return names no related party."
+  },
+  {
+   "seed": 201,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Ingram Industries Inc owns 100% of both firms and sells it goods and charges fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 201,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Denholm Supply Inc owns 100% of the firm and charges it fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 201,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 201,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms (registered under slightly different spellings); they trade with each other and declare no related party."
+  },
+  {
+   "seed": 201,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the firms share a director but never trade with each other."
+  },
+  {
+   "seed": 201,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms; they trade with each other and declare each other as related."
+  },
+  {
+   "seed": 201,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly directed firms pay large fees to Castell Consulting SA, whose bank account their director also holds."
+  },
+  {
+   "seed": 201,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly owned firms pay large fees to Tilbury Consulting SA, which sends part of the money back to their owner's account."
+  },
+  {
+   "seed": 201,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "unrelated firms pay Norcross Software Co, a genuine foreign provider, ordinary fees reported on WHT."
+  },
+  {
+   "seed": 201,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Ingram Software Ltd holds a stake in each payer, charges fees, and is declared as related on every CIT return."
+  },
+  {
+   "seed": 201,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "unrelated-looking firms registered at the same address trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 201,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "firms at the same address sharing one bank account trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 201,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms in separate units of one building trade with each other in the ordinary way."
+  },
+  {
+   "seed": 201,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms registered at a known shared office park or agent's office trade with each other in the ordinary way."
+  },
+  {
+   "seed": 201,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 4 local firms and back to the first, 3 times, one leg routed through a foreign party."
+  },
+  {
+   "seed": 201,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "money passes round a ring of 3 local firms and back to the first, 2 times."
+  },
+  {
+   "seed": 201,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 3 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 201,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 4 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 201,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money from abroad goes straight back out abroad within days through two new local firms that keeps almost nothing."
+  },
+  {
+   "seed": 201,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 201,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a buying agent takes a foreign buyer's money and pays local producers, keeping a normal commission."
+  },
+  {
+   "seed": 201,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a freight forwarder takes foreign customers' freight money and pays the shipping lines, keeping a normal commission."
+  },
+  {
+   "seed": 201,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same bank account carries on its trade with the same customers."
+  },
+  {
+   "seed": 201,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same premises and bank account carries on its trade with the same customers."
+  },
+  {
+   "seed": 201,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director starts up."
+  },
+  {
+   "seed": 201,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director at the same premises starts up."
+  },
+  {
+   "seed": 201,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to Brightwater Machinery Inc, another foreign party."
+  },
+  {
+   "seed": 201,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to the supplier separately."
+  },
+  {
+   "seed": 201,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 201,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 201,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days, and one of them pays for all."
+  },
+  {
+   "seed": 201,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days."
+  },
+  {
+   "seed": 201,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 201,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 201,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 202,000 XTS is billed and paid as many records each just under 10,000 XTS within 23 days, spread across the seller's sister firms."
+  },
+  {
+   "seed": 201,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 205,000 XTS is billed and paid as many records each just under 10,000 XTS within 19 days, paid from the buyer's sister firms."
+  },
+  {
+   "seed": 201,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 498,000 XTS in 12 monthly instalments."
+  },
+  {
+   "seed": 201,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 896,000 XTS in 10 monthly instalments."
+  },
+  {
+   "seed": 202,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "touched",
+   "checks": [],
+   "note": "Tilbury Trading Inc owns 75% of both firms and sells it goods and charges fees; the CIT return names no related party."
+  },
+  {
+   "seed": 202,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Alvarez Supply Co owns 75% of the firm and charges it fees; the CIT return names no related party."
+  },
+  {
+   "seed": 202,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Bertrand Industries GmbH owns 30% of both firms and sells it goods; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 202,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Millbank Trading GmbH owns 49% of the firm and sells it goods; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 202,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 202,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms (registered under slightly different spellings); they trade with each other and declare no related party."
+  },
+  {
+   "seed": 202,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms; they trade with each other and declare each other as related."
+  },
+  {
+   "seed": 202,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the firms share a director but never trade with each other."
+  },
+  {
+   "seed": 202,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly owned firms pay large fees to Wexford Software Co, which sends part of the money back to their owner's account."
+  },
+  {
+   "seed": 202,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "Rothwell Software Inc holds a registered stake in each payer and takes large fees, reported only as an ordinary WHT payee."
+  },
+  {
+   "seed": 202,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Tilbury Consulting SA holds a stake in each payer, charges fees, and is declared as related on every CIT return."
+  },
+  {
+   "seed": 202,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "unrelated firms pay Langford Consulting SA, a genuine foreign provider, ordinary fees reported on WHT."
+  },
+  {
+   "seed": 202,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "unrelated-looking firms registered at the same address trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 202,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "firms at the same address sharing one bank account trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 202,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms in separate units of one building trade with each other in the ordinary way."
+  },
+  {
+   "seed": 202,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms registered at a known shared office park or agent's office trade with each other in the ordinary way."
+  },
+  {
+   "seed": 202,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 4 local firms and back to the first, 5 times."
+  },
+  {
+   "seed": 202,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 5 local firms and back to the first, 3 times."
+  },
+  {
+   "seed": 202,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 4 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 202,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 4 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 202,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 202,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 202,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a buying agent takes a foreign buyer's money and pays local producers, keeping a normal commission."
+  },
+  {
+   "seed": 202,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a freight forwarder takes foreign customers' freight money and pays the shipping lines, keeping a normal commission."
+  },
+  {
+   "seed": 202,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same bank account carries on its trade with the same customers."
+  },
+  {
+   "seed": 202,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same premises carries on its trade with the same customers."
+  },
+  {
+   "seed": 202,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same premises starts up."
+  },
+  {
+   "seed": 202,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director starts up."
+  },
+  {
+   "seed": 202,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to the supplier separately."
+  },
+  {
+   "seed": 202,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "the importer declares well below what it pays the supplier for each consignment."
+  },
+  {
+   "seed": 202,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 202,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 202,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days, and one of them pays for all."
+  },
+  {
+   "seed": 202,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days."
+  },
+  {
+   "seed": 202,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 202,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 202,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 370,000 XTS is billed and paid as many records each just under 10,000 XTS within 11 days, paid from the buyer's sister firms."
+  },
+  {
+   "seed": 202,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 711,000 XTS is billed and paid as many records each just under 50,000 XTS within 10 days."
+  },
+  {
+   "seed": 202,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 232,000 XTS in 6 monthly instalments."
+  },
+  {
+   "seed": 202,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 630,000 XTS in 6 monthly instalments."
+  },
+  {
+   "seed": 203,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Bertrand Supply Co owns 100% of the firm and charges it fees; the CIT return names no related party."
+  },
+  {
+   "seed": 203,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "Ashcombe Supply Co owns 75% of both firms and sells it goods and charges fees; the CIT return names no related party."
+  },
+  {
+   "seed": 203,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Hollis Machinery GmbH owns 20% of the firm and sells it goods and charges fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 203,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Garrick Industries Ltd owns 100% of the firm and charges it fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 203,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms (registered under slightly different spellings); they trade with each other and declare no related party."
+  },
+  {
+   "seed": 203,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 203,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the firms share a director but never trade with each other."
+  },
+  {
+   "seed": 203,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms; they trade with each other and declare each other as related."
+  },
+  {
+   "seed": 203,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "Radley Software Group holds a registered stake in each payer and takes large fees, reported only as an ordinary WHT payee."
+  },
+  {
+   "seed": 203,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly owned firms pay large fees to Newbury Software SA, which sends part of the money back to their owner's account."
+  },
+  {
+   "seed": 203,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "unrelated firms pay Orwell Consulting Inc, a genuine foreign provider, ordinary fees reported on WHT."
+  },
+  {
+   "seed": 203,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Delacroix Software Ltd holds a stake in each payer, charges fees, and is declared as related on every CIT return."
+  },
+  {
+   "seed": 203,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "firms at the same address sharing one bank account trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 203,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "unrelated-looking firms registered at the same address trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 203,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms in separate units of one building trade with each other in the ordinary way."
+  },
+  {
+   "seed": 203,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms registered at a known shared office park or agent's office trade with each other in the ordinary way."
+  },
+  {
+   "seed": 203,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 5 local firms and back to the first, 2 times."
+  },
+  {
+   "seed": 203,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "money passes round a ring of 3 local firms and back to the first, 5 times."
+  },
+  {
+   "seed": 203,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 3 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 203,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 4 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 203,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 203,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money from abroad goes straight back out abroad within days through two new local firms that keeps almost nothing."
+  },
+  {
+   "seed": 203,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a freight forwarder takes foreign customers' freight money and pays the shipping lines, keeping a normal commission."
+  },
+  {
+   "seed": 203,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a travel agent takes local customers' bookings and pays hotels and airlines abroad, keeping a normal commission."
+  },
+  {
+   "seed": 203,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same director at the same premises carries on its trade with the same customers."
+  },
+  {
+   "seed": 203,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same premises carries on its trade with the same customers."
+  },
+  {
+   "seed": 203,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same premises starts up."
+  },
+  {
+   "seed": 203,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director at the same premises starts up."
+  },
+  {
+   "seed": 203,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "touched",
+   "checks": [],
+   "note": "the importer declares well below what it pays the supplier for each consignment."
+  },
+  {
+   "seed": 203,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to the supplier separately."
+  },
+  {
+   "seed": 203,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value because of bank charges and exchange rates."
+  },
+  {
+   "seed": 203,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 203,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days."
+  },
+  {
+   "seed": 203,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days, and one of them pays for all."
+  },
+  {
+   "seed": 203,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 203,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 203,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 150,000 XTS is billed and paid as many records each just under 10,000 XTS within 18 days, spread across the seller's sister firms."
+  },
+  {
+   "seed": 203,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 949,000 XTS is billed and paid as many records each just under 50,000 XTS within 3 days."
+  },
+  {
+   "seed": 203,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 326,000 XTS in 12 monthly instalments."
+  },
+  {
+   "seed": 203,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 732,000 XTS in 4 monthly instalments."
+  },
+  {
+   "seed": 204,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Yardley Industries SA owns 49% of the firm and charges it fees; the CIT return names no related party."
+  },
+  {
+   "seed": 204,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "Kingsley Industries Group owns 25% of both firms and charges it fees; the CIT return names no related party."
+  },
+  {
+   "seed": 204,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Fenwick Machinery Ltd owns 49% of the firm and charges it fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 204,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Eriksen Supply SA owns 60% of both firms and sells it goods and charges fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 204,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 204,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 204,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms; they trade with each other and declare each other as related."
+  },
+  {
+   "seed": 204,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the firms share a director but never trade with each other."
+  },
+  {
+   "seed": 204,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly owned firms pay large fees to Halstead Software Ltd, which sends part of the money back to their owner's account."
+  },
+  {
+   "seed": 204,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly directed firms pay large fees to Carrow Software Group, whose bank account their director also holds."
+  },
+  {
+   "seed": 204,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Rothwell Consulting Ltd holds a stake in each payer, charges fees, and is declared as related on every CIT return."
+  },
+  {
+   "seed": 204,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "unrelated firms pay Aldren Software SA, a genuine foreign provider, ordinary fees reported on WHT."
+  },
+  {
+   "seed": 204,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "firms that share one bank account trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 204,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "firms at the same address sharing one bank account trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 204,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms registered at a known shared office park or agent's office trade with each other in the ordinary way."
+  },
+  {
+   "seed": 204,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms in separate units of one building trade with each other in the ordinary way."
+  },
+  {
+   "seed": 204,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 5 local firms and back to the first, 5 times."
+  },
+  {
+   "seed": 204,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 5 local firms and back to the first, 5 times."
+  },
+  {
+   "seed": 204,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 3 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 204,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 3 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 204,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 204,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money from abroad goes straight back out abroad within days through two new local firms that keeps almost nothing."
+  },
+  {
+   "seed": 204,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a buying agent takes a foreign buyer's money and pays local producers, keeping a normal commission."
+  },
+  {
+   "seed": 204,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a travel agent takes local customers' bookings and pays hotels and airlines abroad, keeping a normal commission."
+  },
+  {
+   "seed": 204,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same director at the same premises carries on its trade with the same customers."
+  },
+  {
+   "seed": 204,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same premises carries on its trade with the same customers."
+  },
+  {
+   "seed": 204,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director at the same premises starts up."
+  },
+  {
+   "seed": 204,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director starts up."
+  },
+  {
+   "seed": 204,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to the supplier separately."
+  },
+  {
+   "seed": 204,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to Dorrance Consulting Ltd, another foreign party."
+  },
+  {
+   "seed": 204,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 204,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 204,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days."
+  },
+  {
+   "seed": 204,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days, and one of them pays for all."
+  },
+  {
+   "seed": 204,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 204,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 204,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 369,000 XTS is billed and paid as many records each just under 10,000 XTS within 8 days."
+  },
+  {
+   "seed": 204,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 1,404,000 XTS is billed and paid as many records each just under 50,000 XTS within 16 days, spread across the seller's sister firms."
+  },
+  {
+   "seed": 204,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 290,000 XTS in 6 monthly instalments."
+  },
+  {
+   "seed": 204,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 245,000 XTS in 6 monthly instalments."
+  },
+  {
+   "seed": 205,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Tilbury Trading Ltd owns 25% of the firm and sells it goods; the CIT return names no related party."
+  },
+  {
+   "seed": 205,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Westcott Supply Group owns 30% of the firm and charges it fees; the CIT return names no related party."
+  },
+  {
+   "seed": 205,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Carrow Supply Inc owns 100% of the firm and charges it fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 205,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Quenby Machinery Group owns 51% of the firm and charges it fees; the owner is declared as related on the CIT return."
+  },
+  {
+   "seed": 205,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 205,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "one person directs or owns the firms; they trade with each other and declare no related party."
+  },
+  {
+   "seed": 205,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the firms share a director but never trade with each other."
+  },
+  {
+   "seed": 205,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "one person directs or owns the firms; they trade with each other and declare each other as related."
+  },
+  {
+   "seed": 205,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "commonly directed firms pay large fees to Delacroix Consulting SA, whose bank account their director also holds."
+  },
+  {
+   "seed": 205,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "Thorne Software SA holds a registered stake in each payer and takes large fees, reported only as an ordinary WHT payee."
+  },
+  {
+   "seed": 205,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Rothwell Consulting Ltd holds a stake in each payer, charges fees, and is declared as related on every CIT return."
+  },
+  {
+   "seed": 205,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "unrelated firms pay Carrow Consulting Ltd, a genuine foreign provider, ordinary fees reported on WHT."
+  },
+  {
+   "seed": 205,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "unrelated-looking firms registered at the same address trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 205,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "firms that share one bank account trade heavily with each other and declare nothing."
+  },
+  {
+   "seed": 205,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms in separate units of one building trade with each other in the ordinary way."
+  },
+  {
+   "seed": 205,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "firms registered at a known shared office park or agent's office trade with each other in the ordinary way."
+  },
+  {
+   "seed": 205,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "money passes round a ring of 3 local firms and back to the first, 2 times."
+  },
+  {
+   "seed": 205,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "money passes round a ring of 3 local firms and back to the first, 5 times, one leg routed through a foreign party."
+  },
+  {
+   "seed": 205,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 3 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 205,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "an ordinary supply chain of 4 firms: each pays its supplier and the money never comes back."
+  },
+  {
+   "seed": 205,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 205,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "money from abroad goes straight back out abroad within days through a new local firm that keeps almost nothing."
+  },
+  {
+   "seed": 205,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a freight forwarder takes foreign customers' freight money and pays the shipping lines, keeping a normal commission."
+  },
+  {
+   "seed": 205,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a travel agent takes local customers' bookings and pays hotels and airlines abroad, keeping a normal commission."
+  },
+  {
+   "seed": 205,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same bank account carries on its trade with the same customers."
+  },
+  {
+   "seed": 205,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm stops filing with tax unpaid and a new firm with the same director at the same premises carries on its trade with the same customers."
+  },
+  {
+   "seed": 205,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director starts up."
+  },
+  {
+   "seed": 205,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a firm closes with its tax paid and, months later, a new firm with the same director at the same premises starts up."
+  },
+  {
+   "seed": 205,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer declares well below the price and pays the balance to the supplier separately."
+  },
+  {
+   "seed": 205,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "the importer declares well below what it pays the supplier for each consignment."
+  },
+  {
+   "seed": 205,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value plus separately invoiced freight to a shipping company."
+  },
+  {
+   "seed": 205,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "the importer pays a little above customs value because of bank charges and exchange rates."
+  },
+  {
+   "seed": 205,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days, and one of them pays for all."
+  },
+  {
+   "seed": 205,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "importers registered within weeks of each other clear the same goods from the same supplier through the same agent at the same price, on the same days."
+  },
+  {
+   "seed": 205,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 205,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "established, unrelated customers of one popular supplier use the same agent and pay its list price at their own times."
+  },
+  {
+   "seed": 205,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 1,559,000 XTS is billed and paid as many records each just under 50,000 XTS within 18 days, paid from the buyer's sister firms."
+  },
+  {
+   "seed": 205,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a sale of about 1,141,000 XTS is billed and paid as many records each just under 50,000 XTS within 19 days."
+  },
+  {
+   "seed": 205,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 476,000 XTS in 6 monthly instalments."
+  },
+  {
+   "seed": 205,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "a customer pays one ordinary bill of 853,000 XTS in 3 monthly instalments."
+  }
+ ],
+ "predicted": {
+  "F1": [
+   4,
+   9,
+   0,
+   2
+  ],
+  "F2": [
+   6,
+   10,
+   0,
+   2
+  ],
+  "F3": [
+   2,
+   7,
+   0,
+   2
+  ],
+  "F4": [
+   5,
+   9,
+   1,
+   7
+  ],
+  "F5": [
+   3,
+   7,
+   1,
+   6
+  ],
+  "F6": [
+   4,
+   8,
+   1,
+   6
+  ],
+  "F7": [
+   5,
+   9,
+   0,
+   2
+  ],
+  "F8": [
+   3,
+   8,
+   0,
+   5
+  ],
+  "F9": [
+   4,
+   8,
+   3,
+   8
+  ],
+  "F10": [
+   0,
+   3,
+   0,
+   1
+  ],
+  "all": [
+   40,
+   75,
+   6,
+   40
+  ],
+  "ordinary": [
+   0,
+   5
+  ]
+ },
+ "explained": {
+  "F1": "R2 only looks at a foreign owner that ships goods in through customs. An owner that takes its money as fees, with no goods, is not looked at; R1 needs two local firms paying the same foreign party.",
+  "F2": "The checks join people by their register record. When the same director is registered twice under slightly different spellings, the two records are two people to the checks, so the common control is not seen.",
+  "F3": "All ten caught: R1 sees several firms paying one foreign party that none declares related.",
+  "F4": "All ten caught: R5 sees firms at one address or on one account trading with each other.",
+  "F5": "R6 only follows rings of exactly three local firms. Rings of four or five, or a ring with one leg through a foreign party, are not followed.",
+  "F6": "R7 looks at one firm's money in and out. When the money passes through two new local firms in turn, each looks like it keeps a normal share.",
+  "F7": "R8 only looks at a new firm registered after the old firm's last return was filed. Most successors here were registered before that last return went in; a few left less unpaid tax than the 100,000 XTS floor.",
+  "F8": "R9 matches a payment to an import by the invoice number quoted on it. A balance paid separately without the invoice number, or paid to a different foreign party, is not matched.",
+  "F9": "All ten caught, and 9 of 10 lawful lookalikes flagged too: unrelated customers of one supplier using one agent at its list price look the same to R3. This is the gap already written up in docs/LIMITS.md; the officer has to ask.",
+  "F10": "No check is written for split invoices or payments; none was caught, as predicted."
+ }
+}
