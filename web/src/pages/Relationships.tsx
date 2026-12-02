@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  createView, deleteView, listViews, loadDrawing, loadNodeInfo, loadRelationships, openView,
+  createView, deleteView, listViews, loadCase, loadDrawing, loadNodeInfo, loadRelationships, openView,
   type CaseRelationships, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNode, type GraphAnswer,
   type CypherAnswer, type RelGroup, type RelQuestion, type SavedView, type ViewSummary,
 } from "../data";
@@ -157,20 +157,37 @@ function stylesOf(v: SavedView): StyleRules {
  * copy. */
 /** The graph page (#/graph): one firm's drawing to start from, with search and the Cypher box on top. Every dot, line and
  * query answer comes from the Relate store through the server's read-only connection. */
-export function GraphExplorer({ seed }: { seed: string }) {
+export function GraphExplorer({ seed, finding }: { seed: string; finding?: { caseRef: string; check: string } | null }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
+  // From a case page's "Run it in the Cypher box": the finding's own query, put in the box (not run).
+  const [fill0, setFill0] = useState<{ text: string; words: string } | null>(null);
+  const fCase = finding?.caseRef, fCheck = finding?.check;
   useEffect(() => {
     setD(null);
     let live = true;
     loadDrawing(seed).then((x) => live && setD(x));
     return () => { live = false; };
   }, [seed]);
+  useEffect(() => {
+    setFill0(null);
+    if (!fCase || !fCheck) return;
+    let live = true;
+    loadCase(fCase).then((c) => {
+      const h = c.hits.find((x) => x.id === fCheck);
+      if (live) setFill0(h?.cypher ? { text: h.cypher.run, words: `${fCheck} on ${fCase.split("+").join(" + ")}: the check's own query from ${h.cypher.file}, narrowed to this finding. Press Run or Ctrl+Enter to run it on Relate.` } : null);
+    }).catch(() => live && setFill0(null));
+    return () => { live = false; };
+  }, [fCase, fCheck]);
   if (d === null) return <p className="muted" role="status">Reading the graph from Relate…</p>;
   if (d.state !== "ok") return <p className="muted">The graph did not answer ({d.state === "error" ? d.message : d.state}). Is <code>python server.py</code> running?</p>;
-  return <DrawingBlock d={d.data} cypher startWith="cypher" />;
+  return <DrawingBlock d={d.data} cypher startWith="cypher" fill0={fill0} />;
 }
 
-function DrawingBlock({ d: caseBase, cypher = false, startWith = "search" }: { d: Drawing; cypher?: boolean; startWith?: "search" | "cypher" }) {
+function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null }: {
+  d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
+  /** Text to put in the Cypher box when the page opens (a finding's query from the case page). */
+  fill0?: { text: string; words: string } | null;
+}) {
   // cypher: the graph page's Cypher box (read-only). The case page never passes it.
   const withCypher = cypher && caseBase.mode === "demo";
   const [ask, setAsk] = useState<"search" | "cypher">(startWith);
@@ -180,6 +197,11 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search" }: { d
   // "Show the query": the read query behind the last click (search pick, expand, Expand by, a source's Show, a path).
   const [behind, setBehind] = useState<{ text: string; what: string } | null>(null);
   const [fillQ, setFillQ] = useState<{ text: string; words: string; n: number } | null>(null);
+  useEffect(() => {
+    if (!fill0) return;
+    setAsk("cypher");
+    setFillQ((f) => ({ ...fill0, n: (f?.n ?? 0) + 1 }));
+  }, [fill0]);
   const showQuery = () => {
     if (!behind) return;
     setAsk("cypher");

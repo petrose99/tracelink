@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { LANES, LEVERS, REL_ASK, REL_ORDER, type RelId } from "../checks";
 import { LeverBadge, Term } from "../components";
-import { FIRM_REF, loadCase, type CaseFile, type Hit, type Meta, type ProofRef, type RelCheck } from "../data";
+import { FIRM_REF, loadCase, type CaseFile, type Hit, type HitCypher, type Meta, type ProofRef, type RelCheck } from "../data";
 import { REL_STATUS, relNamesOf } from "./Worklist";
 import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
@@ -99,7 +99,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           {isGroup && <MembersCard c={c} />}
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (
-            <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} />
+            <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} caseRef={c.ref} />
           ))}
           {!isGroup && noFlag.length > 0 && (
             <section className="card stack-sm" aria-labelledby="nf-h">
@@ -122,7 +122,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
 }
 
 /** A fired relationship check: what it asks, what the records show, and the records themselves. */
-function RelHitCard({ h, name, rc }: { h: Hit; name: string; rc?: RelCheck }) {
+function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCheck; caseRef: string }) {
   return (
     <article className="card hit" id={`card-${h.id}`} tabIndex={-1} aria-labelledby={`hit-${h.id}`}>
       <div className="hit-head">
@@ -141,8 +141,32 @@ function RelHitCard({ h, name, rc }: { h: Hit; name: string; rc?: RelCheck }) {
         {rc?.ruleOut?.length ? (<><dt>Rule out first</dt><dd>{rc.ruleOut.join("; ")}</dd></>) : null}
       </dl>
       <ProofTable h={h} />
+      {h.cypher && <ShowCypher id={h.id} cy={h.cypher} caseRef={caseRef} />}
       <OutcomeBlock kind="check" subject={h.id} what={`${h.id} ${name}`} />
     </article>
+  );
+}
+
+/** "Show the Cypher": the Relate query behind this finding, as the check file holds it, with its params; and a link
+ * that opens the Graph page with the same query narrowed to this finding in the Cypher box, ready to run. */
+function ShowCypher({ id, cy, caseRef }: { id: string; cy: HitCypher; caseRef: string }) {
+  const params = Object.entries(cy.params)
+    .map(([k, v]) => "$" + k + " = " + (typeof v === "string" ? `'${v}'` : v.toLocaleString("en"))).join(" · ");
+  const href = `#/graph?from=${encodeURIComponent(caseRef.split("+")[0])}&case=${encodeURIComponent(caseRef)}&check=${id}`;
+  return (
+    <details className="hit-more">
+      <summary>Show the Cypher</summary>
+      <div className="stack-sm">
+        <p className="small">
+          This finding is one row of <span className="mono">{cy.file}</span>, run on the Relate store with {params}.
+        </p>
+        <pre className="rel-cypher-code" tabIndex={0} aria-label={`Cypher of ${id}`}>{cy.text}</pre>
+        <p className="small row">
+          <a className="btn" href={href}>Run it in the Cypher box</a>
+          <span className="muted">The same query with the values written in, narrowed to this finding.</span>
+        </p>
+      </div>
+    </details>
   );
 }
 

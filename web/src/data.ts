@@ -75,6 +75,16 @@ export interface Hit {
   calc: string | null;
   refsTotal: number;
   refs: ProofRef[];
+  /** "Show the Cypher": the check file as written, its params, and the same query narrowed to this finding with the
+   * params written in (runs as typed in the Cypher box or the relate CLI). */
+  cypher?: HitCypher;
+}
+
+export interface HitCypher {
+  file: string;
+  text: string;
+  params: Record<string, string | number>;
+  run: string;
 }
 
 export interface CaseFile {

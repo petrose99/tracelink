@@ -184,3 +184,26 @@ def test_store_unchanged_and_no_answer_key(site):
         assert "lookalike" not in body and "planted" not in body
         assert not any(p["note"].lower() in body for p in planted)
     assert store.read_bytes() == before
+
+
+def test_show_the_cypher_reruns_each_finding(site):
+    """4h: every finding on every case carries its check's Cypher; the runnable text goes through the Cypher box
+    (filter + read-only connection) and answers exactly that finding's row: same members, value, why and refs."""
+    base, _, _ = site
+    rows = json.loads(urllib.request.urlopen(base + "/data/worklist.json").read())
+    seen = 0
+    for r in rows:
+        c = json.loads(urllib.request.urlopen(base + "/data/cases/" + r["ref"] + ".json").read())
+        for h in c["hits"]:
+            cy = h["cypher"]
+            assert cy["file"] == f"checks/{h['id']}.cypher" and "$" in cy["text"] and "$" not in cy["run"]
+            assert set(cy["params"]) >= {"from", "to", "floor"}
+            code, a = cypher(base, cy["run"])
+            assert code == 200 and a["table"] and a["columns"] == ["members", "value", "why", "refs"], a
+            assert len(a["rows"]) == 1
+            members, value, why, refs = a["rows"][0]
+            assert round(float(value), 2) == h["value"]
+            assert h["claim"].endswith(": " + ", ".join(sorted(members)))
+            assert len(set(x for x in refs if x)) == h["refsTotal"]
+            seen += 1
+    assert seen >= 9

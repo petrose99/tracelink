@@ -19,7 +19,7 @@ const meta = await (await fetch(`${base}/data/meta.json`)).json();
 const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
-const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
@@ -47,6 +47,12 @@ for (const width of [1440, 390]) {
       graph: document.querySelector("#graph-h")?.parentElement?.innerText?.slice(0, 120).replace(/\s+/g, " "),
       worklistRows: document.querySelectorAll("a[href^='#/case/']").length,
     }));
+    // 4h: open every "Show the Cypher" so axe and the screenshot see the query text and the Run link.
+    info.showCypher = await page.evaluate(() => {
+      const ds = [...document.querySelectorAll("details.hit-more")].filter((d) => d.querySelector("summary")?.textContent === "Show the Cypher");
+      ds.forEach((d) => { d.open = true; });
+      return ds.length;
+    });
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {
       // @ts-ignore
@@ -63,7 +69,19 @@ for (const width of [1440, 390]) {
       await page.waitForTimeout(2000);
       info.cypher = await page.evaluate(() => document.querySelector(".rel-query")?.innerText?.slice(-200).replace(/\s+/g, " "));
     }
-    if (["worklist", "checks", "graph", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
+    if (name === "graph-finding") {
+      // The finding's query is already in the box (put there from the case page's link); run it as it stands.
+      info.filled = await page.evaluate(() => document.querySelector(".rel-cypher-text")?.value?.includes("all(m IN ['NV-T-047', 'NV-T-048']"));
+      if (!info.filled) errs.push("graph-finding: the Cypher box was not filled with the finding's query");
+      const cy = page.waitForResponse((r) => r.url().endsWith("/api/graph/cypher"));
+      await page.click(".rel-cypher-bar .btn.primary");
+      info.cypherStatus = (await cy).status();
+      const ans = await (await cy).json();
+      info.findingRows = ans.rows?.length;
+      if (info.cypherStatus !== 200 || ans.rows?.length !== 1) errs.push(`graph-finding: answer ${info.cypherStatus}, ${ans.rows?.length} rows`);
+      await page.waitForTimeout(1500);
+    }
+    if (["worklist", "checks", "graph", "graph-finding", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
       await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
     const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
     bad += problems.length;

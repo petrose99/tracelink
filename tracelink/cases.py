@@ -7,6 +7,8 @@ by +). Routing is plain and fixed: cases ordered by the biggest amount behind th
 the pattern.
 """
 
+from checks import run as C
+
 from . import records as R
 
 SLOTS = 5
@@ -72,6 +74,7 @@ class Cases:
         self.taxpayers = {r["id"]: r for r in (dict(x) for x in db.execute(
             "MATCH (t:Taxpayer) RETURN t.id AS id, t.label AS name, t.sector AS sector, t.status AS status"))}
         self.rec = R.lookup(db, [x for h in hits for x in h["refs"]])
+        self.params = C.params(db)
         self.groups = self._groups()
         self.by_key = {g["key"]: g for g in self.groups}
         self.cases = self._cases()
@@ -148,7 +151,8 @@ class Cases:
     def hit(self, h):
         return {"id": h["check"], "value": h["value"], "atStake": 0, "detail": h["why"], "lawful": None, "note": None,
                 "claim": f"{self.names[h['check']]}: {', '.join(h['members'])}", "calc": h["why"],
-                "refsTotal": len(h["refs"]), "refs": [R.proof_ref(self.rec[x]) for x in h["refs"]]}
+                "refsTotal": len(h["refs"]), "refs": [R.proof_ref(self.rec[x]) for x in h["refs"]],
+                "cypher": C.cypher_of(h["check"], self.params, h["members"])}
 
     @staticmethod
     def _base(ref, sector):

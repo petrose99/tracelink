@@ -118,7 +118,9 @@ export function App() {
                 double-click a dot to open its links. The store is opened read-only, so nothing here can change it.
               </p>
             </div>
-            <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")! : "NV-T-047"} />
+            <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")! : "NV-T-047"}
+              finding={/^NV-T-\d+(\+NV-T-\d+)*$/.test(route.query.get("case") ?? "") && /^R[1-9]$/.test(route.query.get("check") ?? "")
+                ? { caseRef: route.query.get("case")!, check: route.query.get("check")! } : null} />
           </section>
         ) : route.page === "about" ? (
           <AboutPage />
