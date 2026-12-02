@@ -76,8 +76,8 @@ def tool_specs():
     return specs
 
 
-def chat(messages, cfg):
-    body = json.dumps({"model": cfg["model"], "messages": messages, "tools": tool_specs(),
+def chat(messages, cfg, tools=None):
+    body = json.dumps({"model": cfg["model"], "messages": messages, "tools": tools or tool_specs(),
                        "temperature": 0.1}).encode()
     req = urllib.request.Request(cfg["base"].rstrip("/") + "/chat/completions", data=body, method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['key']}"})
@@ -98,12 +98,12 @@ def busy(e):
     return None
 
 
-def ask_model(messages, cfg):
+def ask_model(messages, cfg, tools=None):
     """One chat turn. A busy or unreachable model hands over to the next in cfg['queue'] for the rest of the run;
     cfg['model'] always names the one that answered last, and cfg['tried'] lists the ones that did not."""
     while True:
         try:
-            return chat(messages, cfg)
+            return chat(messages, cfg, tools) if tools else chat(messages, cfg)
         except Exception as e:      # noqa: BLE001 - sorted by busy(): retry, or give up on this run
             why = busy(e)
             if why is None:

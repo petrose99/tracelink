@@ -39,6 +39,10 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
   GET /api/case/<ref>/copy        the case copy: none yet, open (records, links, source, the checks on it), or sealed
   POST /api/case/<ref>/copy {}    copy the case out of the office store into cases/<ref>.rl (kept if it exists)
   POST /api/case/<ref>/seal {}    close it: sha256 of the file and a plain JSON export beside it; never written again
+  GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
+                                  would find if it were true, worked out by this server, never by the agent
+  POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
+                                  there is no model key); a sealed copy takes none (409)
 
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
@@ -62,12 +66,14 @@ sys.path.insert(0, str(ROOT))
 import relate  # noqa: E402
 
 from agent import brief as A  # noqa: E402
+from agent import propose as P  # noqa: E402
 from agent.graph import SOURCES_MAX, Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
 from tracelink import office as O  # noqa: E402
 from tracelink.casecopy import CASES, Desk  # noqa: E402
+from tracelink import guesses as Guess  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
 DIST = ROOT / "web" / "dist"
@@ -139,6 +145,34 @@ class World:
             return bad
         s = self.copies.seal(ref)
         return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
+
+    def guesses(self, ref):
+        """GET /api/case/<ref>/guesses: the agent's guesses on the case copy, each with what the checks would find."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        st = self.copies.status(ref)
+        gs = self.copies.run(ref, Guess.listing) if st["state"] != "none" else []
+        return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "agent": A.describe()}
+
+    def propose(self, ref):
+        """POST /api/case/<ref>/guesses {}: the agent reads the case copy (made now if there is none) and proposes
+        guesses; the server works out what each would change. One agent run at a time (it shares the brief's lock)."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        if self.copies.status(ref)["state"] == "sealed":
+            return 409, {"error": "this case copy is sealed: nothing more can be added"}
+        if not self.agent_busy.acquire(timeout=1):
+            return 429, {"error": "The agent is working on another case. Try again in a moment."}
+        try:
+            self.copies.open(ref)
+            t0 = time.perf_counter()
+            res = P.investigate(lambda fn: self.copies.run(ref, fn), ref)
+            res["seconds"] = round(time.perf_counter() - t0, 1)
+        finally:
+            self.agent_busy.release()
+        return 200, {**self.guesses(ref)[1], "run": res}
 
     def stamp(self):
         return {"mode": "demo", "world": WORLD}
@@ -356,6 +390,7 @@ def handler(world):
                 return 503, {"error": "saved views and export are not on this server"}
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
                             (r"/api/case/([^/]+)/copy", world.copy_status),
+                            (r"/api/case/([^/]+)/guesses", world.guesses),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
                             (r"/api/group/([^/]+)", world.group),
@@ -377,12 +412,12 @@ def handler(world):
             return self.body(200, f.read_bytes(), ctype, cache)
 
         def refuse(self):
-            self.json(405, {"error": "this server takes GET, and POST for the Cypher box, the case brief and the case copy only"})
+            self.json(405, {"error": "this server takes GET, and POST for the Cypher box, the case brief, the case copy and its guesses only"})
 
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -404,7 +439,8 @@ def handler(world):
                 return self.json(400, {"error": "send a JSON object"})
             try:
                 if cm:
-                    return self.json(*(world.copy_open if cm.group(2) == "copy" else world.copy_seal)(cm.group(1)))
+                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "guesses": world.propose}[cm.group(2)]
+                    return self.json(*fn(cm.group(1)))
                 if m:
                     q = body.get("question")
                     if q is not None and not isinstance(q, str):
