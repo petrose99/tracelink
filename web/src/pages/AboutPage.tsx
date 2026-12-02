@@ -1,5 +1,9 @@
 import { Fragment } from "react";
 import { GLOSSARY } from "../checks";
+import sweep from "../../../results/sweep.json";
+
+const n = (x: number) => x.toLocaleString("en-GB");
+const ms = (s: number) => `${n(Math.round(s * 1000))} ms`;
 
 export function AboutPage() {
   return (
@@ -31,6 +35,10 @@ export function AboutPage() {
           the records that make the claim. The officer decides what happens next. No check and no score closes a case or assesses tax.
         </p>
       </section>
+
+      <Morning />
+
+      <Payoff />
 
       <section className="card stack-sm" aria-labelledby="how-h">
         <h2 id="how-h">How it works</h2>
@@ -82,3 +90,83 @@ export function AboutPage() {
     </div>
   );
 }
+
+/** An officer's morning: the five clicks from worklist to a request the officer can defend. */
+function Morning() {
+  return (
+    <section className="card stack-sm" aria-labelledby="morning-h">
+      <h2 id="morning-h">An officer's morning</h2>
+      <p>Five steps, about ten minutes a case. Try them on the demo.</p>
+      <ol className="morning">
+        <li>
+          <strong>Open the <a href="#/">worklist</a>.</strong> Cases are ordered by the money behind each pattern, and the top few are
+          marked to ask this month. Start at the top.
+        </li>
+        <li>
+          <strong>Open the case at the top, <a href="#/case/NV-T-061">NV-T-061</a>.</strong> The case says which check fired, why the
+          firms are linked, one line per link with the record behind it, and what to ask. For two firms under one director, try{" "}
+          <a href="#/case/NV-T-047">NV-T-047</a>.
+        </li>
+        <li>
+          <strong>Press "Brief me".</strong> An agent reads the same graph and drafts a short brief. Every claim cites a record you can open;
+          a lawful explanation is listed next to each one.
+        </li>
+        <li>
+          <strong>Check the proof yourself.</strong> "Show the Cypher" gives the exact query behind a finding. Run it in the{" "}
+          <a href="#/graph">graph</a> and walk the links from firm to payment to director.
+        </li>
+        <li>
+          <strong>Decide.</strong> Send one information request to the member with the most money on the pattern, or set the case aside.
+          The officer decides; no check closes a case or assesses tax.
+        </li>
+      </ol>
+    </section>
+  );
+}
+
+/** The same nine checks on many bigger made-up economies: what they catch and what they leave alone. Numbers from results/sweep.json. */
+function Payoff() {
+  const s = sweep.summary;
+  const firmsPerWorld = sweep.config.firms;
+  return (
+    <section className="card stack-sm" aria-labelledby="payoff-h">
+      <h2 id="payoff-h">Does it hold up in a bigger economy?</h2>
+      <p>
+        The demo has {n(68)} firms. To test the checks at size, the same script wrote {n(s.worlds)} economies of {n(firmsPerWorld)} firms each,
+        with different seeds. Each hides the same nine patterns among ordinary trade: seasonal sales, misspelt names, directors who share a
+        name, declared groups and foreign owners, firms at shared addresses, firms gone quiet. Each also holds nine lookalikes: firms that
+        look linked but are lawful.
+      </p>
+      <div className="card strip" role="list" aria-label="Results over all economies">
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.firmsScanned)}</span>
+          <span className="metric-label">firms scanned in {n(s.worlds)} economies</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.caught)} of {n(s.planted)}</span>
+          <span className="metric-label">hidden patterns raised as cases</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{n(s.lookalikesFlagged + s.otherFlags)}</span>
+          <span className="metric-label">lookalikes or ordinary firms flagged</span>
+        </div>
+        <div className="metric" role="listitem">
+          <span className="metric-value">{ms(s.checksS.median)}</span>
+          <span className="metric-label">nine checks on Relate, per economy</span>
+        </div>
+      </div>
+      <p>
+        In each economy about {n(Math.round(s.firmsFlagged / s.worlds))} of {n(firmsPerWorld)} firms reach the worklist, and every case
+        cites its records: {n(s.proofRecords)} in all. Each economy is about {n(Math.round(s.nodes.median))} nodes and{" "}
+        {n(Math.round(s.links.median))} links; it loads into Relate in {Math.round(s.loadS.median)} s and the nine checks then take{" "}
+        {ms(s.checksS.median)} (median, on a Kaggle machine running four economies at once).
+      </p>
+      <p className="small muted">
+        What this shows: the checks find what they were written for and do not misfire on ordinary, lawful records at this size. It is not a
+        measured accuracy on real data; the background economy is made up, and one known gap remains (ordinary customers of one supplier who
+        all use one customs agent at list price would be flagged). Run it yourself: <span className="mono">python -m world.sweep --seeds 1-3</span>.
+      </p>
+    </section>
+  );
+}
+

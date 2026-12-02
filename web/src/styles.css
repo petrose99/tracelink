@@ -541,3 +541,8 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 .brief-ref:hover, .brief-ref.on { background: var(--blue-wash); border-color: var(--blue-line); }
 .btn.brief-more { min-height: 28px; padding: 0 6px; font-size: 12px; }
 .brief-card { background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
+
+/* About: an officer's morning (step 4l) */
+.morning { margin: 0; padding-left: 22px; display: grid; gap: 10px; max-width: 78ch; }
+.morning li { padding-left: 4px; }
+.morning li::marker { font-weight: 600; color: var(--ink-2); }

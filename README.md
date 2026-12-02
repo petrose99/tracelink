@@ -29,6 +29,31 @@ expected cases from there, after checking that the store's record counts match t
 (71,475 nodes, 152,791 links) gives 9/9 caught, 9/9 lookalikes left alone, no other flags, nine checks in about
 0.5 s.
 
+## Does it hold up in a bigger economy? 40 economies, 80,000 firms
+
+The demo has 68 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
+seasonal trade, misspelt names, directors who share a name, declared groups and foreign owners, firms at shared
+addresses, firms gone quiet), hides the same nine patterns and nine lawful lookalikes in each, loads each into
+Relate and runs the nine checks. The full run went on a private Kaggle CPU kernel (`python -m world.kaggle_sweep
+push`, then `wait`); its output is `results/sweep.json` and the About page reads its numbers from there.
+
+| | 40 economies, seeds 1–40 |
+|---|---|
+| firms scanned | 80,000 (2,000 each; ~70,800 nodes and ~150,700 links each) |
+| hidden patterns raised as cases | 360 of 360 |
+| lawful lookalikes flagged | 0 of 360 |
+| ordinary firms flagged | 0 |
+| firms on the worklist per economy | 16 of 2,000, every case with its records (2,280 cited in all) |
+| Relate, median per economy | load 22 s, derive links 9.9 s, nine checks 0.83 s |
+
+Timings are from a 4-core Kaggle machine running four economies at once. Try a small run here:
+`python -m world.sweep --seeds 1-3 --firms 2000 --out /tmp/sweep.json` (about 25 s an economy on one core).
+
+What this shows, and what it doesn't: the checks find what they were written for and do not misfire on ordinary,
+lawful records at this size. The background economy is made up and built lawful, so this is not a measured
+accuracy on real data. One gap is known: ordinary customers of one supplier who all use one customs agent at list
+price would be flagged by R3.
+
 ## Open the store with the relate CLI
 
 `data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 68 firms with their directors, addresses,
