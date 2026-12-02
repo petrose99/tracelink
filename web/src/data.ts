@@ -144,6 +144,8 @@ export interface GraphHealth {
   mode: GraphMode;
   world?: string;
   graph: { loadedAt?: string; commit?: string; families?: string[] } | null;
+  /** The Relate store's size and how long the nine checks took when the server started. */
+  relate?: { nodes: number; relationships: number; checks: number; checksMs: number };
 }
 
 export interface GraphRecords {

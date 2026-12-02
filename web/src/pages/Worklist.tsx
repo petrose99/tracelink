@@ -61,9 +61,11 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
     <div className="stack">
       <div className="page-head">
         <h1>Worklist</h1>
-        <p className="lede">
-          Firms in Norvale that nine relationship checks link in a way their returns do not declare. Firms a check links are one case, asked of
-          one member. Cases are ordered by the largest amount behind the pattern; the first five are asked this month. A flag is a question, not a finding.
+        <p className="lede">Which firms to ask this month, and the records to ask with.</p>
+        <Headline meta={meta} />
+        <p className="wl-intro">
+          Nine relationship checks find links between firms that their returns do not declare, ordered by the amount behind each one.
+          A flag is a question, not a finding.
         </p>
       </div>
 
@@ -199,5 +201,23 @@ function DemoCard({ refId, title, text }: { refId?: string; title: string; text:
       <span className="small muted">{text}</span>
       <span className="go">Open {refId.split("+").join(" + ")}</span>
     </a>
+  );
+}
+
+/** The one number an officer needs first: how many cases, on how many firms, and how many to ask this month. */
+function Headline({ meta }: { meta: Meta }) {
+  const g = meta.groups;
+  if (!g) return null;
+  const n = (x: number) => x.toLocaleString("en-GB");
+  const slot = g.status.slot ?? 0;
+  const queued = g.status.queued ?? 0;
+  return (
+    <p className="wl-headline">
+      <span className="keep"><strong>{n(g.cases)} {g.cases === 1 ? "case" : "cases"}</strong> on {n(g.firms)} of {n(meta.filers)} firms</span>
+      <span aria-hidden="true"> · </span>
+      <span className="keep"><strong>{n(slot)} to ask this month</strong>{queued > 0 && `, ${n(queued)} waiting`}</span>
+      <span aria-hidden="true"> · </span>
+      <span className="keep">each backed by its records</span>
+    </p>
   );
 }

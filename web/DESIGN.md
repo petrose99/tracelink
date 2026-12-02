@@ -398,9 +398,9 @@ Roboto Slab 500 carries the institution's voice in headings. Roboto 400/500/600 
 
 ## Layout
 
-- A 4px brand rule, the made-up data banner, then a sticky white header (58px minimum) with the brand and the three-link navigation (the case page sits under Worklist), then `main`, then a light footer that says an officer decides.
+- A 4px brand rule, the made-up data banner, then a sticky white header (58px minimum) with the brand, a quiet Relate status line (green dot, 12px muted: "Relate · N nodes · N links · 9 checks in N ms", real figures from `/api/health`, hidden when health does not answer) and the navigation (the case page sits under Worklist), then `main`, then a light footer that says an officer decides.
 - Content is capped at 1280px, with 24px gutters (16px on phones) and 28px top padding (20px on phones).
-- **Worklist:** page head, two "Start here" cards (the first case, an ordinary firm), filters (check and status selects), a count line, the table (cards on phones), a pager.
+- **Worklist:** page head (h1; the hook as the lede, "Which firms to ask this month, and the records to ask with."; one headline line in 15px with the case, firm and this-month counts from the data; one or two muted sentences ending "A flag is a question, not a finding."), two "Start here" cards (the first case, an ordinary firm), filters (check and status selects), a count line, the table (cards on phones), a pager.
 - **Case:** breadcrumb, title, then a two-column grid: the case (left) and a 340px sticky rail (right) holding "Next step" with the draft information request, and "Officer's decision". The rail stops being sticky on short screens (≤ 820px tall) and stacks under the case below 1000px wide.
 - **Checks:** one card per relationship check (R1–R9): what it asks, what it reads, what to rule out first, its Cypher file and where it fired.
 - **About:** the problem, who it is for, how it works, the made-up data, and a glossary.

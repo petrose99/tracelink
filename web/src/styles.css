@@ -83,6 +83,13 @@ p { margin: 0; }
 
 main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 56px; }
 .page-head { display: grid; gap: 8px; margin-bottom: 20px; }
+.relate-line { display: flex; align-items: center; gap: 6px; margin: 0; font: 400 12px/1.35 var(--sans); color: var(--muted); }
+.relate-name { font-weight: 500; color: var(--ink-2); }
+.relate-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--green); flex: none; }
+.wl-headline { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); max-width: 72ch; }
+.wl-headline strong { font-weight: 600; color: var(--ink); }
+.wl-headline .keep { white-space: nowrap; }
+.wl-intro { margin: 0; font-size: 13.5px; color: var(--muted); max-width: 72ch; }
 .lede { font-size: 15px; color: var(--ink-2); max-width: 72ch; }
 footer { background: var(--footer); border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
 footer div { max-width: 1280px; margin: 0 auto; padding: 18px 24px; }

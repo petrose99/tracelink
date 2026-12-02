@@ -227,6 +227,7 @@ class Explorer:
                 "MATCH (n) UNWIND labels(n) AS label RETURN label, count(*) AS n ORDER BY label")]
             types = [(r["type"], r["n"]) for r in self.q(
                 "MATCH ()-[r]->() RETURN type(r) AS type, count(*) AS n ORDER BY type")]
+            nodes = self.q("MATCH (n) RETURN count(n) AS n")[0]["n"]   # a node can carry two labels: count it once
             dates = self.q("""
                 MATCH (n) WHERE n:Payment OR n:Declaration OR n:Invoice
                 WITH coalesce(n.valueDate, n.dateRegistered, n.issueDate) AS d
@@ -245,6 +246,7 @@ class Explorer:
                                       for t, n in types],
                 "families": [{"family": f, "links": fam[f], "loaded": fam[f] > 0} for f in FAMILIES],
                 "timeRange": {"dateFrom": iso(dates["lo"]), "dateTo": iso(dates["hi"])},
+                "totals": {"nodes": nodes, "relationships": sum(n for _, n in types)},
             }
         return {**self._schema, "dataAsAt": self.data_as_at}
 

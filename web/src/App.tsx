@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { loadMeta, NoData, type Meta } from "./data";
+import { loadGraphHealth, loadMeta, NoData, type GraphHealth, type Meta } from "./data";
 import { Worklist } from "./pages/Worklist";
 import { CasePage } from "./pages/CasePage";
 import { ChecksPage } from "./pages/ChecksPage";
@@ -80,6 +80,7 @@ export function App() {
               <span className="brand-sub">Find the links firms didn't declare, with the records to prove it</span>
             </span>
           </a>
+          <RelateLine />
           <nav className="nav" aria-label="Main">
             {NAV.map(([p, href, label]) => (
               <a key={p} href={href} aria-current={active === p ? "page" : undefined}>
@@ -134,3 +135,19 @@ export function App() {
   );
 }
 
+
+/** A quiet status line: the graph engine and the store's real size, from /api/health. Nothing shows if health does not answer. */
+function RelateLine() {
+  const [r, setR] = useState<GraphHealth["relate"] | null>(null);
+  useEffect(() => {
+    loadGraphHealth().then((a) => setR(a.state === "ok" ? a.data.relate ?? null : null), () => setR(null));
+  }, []);
+  if (!r) return null;
+  const n = (x: number) => x.toLocaleString("en-GB");
+  return (
+    <p className="relate-line">
+      <span className="relate-dot" aria-hidden="true" />
+      <span><span className="relate-name">Relate</span> · {n(r.nodes)} nodes · {n(r.relationships)} links · {n(r.checks)} checks in {n(r.checksMs)} ms</span>
+    </p>
+  );
+}

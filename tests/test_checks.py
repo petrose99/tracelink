@@ -48,3 +48,10 @@ def test_every_hit_cites_records(world):
     _, hits = world
     for h in hits:
         assert h["refs"] and h["why"]
+
+
+def test_amounts_group_thousands_but_leave_dates_and_codes():
+    from checks.run import amounts
+    s = "import HS 6204.62 at 1234.5 XTS; filed on 2025-04-15 leaving 240000 XTS; 316067, 312906 and 309746 XTS; 55% more"
+    assert amounts(s) == ("import HS 6204.62 at 1,234.5 XTS; filed on 2025-04-15 leaving 240,000 XTS; "
+                          "316,067, 312,906 and 309,746 XTS; 55% more")

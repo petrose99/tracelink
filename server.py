@@ -10,7 +10,7 @@ At startup the nine relationship checks run once and the export is built in memo
 
 The case API answers in demo mode (one synthetic world, "norvale"):
 
-  /api/health                     mode and the store's build stamp
+  /api/health                     mode, the store's build stamp, its node and link counts, and how long the checks took
   /api/case/<ref>                 one firm: records by kind, checks that fired, direct neighbours
   /api/case/<ref>/relationships   its group cases with each check's proof records, and the data-gap list
   /api/case/<ref>/drawing         the Relationships drawing: dots, lines with their records, steps of 25
@@ -73,7 +73,10 @@ class World:
         self.db = self.graph.db
         self.lock = threading.Lock()
         ids = {iid: checks.load(iid)[0] for iid in checks.IDS}
-        self.cases = self.pool.submit(lambda: Cases(self.db, self.graph.hits(), ids)).result()
+        t0 = time.perf_counter()
+        hits = self.pool.submit(self.graph.hits).result()      # the nine checks, run once
+        self.checks_ms = round((time.perf_counter() - t0) * 1000)
+        self.cases = self.pool.submit(lambda: Cases(self.db, hits, ids)).result()
         self.loaded = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(pathlib.Path(store).stat().st_mtime))
         self.static = {"meta.json": self.cases.meta, "worklist.json": self.cases.rows}
         self.memo = {}
@@ -98,7 +101,10 @@ class World:
 
     # ---------- answers: (status, body) ----------
     def health(self):
-        return 200, {"graph": {"loadedAt": self.loaded, "commit": None, "families": None, "engine": "Relate"}}
+        sch = self.explorer.schema()
+        return 200, {"graph": {"loadedAt": self.loaded, "commit": None, "families": None, "engine": "Relate"},
+                     "relate": {**sch["totals"],
+                                "checks": len(checks.IDS), "checksMs": self.checks_ms}}
 
     def _firm(self, ref):
         if not FIRM.match(ref):

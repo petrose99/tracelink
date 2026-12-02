@@ -3,6 +3,7 @@ the answer key (planted.json) ever leaves it."""
 
 import json
 import pathlib
+import re
 import sys
 import threading
 import urllib.error
@@ -119,6 +120,27 @@ def test_case_files(site):
     ordinary, _ = ok(base, f"/data/cases/{meta['demo']['ordinary']}.json")
     assert ordinary["hits"] == [] and ordinary["lever"] == "no_action"
     assert get(base, "/data/cases/NV-T-999.json")[0] == 404
+
+
+def test_health_counts_the_store(site):
+    """/api/health names Relate and gives the store's real size and the time the nine checks took at start."""
+    base, world, _ = site
+    h, _ = ok(base, "/api/health")
+    r = h["relate"]
+    db = world.db
+    nodes = world.pool.submit(lambda: list(db.execute("MATCH (n) RETURN count(n) AS n"))[0]["n"]).result()
+    rels = world.pool.submit(lambda: list(db.execute("MATCH ()-[r]->() RETURN count(r) AS n"))[0]["n"]).result()
+    assert r["nodes"] == nodes > 0 and r["relationships"] == rels > 0
+    assert r["checks"] == 9 and isinstance(r["checksMs"], int) and r["checksMs"] >= 0
+    assert h["graph"]["engine"] == "Relate"
+
+
+def test_why_amounts_have_thousands_separators(site):
+    base, _, _ = site
+    rows, _ = ok(base, "/data/worklist.json")
+    details = [r["topDetail"] for r in rows if r.get("topDetail")]
+    assert details and not any(re.search(r"\b\d{4,} XTS", d) for d in details)
+    assert any(re.search(r"\d{1,3}(,\d{3})+ XTS", d) for d in details)
 
 
 def test_case_api(site):

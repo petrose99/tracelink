@@ -7,11 +7,19 @@
 import argparse
 import json
 import pathlib
+import re
 
 import relate
 
 HERE = pathlib.Path(__file__).resolve().parent
 IDS = [f"R{i}" for i in range(1, 10)]
+# A whole number of four or more digits standing on its own: not part of a date (2025-04-15), an id or an HS code.
+AMOUNT = re.compile(r"(?<![\w.\-/])(?<!HS )\d{4,}(?![\d\-/:])")
+
+
+def amounts(text):
+    """Thousands separators in a check's sentence: '478267 XTS' -> '478,267 XTS'. The hit's value stays a number."""
+    return AMOUNT.sub(lambda m: f"{int(m.group()):,}", text) if text else text
 
 
 def load(iid):
@@ -42,7 +50,7 @@ def run(db, ids=IDS):
             seen.add(key)
             refs = list(dict.fromkeys(x for x in r["refs"] if x))
             out.append({"check": iid, "title": title, "members": sorted(r["members"]),
-                        "value": round(float(r["value"]), 2), "why": r["why"], "refs": refs})
+                        "value": round(float(r["value"]), 2), "why": amounts(r["why"]), "refs": refs})
     return out
 
 
