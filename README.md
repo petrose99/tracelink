@@ -4,6 +4,31 @@ A worklist for tax officers: links that firms didn't declare, found in records t
 
 > Work in progress. The full README (use case, setup, screenshots) comes with the submission.
 
+## Check it works: `python -m tracelink.selfcheck`
+
+One command opens `data/demo.rl` read-only, tries a write (Relate refuses it), runs the nine checks and confirms
+that each planted case is caught, each lawful lookalike is left alone, nothing else fires, and every record a
+finding cites is in the store. It prints the timings and ends with `ready` (exit code 0), or `NOT ready` and why.
+
+```text
+Tracelink self-check · data/demo.rl
+  opened read-only            21.7 ms   1,389 nodes · 1,619 links
+  writes refused               0.3 ms   yes (OperationalError)
+  answer key (seed 7)         18.6 ms   store matches: 68 firms, 1,388 records, 1,536 recorded links
+  R1 ok                        2.9 ms   caught NV-T-037 + NV-T-038             Shared foreign payee, never declared related
+  ...
+  R9 ok                        2.1 ms   caught NV-T-067                        Paid far more than the customs value for the same goods
+  cited records exist          6.1 ms   57 of 57
+  planted cases caught 9/9 · lawful lookalikes left alone 9/9 · other flags 0
+ready · nine checks in 22 ms · self-check 72 ms
+```
+
+The store holds no hint of what was planted. The self-check rebuilds the world for its seed in memory and takes the
+expected cases from there, after checking that the store's record counts match that world. Any store made by
+`world/generate.py` works: `python -m tracelink.selfcheck /tmp/big.rl --seed 11` on a 2,000-firm world
+(71,475 nodes, 152,791 links) gives 9/9 caught, 9/9 lookalikes left alone, no other flags, nine checks in about
+0.5 s.
+
 ## Open the store with the relate CLI
 
 `data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 68 firms with their directors, addresses,
