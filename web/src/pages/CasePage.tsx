@@ -8,6 +8,7 @@ import { GraphSection } from "./GraphSection";
 import { RelationshipsPanel } from "./Relationships";
 import { BriefPanel } from "./BriefPanel";
 import { BriefMap } from "./BriefMap";
+import { CaseCopyCard } from "./CaseCopyCard";
 import { ClaimPointCtx, useClaimPointState } from "../claimPoint";
 import { linkLines, recordName } from "../linkLines";
 
@@ -100,6 +101,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
                 : "No check and no score closes a case. The officer reads the records, asks the firm, and decides; a lawful reason closes the question."}
             </p>
           </section>
+          <CaseCopyCard firm={briefFirm} names={relNames} />
         </aside>
         <div className="stack case-main">
           {isGroup && <MembersCard c={c} />}

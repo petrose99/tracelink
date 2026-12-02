@@ -17,7 +17,7 @@ from world.generate import build, write  # noqa: E402
 def world(request, tmp_path_factory):
     out = tmp_path_factory.mktemp(f"w{request.param}") / "w.rl"
     w = build(request.param)
-    write(w, out)
+    write(w, out).close()
     return w.planted, run(relate.connect(str(out)))
 
 

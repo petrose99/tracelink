@@ -233,15 +233,15 @@ all, and full runs on seeds 7 and 23 missed none), and every pair of namesake di
 ## The bigger system: the office finds cases, Relate is where each one is worked
 
 ```
- Office store (graph server)          Relate (one file)                  Officer
- every record, whole economy   ──▶    the casework: case pages,    ──▶   opens the records,
- the nine checks build the            drawings, the agent's brief,       decides on an
- worklist                             Cypher box, MCP tools              information request
+ Office store (graph server)          Relate (a file per case)           Officer
+ every record, whole economy   ──▶    the case copy: the firm and  ──▶   opens the records,
+ the nine checks build the            what links to it; checks re-run,   decides on an
+ worklist                             sealed when the case closes        information request
 ```
 
 A revenue office keeps all its records in one central graph. Here that is Neo4j Community, run from its own image;
-the nine checks run on it over Bolt and build the worklist. The casework happens in Relate: the case pages, the agent
-and the Cypher box all read a Relate file, opened read-only.
+the nine checks run on it over Bolt and build the worklist. The casework happens in Relate: each case is copied
+into a Relate file of its own (below), and the case pages, the agent and the Cypher box read Relate files.
 
 ```bash
 docker compose up -d                 # Neo4j Community on 127.0.0.1:17687 (512 MB heap, 1 GB cap)
@@ -260,9 +260,32 @@ Third-party software: Neo4j Community Edition (GPLv3) runs as a separate, unmodi
 (`neo4j:5-community`, pinned by digest in `docker-compose.yml`); this repo ships none of its code. Neo4j is named
 only to say which product we ran; nothing here implies endorsement.
 
+### Each case gets its own Relate file
+
+When a case page opens, the server copies the case out of the office store (Neo4j over Bolt when it runs, else
+`data/demo.rl`; both only read) into `cases/<ref>.rl`: the firm, the firms on a finding with it or sharing a
+director, address, account or payments with it, their own records (accounts, returns, customs entries, invoices,
+ledger lines, register entries), and what those records name (payments with the account at the other end, clearing
+agents, suppliers). Records are matched on their lasting keys (tax numbers, record ids), never on internal ids. Each
+copy has a server worker thread of its own (Relate allows one writer per file); the agent's guesses will go here,
+never into the office store. The nine checks then run on the copy and must give the case the same findings as the
+office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
+alike. Closing the case seals the copy: the file's sha256 plus a plain JSON export beside it that rebuilds it.
+
+```bash
+python -m tracelink.casecopy NV-T-047 --seal      # cases/NV-T-047.rl (+ .json, .seal.json)
+relate --read-only -d cases/NV-T-047.rl "MATCH (c:CaseCopy) RETURN c.case, c.source, c.firms"
+```
+
+Demo world: 21 to 206 records per case copy, about 0.3 s to copy and write. 800-firm world: median 240 records,
+under 0.5 s. On the no-install demo the case copy is an in-memory Relate graph in the browser, picked by the same
+queries. This is the use Neo4j described for Relate at its launch (11 Nov 2026): pull one slice of a larger graph
+into a file of its own, work it, and dispose of it as needed.
+
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
+- A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint.
 - Cypher for the nine checks (`checks/R*.cypher`), including `CALL {}` subqueries and `shortestPath`.
 - A full-text index with fuzzy and prefix terms (`db.index.fulltext.queryNodes`) for names as each source writes them.
 - Relate's MCP server (`relate serve --mcp`) next to Tracelink's own.

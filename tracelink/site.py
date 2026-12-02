@@ -14,7 +14,8 @@ What the site holds, all read from the store through read-only connections (serv
   data/api/brief/<ref>.json                          the offline brief per firm (the page says there is no model)
   data/graph.json                                    the store as a load script for Relate in the browser
   data/checks.json                                   the nine checks as written, their titles and the export's hits:
-                                                     the page compares its own live hits with these
+                                                     the page compares its own live hits with these, and the
+                                                     case copy's queries (a case copy is an in-memory Relate graph)
 
 A '+' in a group reference becomes '_' in file names (static hosts differ on '+' in paths).
 It never reads data/planted.json.
@@ -45,7 +46,15 @@ def checks_file(world):
     """The nine checks as written and the export's hits (members and value), for the page's own comparison."""
     files = [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]
     hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in world.cases.hits]
-    return {"dataAsAt": world.loaded, "files": files, "hits": hits}
+    return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries()}
+
+
+def copy_queries():
+    """The case copy's queries (tracelink/casecopy.py), so the browser copies a case the same way the server does."""
+    from tracelink import casecopy as CC
+    return {"register": CC.Q_REGISTER, "paid": CC.Q_PAID, "step1": CC.Q_STEP1, "step2Records": CC.Q_STEP2_RECORDS,
+            "step2Parties": CC.Q_STEP2_PARTIES, "farEnd": CC.Q_FAR_END, "derived": CC.DERIVED,
+            "records": sorted(CC.RECORDS)}
 
 
 def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=print):

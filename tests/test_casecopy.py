@@ -25,7 +25,7 @@ from world.generate import build, write  # noqa: E402
 @pytest.fixture(scope="module", params=[7, 11])
 def world(request, tmp_path_factory):
     d = tmp_path_factory.mktemp(f"cc{request.param}")
-    write(build(request.param), d / "w.rl")
+    write(build(request.param), d / "w.rl").close()
     db = relate.connect(str(d / "w.rl"), read_only=True)
     yield request.param, db, checks.run(db), d
     db.close()
@@ -137,7 +137,7 @@ def test_desk_gives_each_copy_its_own_thread(tmp_path):
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     d = tmp_path_factory.mktemp("ccsrv")
-    write(build(7), d / "w.rl")
+    write(build(7), d / "w.rl").close()
     srv, world = server.serve(d / "w.rl", 0, quiet=True, cases_dir=d / "cases")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", world, d / "cases"
@@ -160,7 +160,7 @@ def test_server_copies_checks_and_seals_a_case(site):
     base, world, folder = site
     ref = world.cases.hits[0]["members"][0]
     st, none = call(base, f"/api/case/{ref}/copy")
-    assert st == 200 and none["state"] == "none" and none["file"] == f"cases/{ref}.rl"
+    assert st == 200 and none["state"] == "none" and none["file"] == str(folder.resolve() / f"{ref}.rl")
     st, a = call(base, f"/api/case/{ref}/copy", "POST", {})
     assert st == 200 and a["state"] == "open" and a["check"]["same"] is True
     assert a["source"] == world.office["engine"] and a["records"] > 0 and (folder / f"{ref}.rl").is_file()

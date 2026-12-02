@@ -22,7 +22,7 @@ from world.generate import build, write  # noqa: E402
 @pytest.fixture(scope="module")
 def site(tmp_path_factory):
     d = tmp_path_factory.mktemp("brief")
-    write(build(7), d / "w.rl")
+    write(build(7), d / "w.rl").close()
     srv, world = server.serve(d / "w.rl", 0, quiet=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", world

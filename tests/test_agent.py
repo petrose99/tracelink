@@ -16,7 +16,7 @@ from world.generate import build, write  # noqa: E402
 @pytest.fixture(scope="module")
 def g(tmp_path_factory):
     out = tmp_path_factory.mktemp("a") / "w.rl"
-    write(build(7), out)
+    write(build(7), out).close()
     return Graph(out)
 
 

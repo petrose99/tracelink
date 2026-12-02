@@ -25,7 +25,7 @@ REL = {"id", "type", "caption", "family", "status", "start", "end", "dateKind", 
 def site(tmp_path_factory):
     d = tmp_path_factory.mktemp("graph")
     w = build(7)
-    write(w, d / "w.rl")
+    write(w, d / "w.rl").close()
     srv, world = server.serve(d / "w.rl", 0, quiet=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", w.planted, d / "w.rl"
@@ -152,7 +152,7 @@ def test_relate_refuses_writes_on_its_own():
     import relate
     import tempfile
     with tempfile.TemporaryDirectory() as d:
-        write(build(7), pathlib.Path(d) / "w.rl")
+        write(build(7), pathlib.Path(d) / "w.rl").close()
         box = G.CypherBox(relate.connect(str(pathlib.Path(d) / "w.rl"), read_only=True))
         G_refusal = G.refusal
         try:

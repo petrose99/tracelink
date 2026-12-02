@@ -20,6 +20,8 @@ sys.path.insert(0, str(ROOT))
 from checks import run as checks  # noqa: E402
 from tracelink import dump as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
+from tracelink import casecopy as CC  # noqa: E402
+from tracelink.site import copy_queries  # noqa: E402
 
 WEB = ROOT / "web"
 NODE = shutil.which("node")
@@ -41,7 +43,8 @@ def files(db, tmp_path_factory):
     hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in checks.run(db)]
     (d / "checks.json").write_text(json.dumps({
         "dataAsAt": None, "hits": hits,
-        "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]}))
+        "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS],
+        "copy": copy_queries()}))
     return d
 
 
@@ -202,3 +205,22 @@ def test_dealings_match_python(db, files):
     got, want = browser(files, reqs), [py(db, r["op"], r["args"]) for r in reqs]
     for r, g, w in zip(reqs, got, want):
         assert g == w, r
+
+
+def test_case_copy_in_the_browser_matches_python(db, files, tmp_path):
+    """The browser picks the same records for a case copy as tracelink/casecopy.py, its copy holds the same graph, and
+    the nine checks give the case the same findings on it."""
+    hits = checks.run(db)
+    refs = sorted({m for h in hits for m in h["members"]})[:6] + ["NV-T-063"]
+    got = browser(files, [{"op": "casecopy", "args": [r]} for r in refs])
+    for ref, g in zip(refs, got):
+        assert g["status"] == 200, g
+        ids, firms, why = CC.select(db, ref, hits)
+        assert g["body"]["ids"] == ids and g["body"]["firms"] == firms and g["body"]["why"] == why
+        cc = CC.CaseCopy(ref, tmp_path)
+        cc.make(db, "demo file", hits)
+        assert cc.counts() == {"nodes": g["body"]["nodes"], "relationships": g["body"]["relationships"]}
+        mine = sorted((h["check"], tuple(h["members"]), h["value"]) for h in g["body"]["hits"])
+        theirs = sorted((h["check"], tuple(h["members"]), h["value"]) for h in CC.case_hits(hits, ref))
+        assert mine == theirs
+        cc.close()

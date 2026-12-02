@@ -69,8 +69,9 @@ export function AboutPage() {
           <li className="panel stack-sm">
             <h3>Relate: the casework</h3>
             <p className="small">
-              Case pages, the drawings, the agent&rsquo;s brief, the Cypher box and the MCP tools all read a Relate file, opened read-only. The same file
-              opens with the <span className="mono">relate</span> command line, and in the browser on the no-install demo.
+              Each case gets its own Relate file: when a case opens, its firm and everything two steps out are copied from the office store into
+              <span className="mono"> cases/&lt;ref&gt;.rl</span>, and the nine checks on the copy must find the same. When the case closes, the
+              copy is sealed with a fingerprint. On the no-install demo the copy is a Relate graph in your browser.
             </p>
           </li>
           <li className="panel stack-sm">

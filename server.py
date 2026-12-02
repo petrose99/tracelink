@@ -442,10 +442,11 @@ def main(argv=None):
     ap.add_argument("--store", default=str(ROOT / "data" / "demo.rl"))
     ap.add_argument("--office", default=None, help="the office store's Bolt address, or 'off' to let the demo file "
                     f"play it (default $TRACELINK_OFFICE or {O.DEFAULT_URI})")
+    ap.add_argument("--cases", default=str(CASES), help="the folder for case copies (default cases/)")
     a = ap.parse_args(argv)
     if not (DIST / "index.html").is_file():
         sys.exit("web/dist is missing: run `npm run build` in web/ first")
-    srv, world = serve(a.store, a.port, office_uri=a.office)
+    srv, world = serve(a.store, a.port, office_uri=a.office, cases_dir=pathlib.Path(a.cases))
     print(f"Tracelink on Relate: http://127.0.0.1:{a.port}/ (store {a.store}, {len(world.cases.hits)} hits, "
           f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
     try:

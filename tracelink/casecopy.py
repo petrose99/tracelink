@@ -246,13 +246,18 @@ class Desk:
                 self.desks[ref] = (pool, CaseCopy(ref, self.folder), threading.Lock())
             return self.desks[ref]
 
+    def shown(self, ref):
+        """The file's path as the page shows it: from the repo root when it is inside it."""
+        p = (self.folder / f"{ref}.rl").resolve()
+        return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
+
     def status(self, ref):
         """What the case page shows: no copy yet, an open copy (its size, source, checks), or a sealed one."""
         pool, cc, _ = self._desk(ref)
         info = cc.info() if cc.exists() else None
         if info is None:
-            return {"ref": ref, "state": "none", "file": f"cases/{ref}.rl"}
-        out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": f"cases/{ref}.rl",
+            return {"ref": ref, "state": "none", "file": self.shown(ref)}
+        out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": self.shown(ref),
                **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
                                            "writeMs", "check")}}
         if cc.sealed:

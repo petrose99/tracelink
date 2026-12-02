@@ -761,3 +761,44 @@ export async function caseIndex(): Promise<Map<string, string>> {
   for (const r of rows) for (const f of r.ref.split("+")) if (!m.has(f)) m.set(f, r.ref);
   return m;
 }
+
+/** The case's own working copy: a Relate file under cases/ on the server, an in-memory Relate graph in the browser
+ * on the static site (tracelink/casecopy.py, relate/casecopy.ts). */
+export interface CaseCopy {
+  ref: string;
+  state: "none" | "open" | "sealed";
+  file: string | null;
+  inBrowser?: boolean;
+  source?: string;
+  copiedAt?: string;
+  firms?: string[];
+  why?: { peers: string[]; register: string[]; payments: string[] };
+  records?: number;
+  links?: number;
+  readMs?: number;
+  writeMs?: number;
+  check?: { findings: number; same: boolean; checks: string[] };
+  seal?: { sha256: string | null; exportSha256: string; export: string; nodes: number; relationships: number; sealedAt: string };
+}
+export type CopyAction = "status" | "open" | "seal";
+export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };
+
+export async function caseCopy(ref: string, action: CopyAction): Promise<CopyResult> {
+  if (!FIRM_REF.test(ref)) return { ok: false, message: "Case copies are for one firm (NV-T-nnn)." };
+  if (isStaticSite) {
+    const r = await relateCall({ status: "copy", open: "copyOpen", seal: "copySeal" }[action], [ref]);
+    return r.status === 200 ? { ok: true, data: r.body as unknown as CaseCopy } : { ok: false, message: String(r.body.error ?? r.status) };
+  }
+  let res: Response;
+  try {
+    const path = `api/case/${encodeURIComponent(ref)}/${action === "seal" ? "seal" : "copy"}`;
+    res = action === "status"
+      ? await fetch(path, { cache: "no-store" })
+      : await fetch(path, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" });
+  } catch {
+    return { ok: false, message: "The server did not answer. Is python server.py running?" };
+  }
+  const b = (await res.json().catch(() => null)) as (CaseCopy & { error?: string }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+}

@@ -34,7 +34,7 @@ DRAW_KINDS = {"firm", "person", "account", "address", "agent", "foreign", "party
 def site(tmp_path_factory):
     d = tmp_path_factory.mktemp("srv")
     w = build(7)
-    write(w, d / "w.rl")
+    write(w, d / "w.rl").close()
     srv, world = server.serve(d / "w.rl", 0, quiet=True)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
