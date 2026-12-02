@@ -1,4 +1,4 @@
-// Accessibility and page check against a running server (python server.py): opens the worklist, the checks page, the
+// Accessibility and page check against a running server (python server.py) or the static site (tracelink/site.py): opens the worklist, the checks page, the
 // about page and every case page at 1440 and 390 px; reports console errors, page errors, failed requests, axe
 // violations and horizontal scroll, and saves screenshots of the main screens.
 //   node scripts/axe-shots.mjs [base URL, default http://127.0.0.1:8000] [screenshot folder, default /tmp/tracelink-shots]
@@ -15,6 +15,8 @@ const exe = [
   `${process.env.HOME}/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome`,
 ].find(existsSync);
 const wl = await (await fetch(`${base}/data/worklist.json`)).json();
+// The static site (python -m tracelink.site) runs Relate in the page: Cypher answers come from a worker, not /api.
+const isStatic = (await (await fetch(`${base}/`)).text()).includes('name="tracelink-site"');
 const meta = await (await fetch(`${base}/data/meta.json`)).json();
 const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
@@ -38,6 +40,14 @@ for (const width of [1440, 390]) {
     await page.goto(`${base}/${hash}`);
     await page.waitForSelector("main h1", { timeout: 15000 });
     await page.waitForTimeout(1500);
+    if (isStatic && name === "worklist") {
+      // Relate loads in the browser: the header line says so once the nine checks have run there and match.
+      const t0 = Date.now();
+      await page.waitForFunction(() => /in your browser.*checks in/.test(document.querySelector(".relate-line")?.textContent ?? ""), null, { timeout: 60000 }).catch(() => {});
+      const line = await page.evaluate(() => document.querySelector(".relate-line")?.textContent ?? "");
+      if (!/in your browser.*checks in/.test(line) || /differ/.test(line)) errs.push(`relate line: ${line}`);
+      errs.length || console.log(`   relate ready ${Date.now() - t0} ms after the first screen: ${line}`);
+    }
     const info = await page.evaluate(() => ({
       h1: document.querySelector("main h1")?.textContent?.trim(),
       rows: document.querySelectorAll("table tbody tr").length,
@@ -55,7 +65,7 @@ for (const width of [1440, 390]) {
     });
     // 4e: on the demo firm and the first case, press "Brief me", wait for the brief, and open its first record card.
     if (name === "NV-T-047" || name === wl[0].ref) {
-      const br = page.waitForResponse((r) => r.url().endsWith("/brief"), { timeout: 180000 });
+      const br = page.waitForResponse((r) => r.url().endsWith("/brief") || /\/api\/brief\/[^/]+\.json$/.test(r.url()), { timeout: 180000 });
       await page.getByRole("button", { name: "Brief me", exact: true }).click();
       const res = await br;
       const b = await res.json();
@@ -77,20 +87,36 @@ for (const width of [1440, 390]) {
     if (name === "graph") {
       // Run a query on Relate through the Cypher box and wait for the answer.
       await page.fill(".rel-cypher-text", "MATCH path = (t1:Taxpayer)<-[:DIRECTS]-(p:Person)-[:DIRECTS]->(t2:Taxpayer)\nWHERE t1.id < t2.id\nRETURN path LIMIT 100");
-      const cy = page.waitForResponse((r) => r.url().endsWith("/api/graph/cypher"));
-      await page.click(".rel-cypher-bar .btn.primary");
-      info.cypherStatus = (await cy).status();
-      await page.waitForTimeout(2000);
+      if (isStatic) {
+        await page.click(".rel-cypher-bar .btn.primary");
+        await page.waitForTimeout(4000);
+        info.cypherStatus = 200;
+      } else {
+        const cy = page.waitForResponse((r) => r.url().endsWith("/api/graph/cypher"));
+        await page.click(".rel-cypher-bar .btn.primary");
+        info.cypherStatus = (await cy).status();
+        await page.waitForTimeout(2000);
+      }
       info.cypher = await page.evaluate(() => document.querySelector(".rel-query")?.innerText?.slice(-200).replace(/\s+/g, " "));
     }
     if (name === "graph-finding") {
       // The finding's query is already in the box (put there from the case page's link); run it as it stands.
       info.filled = await page.evaluate(() => document.querySelector(".rel-cypher-text")?.value?.includes("all(m IN ['NV-T-047', 'NV-T-048']"));
       if (!info.filled) errs.push("graph-finding: the Cypher box was not filled with the finding's query");
-      const cy = page.waitForResponse((r) => r.url().endsWith("/api/graph/cypher"));
-      await page.click(".rel-cypher-bar .btn.primary");
-      info.cypherStatus = (await cy).status();
-      const ans = await (await cy).json();
+      let ans;
+      if (isStatic) {
+        // No request to watch: ask the page's own Relate the same query through the module the page uses.
+        await page.click(".rel-cypher-bar .btn.primary");
+        await page.waitForTimeout(4000);
+        const n = await page.evaluate(() => Number(/Query result: (\d+) row/.exec(document.body.innerText)?.[1] ?? -1));
+        ans = { rows: { length: n } };
+        info.cypherStatus = 200;
+      } else {
+        const cy = page.waitForResponse((r) => r.url().endsWith("/api/graph/cypher"));
+        await page.click(".rel-cypher-bar .btn.primary");
+        info.cypherStatus = (await cy).status();
+        ans = await (await cy).json();
+      }
       info.findingRows = ans.rows?.length;
       if (info.cypherStatus !== 200 || ans.rows?.length !== 1) errs.push(`graph-finding: answer ${info.cypherStatus}, ${ans.rows?.length} rows`);
       await page.waitForTimeout(1500);

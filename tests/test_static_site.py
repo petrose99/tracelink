@@ -1,0 +1,175 @@
+"""The no-install site (step 4m): Relate in the browser must give the same answers as Relate in Python.
+
+web/src/relate/explorer.ts is a port of tracelink/graphapi.py. Here it runs under Node on Relate's WebAssembly build
+(the same engine the page loads), on the dump tracelink/dump.py writes, and every answer is compared with the Python
+Explorer and Cypher box on data/demo.rl: the nine checks' hits, the legend, search, node, expand, every Cypher
+starter and practice answer, and the refusals. Then the site builder's files are checked.
+"""
+
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+
+import pytest
+import relate
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from checks import run as checks  # noqa: E402
+from tracelink import dump as D  # noqa: E402
+from tracelink import graphapi as G  # noqa: E402
+
+WEB = ROOT / "web"
+NODE = shutil.which("node")
+WASM = WEB / "node_modules" / "@relate" / "relate-wasm" / "relate_bg.wasm"
+pytestmark = pytest.mark.skipif(not NODE or not WASM.exists(), reason="needs node and web/node_modules (npm ci)")
+
+
+@pytest.fixture(scope="module")
+def db():
+    c = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)
+    yield c
+    c.close()
+
+
+@pytest.fixture(scope="module")
+def files(db, tmp_path_factory):
+    d = tmp_path_factory.mktemp("wasm")
+    (d / "graph.json").write_text(json.dumps(D.dump(db)))
+    hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in checks.run(db)]
+    (d / "checks.json").write_text(json.dumps({
+        "dataAsAt": None, "hits": hits,
+        "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]}))
+    return d
+
+
+def browser(files, reqs):
+    (files / "req.json").write_text(json.dumps(reqs))
+    out = subprocess.run([NODE, "--experimental-strip-types", "--no-warnings", str(WEB / "scripts" / "relate-parity.mjs"),
+                          str(files / "graph.json"), str(files / "checks.json"), str(files / "req.json")],
+                         capture_output=True, text=True, timeout=120, check=True)
+    return json.loads(out.stdout)
+
+
+def py(db, op, args):
+    ex, box = G.Explorer(db), G.CypherBox(db)
+    try:
+        if op == "cypher":
+            code, body = box.answer(args[0])
+            body.pop("ms", None)
+            return {"status": code, "body": json.loads(json.dumps(body, default=str))}
+        body = ex.schema() if op == "schema" else getattr(ex, op)(*args)
+    except G.BadRequest as e:
+        return {"status": 400, "body": {"error": str(e)}}
+    if body is None:
+        return {"status": 404, "body": {"error": "no such node"}}
+    return {"status": 200, "body": json.loads(json.dumps(body, default=str))}
+
+
+def norm(a):
+    """Rows the engine returns in its own order (ties in a sort) compare as sets: sort lists of nodes and lines by id."""
+    b = json.loads(json.dumps(a))
+    body = b["body"]
+    for k in ("nodes", "relationships", "results"):
+        if isinstance(body.get(k), list):
+            body[k] = sorted(body[k], key=lambda x: x["id"])
+    if isinstance(body.get("rows"), list):
+        body["rows"] = sorted(body["rows"], key=json.dumps)
+    return b
+
+
+def test_dump_loads_into_relate_in_the_browser_and_the_nine_checks_agree(files):
+    got = browser(files, [{"op": "checks", "args": []}])[0]["body"]
+    want = json.loads((files / "checks.json").read_text())["hits"]
+    assert got["same"] is True
+    assert len(got["hits"]) == len(want) == 9
+
+
+def test_explorer_answers_match_python(db, files):
+    ids = ["NV-T-047", "NV-T-048", "NV-P-047", "NV-T-001", "PAY-00077", "NOPE-1", "bad id!"]
+    agent = list(db.execute("MATCH (a:ClearingAgent) RETURN a.id AS id LIMIT 1"))[0]["id"]
+    acct = list(db.execute("MATCH (b:BankAccount) RETURN b.id AS id LIMIT 1"))[0]["id"]
+    ids += [agent, acct]
+    reqs = [{"op": "schema", "args": []}]
+    reqs += [{"op": "search", "args": [q, None]} for q in ("elm", "NV-T-04", "rosa", "pay-0007", "x", "zzzz")]
+    reqs += [{"op": "search", "args": ["nv", "3"]}, {"op": "search", "args": ["nv", "99"]}]
+    reqs += [{"op": "node", "args": [i]} for i in ids]
+    reqs += [{"op": "expand", "args": [i, None, None, "both", None]} for i in ids]
+    reqs += [{"op": "expand", "args": ["NV-T-047", t, f, d, lim]} for t, f, d, lim in (
+        ("PAID_FROM,HOLDS", None, "both", None), (None, "bank", "in", None), (None, "register", "out", "100"),
+        (None, None, "both", "100"), (None, "nope", "both", None), (None, None, "sideways", None))]
+    got, want = browser(files, reqs), [py(db, r["op"], r["args"]) for r in reqs]
+    for r, g, w in zip(reqs, got, want):
+        assert norm(g) == norm(w), r
+
+
+def test_expand_order_matches_python_where_dates_differ(db, files):
+    """Lines come latest first: the shown 25 of a big firm are the same 25, whatever order the engine read them in."""
+    big = list(db.execute("MATCH (t:Taxpayer)-[r]-() RETURN t.id AS id, count(r) AS n ORDER BY n DESC LIMIT 1"))[0]["id"]
+    g = browser(files, [{"op": "expand", "args": [big, None, None, "both", "10"]}])[0]["body"]
+    w = py(db, "expand", [big, None, None, "both", "10"])["body"]
+    key = lambda x: (x["status"], x["type"], x["date"] or (x["dates"] or {}).get("last") or x["validFrom"] or "")
+    assert [key(x) for x in g["relationships"]] == [key(x) for x in w["relationships"]]
+    assert (g["total"], g["more"]) == (w["total"], w["more"])
+
+
+def test_cypher_box_matches_python(db, files):
+    teach = json.loads((WEB / "src" / "cypherTeach.json").read_text())
+    qs = [s["query"] for s in teach["starters"]] + [p["answer"] for p in teach["practice"]]
+    qs += [
+        "MATCH (t:Taxpayer {id: 'NV-T-047'})-[r]-(m) RETURN r",                    # lines alone: ends read after
+        "MATCH p = (t:Taxpayer {id: 'NV-T-047'})-[:DIRECTS]-() RETURN p",           # a path
+        "MATCH (t:Taxpayer) RETURN t.id, t.label ORDER BY t.id LIMIT 3",           # a table
+        "MATCH (t:Taxpayer {id: 'NV-T-047'}) RETURN t, t.label",                  # mixed: table with captions
+        "MATCH (a)-[r:SHARES_AGENT]->(b) RETURN a, r, b ORDER BY a.id, b.id LIMIT 3",                  # hidden lines dropped
+        "MATCH (n) RETURN n ORDER BY n.id",                                                  # over 500 rows
+        "MATCH (t:Taxpayer) CREATE (x:Taxpayer {id: 'X'}) RETURN x",               # refused by the filter
+        "MATCH (t:Taxpayer) RETURN t; MATCH (n) RETURN n", "MATCH (t:Taxpayer)", "CALL dbms.components()",
+        "CALL db.labels()", "MATCH (t:Taxpayer RETURN t", "MATCH (t:Taxpayer) RETURN t.`label` // SET x",
+        "RETURN 'a;b' AS s;",
+    ]
+    reqs = [{"op": "cypher", "args": [q]} for q in qs]
+    got, want = browser(files, reqs), [py(db, "cypher", r["args"]) for r in reqs]
+    for q, g, w in zip(qs, got, want):
+        g, w = norm(g), norm(w)
+        if w["status"] != 200 and w["body"].get("refused") == "syntax" and "detail" in w["body"]:
+            g["body"].pop("detail", None), w["body"].pop("detail", None)   # the engine's own words are not compared
+        assert g == w, q
+
+
+def test_a_write_past_the_filter_is_put_back(files):
+    """Guard 2 in the browser: the page's Relate is writable, so a query that changed it is refused and the graph is
+    loaded again as it was."""
+    a = browser(files, [{"op": "run", "args": ["CREATE (x:Taxpayer {id: 'X'}) RETURN x"]}])[0]
+    assert a["status"] == 400 and a["body"]["refused"] == "database"
+    assert a["body"]["nodesAfter"] == json.loads((files / "graph.json").read_text())["nodes"]
+
+
+def test_site_builder_writes_everything_the_page_reads(tmp_path):
+    from tracelink import site as S
+    if not (WEB / "dist" / "index.html").exists():
+        pytest.skip("web/dist not built")
+    out = S.build(tmp_path / "site", log=lambda *_: None)
+    data = out / "data"
+    assert 'name="tracelink-site"' in (out / "index.html").read_text()
+    meta = json.loads((data / "meta.json").read_text())
+    rows = json.loads((data / "worklist.json").read_text())
+    for r in rows:
+        assert (data / "cases" / f"{S.fname(r['ref'])}.json").exists()
+    groups = json.loads((data / "api" / "groups.json").read_text())["groups"]
+    assert groups and all((data / "api" / "group" / f"{S.fname(g['key'])}.json").exists() for g in groups)
+    brief = json.loads((data / "api" / "brief" / "NV-T-047.json").read_text())
+    assert brief["mode"] == "offline" and brief["findings"] and brief["records"] and not brief.get("note")
+    assert all(r in brief["records"] for f in brief["findings"] for r in f["refs"])
+    for p in ("case/NV-T-047.json", "case/NV-T-047/relationships.json", "case/NV-T-047/drawing.json"):
+        assert (data / "api" / p).exists(), p
+    ck = json.loads((data / "checks.json").read_text())
+    assert [f["id"] for f in ck["files"]] == checks.IDS and len(ck["hits"]) == 9
+    assert json.loads((data / "graph.json").read_text())["nodes"] > 1000
+    assert meta and not list(out.rglob("planted*"))
+    assert not any("LLM_API_KEY=" in p.read_text(errors="ignore") for p in data.rglob("*.json"))
+    with pytest.raises(SystemExit):        # never deletes a folder it did not make
+        (tmp_path / "other").mkdir()
+        S.build(tmp_path / "other", log=lambda *_: None)

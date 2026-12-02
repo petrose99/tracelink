@@ -1,4 +1,5 @@
 import type { Lane, Lever, RelId } from "./checks";
+import { isStaticSite, relateCall, relateHealth } from "./relate/client";
 
 export type Demo = "ordinary";
 
@@ -119,8 +120,11 @@ const API_REF = /^NV-[A-Za-z0-9_.:-]{1,80}$/;
 /** Thrown when the export is not there: the app then says how to load it. */
 export class NoData extends Error {}
 
+/** On the static site a '+' in a group reference is '_' in file names (tracelink/site.py). */
+const staticName = (path: string) => path.replace(/%2B|\+/gi, "_");
+
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`data/${path}`, { cache: "no-cache" });
+  const res = await fetch(`data/${isStaticSite ? staticName(path) : path}`, { cache: "no-cache" });
   if (res.status === 404) throw new NoData(path);
   if (!res.ok) throw new Error(`${path}: ${res.status}`);
   const type = res.headers.get("content-type") ?? "";
@@ -158,6 +162,8 @@ export interface GraphHealth {
   relate?: { nodes: number; relationships: number; checks: number; checksMs: number };
   /** How the case agent runs: a model (with fallbacks when it is busy) or offline from the checks. */
   agent?: AgentInfo;
+  /** Only on the static site: Relate loaded in this browser, and whether its own run of the checks gave the export's hits. */
+  browser?: { loadMs: number; readyMs: number; hits: number; same: boolean };
 }
 
 export interface AgentInfo { live: boolean; model: string | null; fallbacks: string[]; tools: string[] }
@@ -181,6 +187,12 @@ export type BriefResult = { ok: true; data: Brief } | { ok: false; message: stri
 
 export async function loadBrief(ref: string, question?: string, signal?: AbortSignal): Promise<BriefResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Briefings are for one firm (NV-T-nnn)." };
+  if (isStaticSite) {
+    if (question) return { ok: false, message: "Questions need the live agent: run python server.py with a model key (see the README)." };
+    const r = await fetch(`data/api/brief/${encodeURIComponent(ref)}.json`, { cache: "no-cache", signal }).catch(() => null);
+    const b = r?.ok ? ((await r.json().catch(() => null)) as Brief | null) : null;
+    return b ? { ok: true, data: b } : { ok: false, message: "This firm has no brief on the static site." };
+  }
   let res: Response;
   try {
     res = await fetch(`api/case/${encodeURIComponent(ref)}/brief`, {
@@ -237,7 +249,39 @@ export type GraphAnswer<T> =
   | { state: "off" }                        // no API next to this page, or the graph is not answering
   | { state: "error"; message: string };
 
+/** The static site answers the case API from files and the graph API from Relate in this browser (relate/worker.ts). */
+async function staticApi<T>(path: string): Promise<GraphAnswer<T>> {
+  const [route, query = ""] = path.split("?");
+  const qs = new URLSearchParams(query);
+  const g = /^graph\/(schema|search|node|expand)(?:\/(.+))?$/.exec(route);
+  let reply: { status: number; body: Record<string, unknown> };
+  if (route === "health") reply = await relateHealth();
+  else if (g) {
+    const id = g[2] ? decodeURIComponent(g[2]) : undefined;
+    const args = g[1] === "search" ? [qs.get("q") ?? "", qs.get("limit")]
+      : g[1] === "expand" ? [id, qs.get("type"), qs.get("family"), qs.get("dir") || "both", qs.get("limit")]
+      : [id];
+    reply = await relateCall(g[1], args);
+  } else if (/^(case\/[^/]+(\/relationships|\/drawing)?|groups|group\/[^/]+)$/.test(route)) {
+    let res: Response;
+    try {
+      res = await fetch(`data/api/${staticName(route)}.json`, { cache: "no-cache" });
+    } catch {
+      return { state: "off" };
+    }
+    if (res.status === 404) return { state: "absent", mode: "demo" };
+    const type = res.headers.get("content-type") ?? "";
+    if (!res.ok || !type.includes("json")) return { state: "off" };
+    return { state: "ok", data: (await res.json()) as T };
+  } else return { state: "off" };   // outcomes, saved views and export are not on the static site
+  if (reply.status === 200) return { state: "ok", data: reply.body as T };
+  if (reply.status === 404) return { state: "absent", mode: "demo" };
+  if (reply.status === 503) return { state: "off" };
+  return { state: "error", message: String(reply.body.error ?? reply.status) };
+}
+
 async function api<T>(path: string, signal?: AbortSignal): Promise<GraphAnswer<T>> {
+  if (isStaticSite) return staticApi<T>(path);
   let res: Response;
   try {
     res = await fetch(`api/${path}`, { cache: "no-store", signal });
@@ -571,6 +615,7 @@ export type SavedView = ViewSummary & ViewContent;
 export type Written<T> = { ok: true; data: T } | { ok: false; status: number; message: string; off?: boolean };
 
 async function send<T>(method: "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<Written<T>> {
+  if (isStaticSite) return { ok: false, status: 503, message: "the static demo saves nothing", off: true };
   let res: Response;
   try {
     res = await fetch(`api/${path}`, {
@@ -602,6 +647,7 @@ export const exportColumns = (sel: ExportSel) => send<ExportColumns>("POST", "gr
 /** The CSV itself, as a file to save. The server rebuilds the rows and logs the export. */
 export async function exportCsv(shape: ExportShape, sel: ExportSel):
   Promise<{ ok: true; blob: Blob; file: string; rows: number; missing: number; id: string | null } | { ok: false; message: string }> {
+  if (isStaticSite) return { ok: false, message: "the static demo has no export" };
   let res: Response;
   try {
     res = await fetch("api/graph/export", {
@@ -634,6 +680,13 @@ export interface CypherAnswer {
 export type CypherResult = { ok: true; data: CypherAnswer } | { ok: false; message: string; refused?: string; detail?: string };
 
 export async function runCypher(query: string, signal?: AbortSignal): Promise<CypherResult> {
+  if (isStaticSite) {
+    const r = await relateCall("cypher", [query]);
+    if (signal?.aborted) return { ok: false, message: "Stopped." };
+    if (r.status === 200) return { ok: true, data: r.body as unknown as CypherAnswer };
+    const b = r.body as { error?: string; refused?: string; detail?: string };
+    return { ok: false, message: b.error ?? `Relate refused it (${r.status}).`, refused: b.refused, detail: b.detail };
+  }
   let res: Response;
   try {
     res = await fetch("api/graph/cypher", {

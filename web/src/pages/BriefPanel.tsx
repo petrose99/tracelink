@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isStaticSite } from "../relate/client";
 import { FIRM_REF, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefRecord } from "../data";
 
 const TOOL_WORDS: Record<string, string> = {
@@ -21,6 +22,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   const out = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (isStaticSite) { setAgent({ live: false, model: null, fallbacks: [], tools: [] }); return; }
     loadGraphHealth().then((a) => setAgent(a.state === "ok" && a.data.agent ? a.data.agent : "off"), () => setAgent("off"));
   }, []);
   useEffect(() => {
@@ -49,6 +51,8 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   if (agent === null) return null;
   const how = agent === "off"
     ? null
+    : isStaticSite
+      ? <>This online demo has no language model, so Brief me shows the brief written offline from the nine checks. Run <span className="mono">python server.py</span> with a model key for the live agent and the ask box.</>
     : agent.live
       ? <>A language model (<span className="mono">{agent.model}</span>{agent.fallbacks.length ? ", or a backup when it is busy" : null}) reads this firm's records in Relate through {agent.tools.length} read-only tools.</>
       : <>No model key is set, so the brief is written offline from the nine checks. Set <span className="mono">LLM_API_KEY</span> to let a model investigate.</>;
@@ -57,7 +61,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
     <section className="card stack-sm brief" aria-labelledby="brief-h">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 id="brief-h">Case brief</h2>
-        <span className="badge outline">Drafted by an agent · the officer decides</span>
+        <span className="badge outline">{isStaticSite ? "Written from the checks · the officer decides" : "Drafted by an agent · the officer decides"}</span>
       </div>
       {agent === "off" ? (
         <p className="small muted">The case agent runs next to the app: start it with <span className="mono">python server.py</span>.</p>
@@ -78,14 +82,14 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               </>
             )}
           </div>
-          <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); if (q.trim()) run(q.trim()); }}>
+          {!isStaticSite && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); if (q.trim()) run(q.trim()); }}>
             <label className="field">
               Ask the agent about this firm
               <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
                 placeholder="e.g. who else does its director run?" />
             </label>
             <button type="submit" className="btn" disabled={busy || !q.trim()}>Ask</button>
-          </form>
+          </form>}
           {err && <p className="small" role="alert">{err}</p>}
           {b && <BriefOut b={b} at={out} />}
         </>

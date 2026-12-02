@@ -1,0 +1,120 @@
+"""Build the no-install demo: the front-end, its case export and Relate itself, as plain files for any static host.
+
+    python -m tracelink.site                    # -> site/ (from web/dist and data/demo.rl)
+    python -m http.server -d site 8090          # try it: http://127.0.0.1:8090
+
+Relate runs in the visitor's browser (WebAssembly, `@relate/relate-wasm`). It cannot open a .rl file, so this
+writes the store as a load script (tracelink/dump.py) that the page loads into Relate in a Web Worker. There the
+nine checks run again from checks/R*.cypher, and the Graph page's search, expand and Cypher box run on it.
+
+What the site holds, all read from the store through read-only connections (server.World):
+
+  data/meta.json, worklist.json, cases/<ref>.json   the worklist and case files (same as server.py's)
+  data/api/...                                       the case API's answers for every firm and case, as files
+  data/api/brief/<ref>.json                          the offline brief per firm (the page says there is no model)
+  data/graph.json                                    the store as a load script for Relate in the browser
+  data/checks.json                                   the nine checks as written, their titles and the export's hits:
+                                                     the page compares its own live hits with these
+
+A '+' in a group reference becomes '_' in file names (static hosts differ on '+' in paths).
+It never reads data/planted.json.
+"""
+
+import argparse
+import json
+import pathlib
+import shutil
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from agent import brief as A  # noqa: E402
+from checks import run as checks  # noqa: E402
+from tracelink import dump as dumpmod  # noqa: E402
+
+MARK = ".tracelink-site"
+META = '<meta name="tracelink-site" content="static">'
+
+
+def fname(ref):
+    return ref.replace("+", "_")
+
+
+def checks_file(world):
+    """The nine checks as written and the export's hits (members and value), for the page's own comparison."""
+    files = [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]
+    hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in world.cases.hits]
+    return {"dataAsAt": world.loaded, "files": files, "hits": hits}
+
+
+def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=print):
+    import server  # the same World the local server answers from
+
+    out, dist = pathlib.Path(out), pathlib.Path(dist)
+    if not (dist / "index.html").exists():
+        raise SystemExit(f"{dist}/index.html is missing: run npm run build in web/ first")
+    if out.exists():
+        if not (out / MARK).exists():
+            raise SystemExit(f"{out} exists and was not made by this script; not touching it")
+        shutil.rmtree(out)
+    shutil.copytree(dist, out)
+    (out / MARK).write_text("built by python -m tracelink.site\n")
+    html = (out / "index.html").read_text()
+    if META not in html:
+        html = html.replace("</head>", f"  {META}\n  </head>", 1)
+    (out / "index.html").write_text(html)
+
+    world = server.World(store)
+    data = out / "data"
+
+    def put(rel, obj):
+        p = data / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(obj, separators=(",", ":"), default=str))
+
+    put("meta.json", world.cases.meta)
+    put("worklist.json", world.cases.rows)
+    for ref, case in world.cases.cases.items():
+        put(f"cases/{fname(ref)}.json", case)
+
+    firms = sorted(world.cases.taxpayers)
+    for ref in firms:
+        for name, fn in (("", world.case), ("/relationships", world.relationships), ("/drawing", world.drawing)):
+            code, body = fn(ref)
+            if code == 200:
+                put(f"api/case/{ref}{name}.json", {**world.stamp(), **body})
+    code, body = world.groups()
+    put("api/groups.json", {**world.stamp(), **body})
+    for g in world.cases.groups:
+        code, body = world.group(g["key"])
+        if code == 200:
+            put(f"api/group/{fname(g['key'])}.json", {**world.stamp(), **body})
+
+    def offline(ref):
+        b = A.offline(world.agent_graph, ref)
+        refs = [r for f in b["findings"] for r in f["refs"]]
+        return {"ref": ref, "question": None, **b, "records": world.agent_graph.cards(refs), "seconds": 0, "kept": False}
+    for ref in firms:
+        put(f"api/brief/{ref}.json", world.agent_pool.submit(offline, ref).result())
+
+    d = world.pool.submit(dumpmod.dump, world.db).result()
+    put("graph.json", d)
+    put("checks.json", checks_file(world))
+    size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+    log(f"{out}: {len(firms)} firms, {len(world.cases.cases)} case files, graph {d['nodes']} nodes / "
+        f"{d['relationships']} links, {size / 1e6:.1f} MB in all")
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--out", default=str(ROOT / "site"))
+    ap.add_argument("--dist", default=str(ROOT / "web" / "dist"))
+    ap.add_argument("--store", default=str(ROOT / "data" / "demo.rl"))
+    a = ap.parse_args(argv)
+    build(a.out, a.dist, a.store)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,3 +1,4 @@
+import { isStaticSite } from "./relate/client";
 import { useEffect, useState } from "react";
 import { loadGraphHealth, loadMeta, NoData, type GraphHealth, type Meta } from "./data";
 import { Worklist } from "./pages/Worklist";
@@ -115,7 +116,7 @@ export function App() {
               <h1 id="graph-page-h">Graph</h1>
               <p className="lede">
                 Ask the Relate store yourself. Type Cypher or pick an example, search for a firm, person or record, and
-                double-click a dot to open its links. The store is opened read-only, so nothing here can change it.
+                double-click a dot to open its links. {isStaticSite ? "Relate runs here in your browser on a copy of the store; a query that would change it is refused and the copy is reloaded." : "The store is opened read-only, so nothing here can change it."}
               </p>
             </div>
             <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")! : "NV-T-047"}
@@ -140,16 +141,26 @@ export function App() {
 
 /** A quiet status line: the graph engine and the store's real size, from /api/health. Nothing shows if health does not answer. */
 function RelateLine() {
-  const [r, setR] = useState<GraphHealth["relate"] | null>(null);
+  const [h, setH] = useState<GraphHealth | null>(null);
+  const [waiting, setWaiting] = useState(isStaticSite);
   useEffect(() => {
-    loadGraphHealth().then((a) => setR(a.state === "ok" ? a.data.relate ?? null : null), () => setR(null));
+    loadGraphHealth().then((a) => setH(a.state === "ok" ? a.data : null), () => setH(null)).finally(() => setWaiting(false));
   }, []);
-  if (!r) return null;
+  const r = h?.relate;
+  if (!r) {
+    return waiting
+      ? <p className="relate-line" role="status"><span className="relate-dot" aria-hidden="true" />Loading Relate in your browser…</p>
+      : null;
+  }
   const n = (x: number) => x.toLocaleString("en-GB");
+  const b = h?.browser;
   return (
-    <p className="relate-line">
+    <p className="relate-line" role={b ? "status" : undefined}>
       <span className="relate-dot" aria-hidden="true" />
-      <span><span className="relate-name">Relate</span> · {n(r.nodes)} nodes · {n(r.relationships)} links · {n(r.checks)} checks in {n(r.checksMs)} ms</span>
+      <span>
+        <span className="relate-name">Relate</span>{b ? " in your browser" : ""} · {n(r.nodes)} nodes · {n(r.relationships)} links · {n(r.checks)} checks in {n(r.checksMs)} ms
+        {b && !b.same ? " · its results differ from the worklist's" : null}
+      </span>
     </p>
   );
 }
