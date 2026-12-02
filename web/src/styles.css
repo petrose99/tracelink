@@ -569,3 +569,18 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
   .usual-pick .usual-how { display: none; }
   .usual-how-inline { display: block; font-weight: 400; color: var(--ink-2); margin-top: 2px; }
 }
+
+/* 4y: point at a brief line, see its records. The line is the control; the drawing sits in the rail on wide screens. */
+.claim-point { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-left: 3px solid var(--line-strong); border-radius: 4px; padding: 2px 8px; margin-left: -11px; cursor: pointer; }
+.claim-point:hover, .claim-lit > .claim-point { background: var(--blue-wash); }
+.claim-point.on { border-left-color: var(--blue); background: var(--blue-wash); }
+.claim-point:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.claim-recs { background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; display: grid; gap: 4px; }
+.claim-recs p { margin: 0; }
+.claim-recs ul { margin: 0; padding-left: 18px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.brief-map .rel-canvas { height: 280px; }
+.point-hint { margin: 0; }
+.brief-map .rel-drawing { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.brief-map-say p { margin: 0; }
+.brief-map-say { display: grid; gap: 2px; min-height: 3.2em; }
+.brief-map .rel-zoom { display: none; }

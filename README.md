@@ -104,6 +104,13 @@ that cites no record, or any record that is not in the store, is removed with th
 on the static site) and runs one labelled made-up claim, citing `PAY-99999`, through the same check, so the officer
 sees it removed: nothing reaches the request without a record.
 
+Point at a line of the brief (hover, tap, or Tab and Enter) and the records it cites light up in the case drawing beside
+the brief; everything else fades. A line about the payments between two firms lights those two firms and the payment
+lines between them, not the shared director or the address. Press the line again, or Esc, to clear. On a phone the
+drawing is small, so the tap opens the line's record list instead (kind, payer → payee, amount, date). The page matches
+each cited id to the drawing's lines and dots (`web/src/claimPoint.ts`; mirrored and tested in
+`tests/test_claim_point.py` for every flagged firm). It works the same with the live agent and the offline brief.
+
 A real record is not enough either. Every line's facts are checked against the records it cites (`agent/facts.py`):
 the amounts and dates written in the line, and the facts the agent states in structured form (amount, date, payer →
 payee, who directs or owns which firm, how many records). A line saying "paid 900,000 XTS" that cites a real payment of

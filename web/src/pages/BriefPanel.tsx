@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
+import { useClaimPoint } from "../claimPoint";
 import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord,
   type BriefSection, type SourceCheck } from "../data";
 
@@ -24,6 +25,9 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   const [q, setQ] = useState("");
   const stop = useRef<AbortController | null>(null);
   const out = useRef<HTMLDivElement>(null);
+  const cp = useClaimPoint();
+  const setShared = cp?.setBrief;
+  useEffect(() => { setShared?.(b); }, [b, setShared]);
 
   useEffect(() => {
     if (isStaticSite) { setAgent({ live: false, model: null, fallbacks: [], tools: [] }); return; }
@@ -138,8 +142,9 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
 
       <section className="brief-part stack-sm" aria-labelledby="bp-show">
         <h3 className="h-small" id="bp-show"><span className="brief-num" aria-hidden="true">1</span>{PART.findings}</h3>
+        {b.findings.length > 0 && <PointHint />}
         {b.findings.length > 0
-          ? <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} text={f.text} refs={f.refs} records={b.records} />)}</ol>
+          ? <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} text={f.text} refs={f.refs} records={b.records} />)}</ol>
           : <p className="small muted">No check fired on this firm, and it shares nothing with another firm.</p>}
       </section>
 
@@ -148,7 +153,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           <h3 className="h-small" id="bp-say"><span className="brief-num" aria-hidden="true">2</span>{PART.may_say}</h3>
           <p className="small muted">Possibilities, not findings: lawful explanations the firm could give, each with the records that would bear it out or rule it out.</p>
           {maySay.length > 0
-            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} text={f.text} refs={f.refs} records={b.records} />)}</ul>
+            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} pkey={`may_say:${i}`} text={f.text} refs={f.refs} records={b.records} />)}</ul>
             : <p className="small muted">None drafted for these records.</p>}
         </section>
       )}
@@ -158,7 +163,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           <h3 className="h-small" id="bp-ask"><span className="brief-num" aria-hidden="true">3</span>{PART.ask}</h3>
           <ol className="brief-findings">
             {asks.map((a, i) => (
-              <Finding key={i} text={a.question} refs={a.refs} records={b.records}>
+              <Finding key={i} pkey={`ask:${i}`} text={a.question} refs={a.refs} records={b.records}>
                 {a.documents.length > 0 && (
                   <div className="small"><span className="muted">Documents to request:</span>
                     <ul className="brief-docs">{a.documents.map((d, j) => <li key={j}>{d}</li>)}</ul>
@@ -181,6 +186,15 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       <SourcesCheck b={b} />
     </div>
   );
+}
+
+/** One quiet line saying the brief's lines can be pointed at (4y). */
+function PointHint() {
+  const cp = useClaimPoint();
+  if (!cp) return null;
+  return <p className="small muted point-hint">{cp.wide
+    ? "Point at or press any line below to light up the records it cites in the drawing beside the brief."
+    : "Tap any line below to list the records it rests on."}</p>;
 }
 
 /** "N claims checked against the records": every line's facts were compared with the records it cites (agent/facts.py)
@@ -283,7 +297,7 @@ function SourcesCheck({ b }: { b: Brief }) {
             {lines.map((l, i) => {
               const missing = l.refs.filter((r) => !found.get(r)?.found);
               const madeUp = l.demo ? " This claim was made up to show the check; it is not part of the brief." : "";
-              const kinds = count(l.refs.map((r) => found.get(r)?.kind).filter((k): k is string => !!k));
+              const kinds = countKinds(l.refs.map((r) => found.get(r)?.kind).filter((k): k is string => !!k));
               return (
                 <li key={i} className={missing.length || l.why ? "gone" : "ok"}>
                   {l.demo && <span className="badge amber">Demonstration</span>}
@@ -313,21 +327,38 @@ const KIND_WORD: Record<string, [string, string]> = {
   ClearingAgent: ["clearing agent", "clearing agents"], Taxpayer: ["taxpayer", "taxpayers"], Person: ["person", "people"],
 };
 
-function count(kinds: string[]): string {
+export function countKinds(kinds: string[]): string {
   const m = new Map<string, number>();
   for (const k of kinds) m.set(k, (m.get(k) ?? 0) + 1);
   return [...m].map(([k, v]) => `${v} ${(KIND_WORD[k] ?? [k.toLowerCase(), k.toLowerCase()])[v === 1 ? 0 : 1]}`).join(", ");
 }
 
-function Finding({ text, refs, records, children }: { text: string; refs: string[]; records: Brief["records"]; children?: React.ReactNode }) {
+function Finding({ pkey, text, refs, records, children }: { pkey: string; text: string; refs: string[]; records: Brief["records"]; children?: React.ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  const cp = useClaimPoint();
   const shown = all ? refs : refs.slice(0, REFS_SHOWN);
+  const me = { key: pkey, text, refs };
+  const pressed = cp?.pinned?.key === pkey;
+  const lit = pressed || cp?.hover?.key === pkey;
+  // 4y: the line itself is the control. Hover or focus previews its records in the drawing beside the brief; a press
+  // keeps them lit (press again or Esc clears). On narrow screens the press opens the line's record list instead.
+  const hoverOn = () => cp?.setHover(me);
+  const hoverOff = () => { if (cp?.hover?.key === pkey) cp.setHover(null); };
   return (
-    <li className="stack-sm">
-      <span>{text}</span>
+    <li className={`stack-sm${lit ? " claim-lit" : ""}`}>
+      {cp ? (
+        <button type="button" className={`claim-point${pressed ? " on" : ""}`} aria-pressed={pressed}
+          title={cp.wide ? "Light up its records in the drawing" : "Show the records it cites"}
+          onClick={() => { cp.setPinned(pressed ? null : me); if (pressed) cp.setHover(null); }}
+          onMouseEnter={cp.wide ? hoverOn : undefined} onMouseLeave={cp.wide ? hoverOff : undefined}
+          onFocus={cp.wide ? hoverOn : undefined} onBlur={cp.wide ? hoverOff : undefined}>
+          {text}
+        </button>
+      ) : <span>{text}</span>}
+      {pressed && !cp?.wide && <ClaimRecords refs={refs} records={records} />}
       {children}
-      <span className="brief-refs">
+      {!(pressed && !cp?.wide) && <span className="brief-refs">
         <span className="small muted">Records:</span>
         {shown.map((r) => (
           <button key={r} type="button" className={`brief-ref mono${open === r ? " on" : ""}`} aria-expanded={open === r}
@@ -340,9 +371,32 @@ function Finding({ text, refs, records, children }: { text: string; refs: string
             {all ? "fewer" : `+${refs.length - REFS_SHOWN} more`}
           </button>
         )}
-      </span>
+      </span>}
       {open && <RecordCard id={open} r={records[open]} />}
     </li>
+  );
+}
+
+/** On a phone the drawing is small, so a pressed line lists the records it cites, in words. */
+function ClaimRecords({ refs, records }: { refs: string[]; records: Brief["records"] }) {
+  return (
+    <div className="claim-recs small" role="region" aria-label="The records this line cites">
+      <p className="muted">This line rests on {countKinds(refs.map((r) => records[r]?.kind).filter((k): k is string => !!k)) || `${refs.length} records`}:</p>
+      <ul>
+        {refs.map((r) => {
+          const c = records[r];
+          const amt = c?.values.amount, when = c?.values.date ?? c?.values.validFrom ?? c?.values.period;
+          return (
+            <li key={r}>
+              <span className="muted">{c ? (KIND_WORD[c.kind]?.[0] ?? c.kind.toLowerCase()) : "record"}</span>{" "}
+              <span className="mono">{short(r, c)}</span>
+              {typeof amt === "number" ? <>, {value("amount", amt)}</> : null}
+              {when != null && when !== "" ? <>, {String(when)}</> : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 

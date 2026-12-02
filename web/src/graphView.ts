@@ -81,6 +81,8 @@ export class NeoGraphView {
   private fitted = false;
   /** A phone-sized drawing (set by RelDrawing): fits after an expand stop at READABLE_FIT and pan to the new dots. */
   narrow = false;
+  /** false: no search bar floats over this frame (the drawing beside the brief), so fit uses the whole height. */
+  searchBar = true;
   /** Every dot's force place when Tree was chosen, so Force comes back to the same picture (step 13). */
   private forceSnap: Map<string, { x: number; y: number }> | null = null;
   /** Bumped whenever a dot moves; the line geometry is rebuilt only when it changes (PERF.cache). */
@@ -399,7 +401,7 @@ export class NeoGraphView {
     const { width, height } = this.sigma.getDimensions();
     if (!width || !height) return;
     // The search bar floats over the top of the frame (.rel-search: 10px + 36px + a gap): fit below it, so no dot sits under it.
-    const top = height > 2 * FIT_TOP ? FIT_TOP : 0, h = height - top;
+    const top = this.searchBar && height > 2 * FIT_TOP ? FIT_TOP : 0, h = height - top;
     let s = Math.max(ZOOM_MIN, Math.min(FIT_MAX, ((1 - ZOOM_FIT_PAD) * width) / (x1 - x0), ((1 - ZOOM_FIT_PAD) * h) / (y1 - y0)));
     const focus = this.narrow && near?.length && s < READABLE_FIT ? all.filter((n) => near.includes(n.id)) : [];
     if (focus.length) { s = READABLE_FIT; ({ x0, x1, y0, y1 } = box(focus)); }

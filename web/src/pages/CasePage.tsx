@@ -7,6 +7,8 @@ import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
 import { RelationshipsPanel } from "./Relationships";
 import { BriefPanel } from "./BriefPanel";
+import { BriefMap } from "./BriefMap";
+import { ClaimPointCtx, useClaimPointState } from "../claimPoint";
 import { linkLines, recordName } from "../linkLines";
 
 type Names = Partial<Record<RelId, string>>;
@@ -21,6 +23,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
   const relNames = relNamesOf(meta);
   const [c, setC] = useState<CaseFile | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const cp = useClaimPointState(refId);
   useEffect(() => {
     setC(null);
     setErr(null);
@@ -41,8 +44,10 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
   const ordered = orderHits(c.hits);
   const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id));
   const nothing = c.lever === "no_action";
+  const briefFirm = isGroup ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref;
 
   return (
+    <ClaimPointCtx.Provider value={cp}>
     <div className="stack">
       <nav aria-label="Breadcrumb" className="small">
         <a href="#/">Worklist</a> <span className="muted" aria-hidden="true">/</span> <span aria-current="page">{isGroup ? c.ref.split("+").join(" + ") : c.ref}</span>
@@ -85,6 +90,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
 
       <div className="case-grid">
         <aside className="rail" aria-label="Next step and decision">
+          <BriefMap firm={briefFirm} />
           <NextStep c={c} />
           <section className="card stack-sm" aria-labelledby="dec-h">
             <h2 id="dec-h" style={{ fontSize: 20 }}>Officer's decision</h2>
@@ -97,8 +103,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </aside>
         <div className="stack case-main">
           {isGroup && <MembersCard c={c} />}
-          <BriefPanel firm={isGroup ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref}
-            forGroup={isGroup} />
+          <BriefPanel firm={briefFirm} forGroup={isGroup} />
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (
             <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} caseRef={c.ref} />
@@ -119,6 +124,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </div>
       </div>
     </div>
+    </ClaimPointCtx.Provider>
   );
 }
 
