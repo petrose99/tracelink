@@ -22,9 +22,10 @@ def amounts(text):
     return AMOUNT.sub(lambda m: f"{int(m.group()):,}", text) if text else text
 
 
-def load(iid):
-    """(title, description, cypher) from checks/<iid>.cypher; comment lines hold the title and description."""
-    lines = (HERE / f"{iid}.cypher").read_text().splitlines()
+def load(iid, folder=HERE):
+    """(title, description, cypher) from checks/<iid>.cypher; comment lines hold the title and description.
+    `folder` = another set of the same nine files (checks/run1: the checks as they were for blind run 1)."""
+    lines = (pathlib.Path(folder) / f"{iid}.cypher").read_text().splitlines()
     notes = [ln[2:].strip() for ln in lines if ln.startswith("//")]
     title = notes[0].split("—", 1)[1].strip()
     return title, " ".join(notes[1:]), "\n".join(ln for ln in lines if not ln.startswith("//"))
@@ -65,12 +66,12 @@ def cypher_of(iid, p, members):
     return {"file": f"checks/{iid}.cypher", "text": load(iid)[2], "params": p, "run": finding_query(iid, p, members)}
 
 
-def run(db, ids=IDS):
+def run(db, ids=IDS, folder=HERE):
     """[hit]: {check, title, members, value, why, refs}, biggest value first within each check."""
     p = params(db)
     out = []
     for iid in ids:
-        title, _, q = load(iid)
+        title, _, q = load(iid, folder)
         rows = sorted((dict(r) for r in db.execute(q, p)), key=lambda r: -r["value"])
         seen = set()
         for r in rows:

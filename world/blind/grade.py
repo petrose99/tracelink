@@ -4,11 +4,19 @@ them against the sealed answer key. Two steps, so the key's sha256 can be commit
     python -m world.blind.grade build --out /tmp/blind --key /tmp/blind-key.json     # worlds + key, prints sha256
     python -m world.blind.grade score --out /tmp/blind --key /tmp/blind-key.json --json results/blind.json
 
+Blind run 2 (after the 4zh check fixes): new seeds, a new planter's script, and the same plants graded twice, by the
+checks in use and by the checks as they were for run 1 (checks/run1):
+
+    python -m world.blind.grade build --seeds 301-305 --planter world.blind.plants_b --out /tmp/blind2 --key /tmp/blind2-key.json
+    python -m world.blind.grade score --out /tmp/blind2 --key /tmp/blind2-key.json --json results/blind-2.json
+    python -m world.blind.grade score --checks checks/run1 --out /tmp/blind2 --key /tmp/blind2-key.json --json /tmp/b2-run1.json
+
 The key never goes in the repository; only its sha256 (results/blind-key.sha256) and the result do.
 """
 
 import argparse
 import hashlib
+import importlib
 import json
 import pathlib
 import time
@@ -23,9 +31,19 @@ FAMILIES = {
 }
 
 
-def build_worlds(out, key_path, seeds=SEEDS, firms=FIRMS, say=print):
-    from world.blind.plants_a import plant
+def planter_of(module):
+    """'world.blind.plants_a' -> its plant(w, seed) function."""
+    return importlib.import_module(module).plant
+
+
+def parse_seeds(text):
+    from world.sweep import parse_seeds as ps
+    return ps(text)
+
+
+def build_worlds(out, key_path, seeds=SEEDS, firms=FIRMS, say=print, planter="world.blind.plants_a"):
     from world.generate import build, write
+    plant = planter_of(planter)
     out = pathlib.Path(out)
     out.mkdir(parents=True, exist_ok=True)
     worlds = []
@@ -37,7 +55,10 @@ def build_worlds(out, key_path, seeds=SEEDS, firms=FIRMS, say=print):
         worlds.append({"seed": s, "firms": len(w.nodes["Taxpayer"]), "plants": key,
                        "demo": [p for p in w.planted]})
         say(f"seed {s}: {len(w.nodes['Taxpayer']):,} firms, {len(key)} blind plants ({time.perf_counter() - t0:.0f} s)")
-    data = json.dumps({"seeds": seeds, "firms": firms, "worlds": worlds}, indent=1, sort_keys=True).encode()
+    meta = {"seeds": seeds, "firms": firms, "worlds": worlds}
+    if planter != "world.blind.plants_a":     # run 1's key had no planter field; keep its bytes (and sha) as they were
+        meta["planter"] = planter
+    data = json.dumps(meta, indent=1, sort_keys=True).encode()
     pathlib.Path(key_path).write_bytes(data)
     digest = hashlib.sha256(data).hexdigest()
     say(f"key sha256 {digest}")
@@ -110,17 +131,18 @@ def summarise(graded):
     }
 
 
-def score(out, key_path, say=print):
+def score(out, key_path, say=print, checks=None):
     import relate
 
-    from checks.run import run
+    from checks.run import HERE, run
+    folder = pathlib.Path(checks) if checks else HERE
     raw = pathlib.Path(key_path).read_bytes()
     key = json.loads(raw)
     graded = []
     for world in key["worlds"]:
         db = relate.connect(str(pathlib.Path(out) / f"w{world['seed']}.rl"), read_only=True)
         t0 = time.perf_counter()
-        hits = run(db)
+        hits = run(db, folder=folder)
         ms = (time.perf_counter() - t0) * 1000
         db.close()
         g = grade_world(hits, world)
@@ -131,7 +153,9 @@ def score(out, key_path, say=print):
             f"{sum(p['role'] == 'lookalike' and p['outcome'] == 'caught' for p in g['plants'])}/20, "
             f"ordinary flags {len(g['ordinary'])}, demo {g['demo']['caught']}/{g['demo']['of']}")
     return {"schema": "tracelink.blind/1", "seeds": key["seeds"], "firms": key["firms"],
-            "keySha256": hashlib.sha256(raw).hexdigest(), "planter": "world/blind/plants_a.py",
+            "keySha256": hashlib.sha256(raw).hexdigest(),
+            "planter": key.get("planter", "world.blind.plants_a").replace(".", "/") + ".py",
+            "checks": str(checks or "checks"),
             "summary": summarise(graded),
             "worlds": [{"seed": g["seed"], "results": g["results"], "checksMs": g["checksMs"], "demo": g["demo"],
                         "ordinary": g["ordinary"]} for g in graded],
@@ -144,11 +168,14 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="folder for the blind worlds' .rl stores")
     ap.add_argument("--key", required=True, help="the sealed answer key (keep it outside the repository)")
     ap.add_argument("--json", help="score: write the result here")
+    ap.add_argument("--seeds", default="201-205", help="build: the worlds' seeds (run 1: 201-205)")
+    ap.add_argument("--planter", default="world.blind.plants_a", help="build: the planter's module")
+    ap.add_argument("--checks", help="score: another folder of the nine checks (e.g. checks/run1)")
     a = ap.parse_args(argv)
     if a.step == "build":
-        build_worlds(a.out, a.key)
+        build_worlds(a.out, a.key, seeds=parse_seeds(a.seeds), planter=a.planter)
         return
-    res = score(a.out, a.key)
+    res = score(a.out, a.key, checks=a.checks)
     s = res["summary"]
     print(f"schemes caught {s['caught']}/{s['schemes']} (touched {s['touched']}, missed {s['missed']}); lookalikes "
           f"flagged {s['lookalikesFlagged']}/{s['lookalikes']}; ordinary flags {s['ordinaryFlags']}; "

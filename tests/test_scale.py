@@ -40,10 +40,15 @@ def big(request, tmp_path_factory):
 
 
 def test_at_scale_only_the_planted_cases_fire(big):
+    """Nothing else fires, except (since 4zh) R4's 'one slip of the pen apart' question: two different people with
+    near-identical names whose firms trade. It is the rule's lawful lookalike and stays rare."""
     w, hits = big
     got = {(h["check"], tuple(h["members"])) for h in hits}
     want = {(p["check"], tuple(p["members"])) for p in w.planted if p["role"] == "hit"}
-    assert got == want
+    assert want <= got
+    extra = [h for h in hits if (h["check"], tuple(h["members"])) not in want]
+    assert all(h["check"] == "R4" and "slip of the pen" in h["why"] for h in extra), extra
+    assert len(extra) <= 1
 
 
 def test_the_background_comes_close_to_the_checks(big):

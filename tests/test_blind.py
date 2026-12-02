@@ -51,3 +51,19 @@ def test_committed_result_matches_the_preregistered_design():
     assert s["caught"] + s["touched"] + s["missed"] == 100
     for f in s["families"].values():
         assert f["schemes"] == 10 and f["lookalikes"] == 10
+
+
+def test_run1_checks_kept_and_loadable():
+    """checks/run1 holds the nine checks as they were for blind run 1, so run 2's plants can be graded by both."""
+    from checks.run import IDS, load
+    for iid in IDS:
+        title, _, q = load(iid, ROOT / "checks" / "run1")
+        assert title and "RETURN" in q
+    assert "ships goods in" in load("R2", ROOT / "checks" / "run1")[0]
+    assert load("R2")[0] != load("R2", ROOT / "checks" / "run1")[0]
+
+
+def test_grade_flags_parse_seeds_and_planter():
+    from world.blind.grade import parse_seeds, planter_of
+    assert parse_seeds("301-305") == [301, 302, 303, 304, 305]
+    assert callable(planter_of("world.blind.plants_a"))

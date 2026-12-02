@@ -3,6 +3,8 @@
 counted against the same 100 schemes and 100 lawful lookalikes as the nine checks.
 
     python -m world.blind.usualpick --out /tmp/blind [--key /tmp/blind-key.json] [--json results/blind-usualpick.json]
+    python -m world.blind.usualpick --seeds 301-305 --planter world.blind.plants_b --blind results/blind-2.json \
+        --out /tmp/blind2 --key /tmp/blind2-key.json --json results/blind-2-usualpick.json      # blind run 2
 
 Each world is rebuilt in memory (build + plant are seeded, so the plants are the sealed ones; with --key the rebuilt
 plants are compared with the sealed key and any difference stops the run). The pick size in each world is the number
@@ -17,7 +19,7 @@ import pathlib
 import statistics
 import time
 
-from world.blind.grade import FAMILIES, SEEDS, FIRMS
+from world.blind.grade import FAMILIES, FIRMS, parse_seeds, planter_of
 from world.usualpick import LABEL, METHODS, own_records, picks
 
 
@@ -39,12 +41,12 @@ def checks_reach(plants, flagged):
     return tally(plants, {"checks": flagged})["checks"]
 
 
-def one(seed, out, sealed=None, firms=FIRMS):
+def one(seed, out, sealed=None, firms=FIRMS, planter="world.blind.plants_a"):
     import relate
 
     from checks.run import run
-    from world.blind.plants_a import plant
     from world.generate import build, write
+    plant = planter_of(planter)
     t0 = time.perf_counter()
     w = build(seed, firms)
     key = plant(w, seed)
@@ -104,25 +106,29 @@ def main(argv=None):
     ap.add_argument("--out", required=True, help="folder with (or for) the blind worlds' .rl stores")
     ap.add_argument("--key", help="the sealed answer key, to confirm the rebuilt plants are the same")
     ap.add_argument("--json", help="write the result here")
+    ap.add_argument("--seeds", default="201-205", help="the blind worlds' seeds (run 1: 201-205, run 2: 301-305)")
+    ap.add_argument("--planter", default="world.blind.plants_a", help="the planter's module")
+    ap.add_argument("--blind", default="results/blind.json", help="the graded blind result for these worlds")
     a = ap.parse_args(argv)
+    seeds = parse_seeds(a.seeds)
     sealed = {}
     if a.key:
         k = json.loads(pathlib.Path(a.key).read_text())
         sealed = {wd["seed"]: wd["plants"] for wd in k["worlds"]}
     worlds = []
-    for s in SEEDS:
-        wd = one(s, a.out, sealed.get(s) if a.key else None)
+    for s in seeds:
+        wd = one(s, a.out, sealed.get(s) if a.key else None, planter=a.planter)
         worlds.append(wd)
         print(f"seed {s}: pick size {wd['n']}, checks reach {wd['checks']['schemes']}/20; "
               + "; ".join(f"{m} {wd['methods'][m]['schemes']}" for m in METHODS) + f" ({wd['seconds']} s)")
     root = pathlib.Path(__file__).resolve().parents[2]
-    blind = json.loads((root / "results" / "blind.json").read_text())
+    blind = json.loads((root / a.blind).read_text())
     summary = combine(worlds, blind)
     print(f"checks caught {summary['checksCaught']['schemes']}/100 (any firm questioned "
           f"{summary['checksAnyFirm']['schemes']}/100); " + "; ".join(
               f"{v['label']} {v['schemes']}/100 (lookalikes picked {v['lookalikes']})"
               for v in summary["methods"].values()))
-    res = {"schema": "tracelink.blind-usualpick/1", "seeds": SEEDS, "firms": FIRMS, "keySha256": blind["keySha256"],
+    res = {"schema": "tracelink.blind-usualpick/1", "seeds": seeds, "firms": FIRMS, "keySha256": blind["keySha256"],
            "method": "world/usualpick.py picks(), own seed usual-pick:<seed>; pick size = firms the nine checks "
                      "question in that world; reached = the pick holds any firm of the plant",
            "keyChecked": bool(a.key), "summary": summary,

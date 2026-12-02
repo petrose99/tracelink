@@ -706,10 +706,27 @@ def write(w, out, timings=None):
     return db
 
 
+def name_keys(name):
+    """Keys that let the graph find two names one slip of the pen apart: a letter dropped, doubled or added, or two
+    neighbouring letters swapped, inside a name part of five letters or more (case, dots and spaces ignored).
+    'text|-1|' is the cleaned name, 'text|i|c' the name with letter c at place i dropped. Two names are one slip
+    apart when they share a text and one of them is whole (a letter dropped or added), or they dropped neighbouring
+    places holding the same letter (two letters swapped). A changed letter does not count, nor any slip in a short
+    part: in short given names it makes another real name (Tara, Dara; Jon, Joy), a different person. The first key
+    is the whole name: identical names on two register records are different people to the register, never linked."""
+    s = " ".join("".join(c for c in name.lower() if c.isalpha() or c == " ").split())
+    long_part = []
+    for word in s.split(" "):
+        long_part += [len(word) >= 5] * len(word) + [False]
+    return [f"{s}|-1|"] + sorted({f"{s[:i] + s[i + 1:]}|{i}|{s[i]}" for i in range(len(s)) if long_part[i]})
+
+
 def write_into(db, w, timings=None):
     """Load the world into an empty graph through `db.execute(query, params)`: a Relate store, or the office's
     graph server over Bolt (tracelink/office.py). The same Cypher runs on both."""
     t0 = time.perf_counter()
+    for p in w.nodes["Person"]:
+        p["nameKeys"] = name_keys(p["label"])
     for label, rows in w.nodes.items():
         if not rows:
             continue
@@ -759,6 +776,16 @@ DERIVE = {
     "SHARES_DIRECTOR": """
         MATCH (a:Taxpayer)<-[ra:DIRECTS|OWNS]-(p:Person)-[rb:DIRECTS|OWNS]->(b:Taxpayer) WHERE a.id < b.id
         CREATE (a)-[:SHARES_DIRECTOR {status: 'derived', via: p.id, evidenceIds: [ra.sourcePk, rb.sourcePk]}]->(b)""",
+    # Two register entries for people whose names are one slip of the pen apart: the same person entered twice, or
+    # namesakes. Never shown as 'same director'; R4 reads it and says 'perhaps'.
+    "SAME_NAME": """
+        MATCH (p:Person) UNWIND p.nameKeys AS k WITH p, split(k, '|') AS kk
+        WITH kk[0] AS t, collect({p: p, i: toInteger(kk[1]), c: kk[2]}) AS ps WHERE size(ps) > 1
+        UNWIND ps AS a UNWIND ps AS b
+        WITH a, b WHERE a.p.id < b.p.id AND a.p.nameKeys[0] <> b.p.nameKeys[0]
+                    AND (a.i = -1 OR b.i = -1 OR (abs(a.i - b.i) = 1 AND a.c = b.c))
+        WITH DISTINCT a.p AS a, b.p AS b
+        CREATE (a)-[:SAME_NAME {status: 'derived', evidenceIds: [a.id, b.id]}]->(b)""",
     "SHARES_ADDRESS": """
         MATCH (a:Taxpayer)-[la:LOCATED_AT]->(x:Address)<-[lb:LOCATED_AT]-(b:Taxpayer) WHERE a.id < b.id
         CREATE (a)-[:SHARES_ADDRESS {status: 'derived', via: x.id, knownShared: x.knownShared,
