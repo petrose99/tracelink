@@ -2,11 +2,12 @@
 
 One group case per set of members: the hits of every check whose members are exactly that set. A hit on one firm is
 that firm's own case (a firm row on the worklist); a hit on two or more is a group case (ref = member refs joined
-by +). Routing is plain and fixed: cases ordered by the biggest amount behind them, the first SLOTS asked this month
-("slot"), the rest wait ("queued"). Each case is asked of one member, the addressee: the one with the most money on
-the pattern.
+by +). Grouping and routing run in Relate (checks/findings.py writes the hits as Finding nodes, checks/worklist.cypher reads
+the cases): cases ordered by the biggest amount behind them, the first SLOTS asked this month ("slot"), the rest wait
+("queued"). Each case is asked of one member, the addressee: the one with the most money on the pattern.
 """
 
+from checks import findings as F
 from checks import run as C
 
 from . import records as R
@@ -58,8 +59,6 @@ NEEDS = {
     "R9": [("customs", "customs declarations"), ("invoice", "invoices"), ("bank", "bank payments")],
 }
 
-# The money a member has on a pattern: what it paid, declared at customs, or left unpaid.
-MONEY_KINDS = {"Bank payment", "Customs declaration", "Taxpayer account entry"}
 
 
 class Cases:
@@ -83,34 +82,22 @@ class Cases:
 
     # ---------- group cases ----------
     def _groups(self):
-        sets = {}
-        for h in self.hits:
-            sets.setdefault(tuple(h["members"]), []).append(h)
+        """The cases, grouped and ordered by Relate: the hits go in as Finding nodes (checks/findings.py) and
+        checks/worklist.cypher returns one row per case in queue order. Only the reason's wording is made here."""
+        self.findings = F.graph(self.hits, self.rec)
+        by_id = {F.fid(h): h for h in self.hits}
         out = []
-        for members, hs in sets.items():
-            hs = sorted(hs, key=lambda h: (-h["value"], h["check"]))
-            amount = {m: 0.0 for m in members}
-            for h in hs:
-                if len(members) == 1:
-                    each = {members[0]: h["value"]}
-                else:
-                    each = {m: 0.0 for m in members}
-                    for x in h["refs"]:
-                        r = self.rec[x]
-                        if r["kind"] in MONEY_KINDS and r["party"] in each and r["amount"]:
-                            each[r["party"]] += float(r["amount"])
-                for m in members:
-                    amount[m] = max(amount[m], round(each[m], 2))
-            ms = sorted(members, key=lambda m: (-amount[m], m))
-            out.append({"key": "+".join(members), "members": ms, "amount": amount, "addressee": ms[0], "hits": hs,
-                        "lead": hs[0]["check"], "value": hs[0]["value"]})
-        out.sort(key=lambda g: (-g["value"], g["key"]))
-        for i, g in enumerate(out, 1):
-            g["position"] = i
-            g["status"] = "slot" if i <= SLOTS else "queued"
+        for r in F.worklist(self.findings, SLOTS):
+            hs = [by_id[x] for x in r["findings"]]
+            out.append({"key": r["key"], "members": [m["id"] for m in r["members"]],
+                        "amount": {m["id"]: m["amount"] for m in r["members"]}, "addressee": r["addressee"],
+                        "hits": hs, "lead": r["lead"], "value": r["value"], "position": r["position"],
+                        "status": r["status"]})
+        for g in out:
+            i = g["position"]
             names = ", ".join(f"{h['check']} ({self.names[h['check']]})" for h in g["hits"])
             g["reason"] = (f"Case on {names}: queue position {i}, "
-                           + (f"within this month's {SLOTS} relationship slots." if i <= SLOTS
+                           + (f"within this month's {SLOTS} relationship slots." if g["status"] == "slot"
                               else f"beyond this month's {SLOTS} relationship slots: waits for next month."))
         return out
 
