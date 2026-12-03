@@ -255,6 +255,8 @@ removes any line that calls something fraud, evasion or concealment. If no quest
 page says "The records Tracelink holds do not answer this", with what is missing. An answer is labelled "AI draft: a
 lead to check, not a finding", with the model and the time, and never goes into the information request. Each run is
 kept in the case copy like Brief me's.
+On 30 questions with known answers, Ask got 16 of 20 answerable ones right, 1 wrong and 3 not answered, and declined
+all 10 the records cannot answer; [docs/ASK.md](docs/ASK.md) has the fix that run led to and what is not checked.
 
 Brief me reads where the worklist and the case copy come from: the office store (Neo4j when it runs, else
 `data/demo.rl`), through the same office reader, not a file of its own. A line may cite only the case's firms and the

@@ -1,0 +1,2218 @@
+{
+ "date": "2026-12-03",
+ "store": "demo.rl",
+ "seed": 7,
+ "configured": {
+  "model": "gemma-4-31b-it",
+  "fallbacks": [
+   "gemini-3.5-flash-lite"
+  ]
+ },
+ "endpoint": "generativelanguage.googleapis.com",
+ "maxCalls": 60,
+ "modelCalls": 50,
+ "asked": 30,
+ "of": 30,
+ "summary": {
+  "questions": 30,
+  "error": 0,
+  "answerable": {
+   "scored": 20,
+   "right": 16,
+   "wrong": 1,
+   "notAnswered": 3
+  },
+  "notAnswerable": {
+   "scored": 10,
+   "right": 10,
+   "wrong": 0,
+   "notAnswered": 0
+  },
+  "wrong": 1,
+  "byTool": {
+   "payments_between": {
+    "right": 6,
+    "wrong": 0,
+    "notAnswered": 0
+   },
+   "common_people": {
+    "right": 4,
+    "wrong": 0,
+    "notAnswered": 0
+   },
+   "declarations_from": {
+    "right": 2,
+    "wrong": 0,
+    "notAnswered": 1
+   },
+   "same_place": {
+    "right": 4,
+    "wrong": 0,
+    "notAnswered": 0
+   },
+   "peer_price": {
+    "right": 0,
+    "wrong": 1,
+    "notAnswered": 2
+   }
+  }
+ },
+ "questions": [
+  {
+   "id": "Q01",
+   "question": "How much did Elm Minerals and Zephyr Pharma pay each other?",
+   "case": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "answerable": true,
+   "tool": "payments_between",
+   "expect": {
+    "kind": "totals",
+    "totals": [
+     {
+      "from": "NV-T-047",
+      "to": "NV-T-048",
+      "xts": 114714.73
+     },
+     {
+      "from": "NV-T-048",
+      "to": "NV-T-047",
+      "xts": 164007.02
+     }
+    ],
+    "all": 278721.75
+   },
+   "result": "right",
+   "why": "the totals are there",
+   "seconds": 3.3,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "payments_between"
+   ],
+   "kept": [
+    {
+     "text": "Zephyr Pharma (NV-T-048) paid Elm Minerals (NV-T-047) 34,333 XTS on 2025-01-29.",
+     "refs": [
+      "PAY-00079"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 34333
+      },
+      {
+       "kind": "date",
+       "date": "2025-01-29"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-048",
+       "to": "NV-T-047"
+      }
+     ]
+    },
+    {
+     "text": "Elm Minerals (NV-T-047) paid Zephyr Pharma (NV-T-048) 55,071 XTS on 2025-02-01.",
+     "refs": [
+      "PAY-00082"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 55071
+      },
+      {
+       "kind": "date",
+       "date": "2025-02-01"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-047",
+       "to": "NV-T-048"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Pharma (NV-T-048) paid Elm Minerals (NV-T-047) 42,178 XTS on 2025-02-02.",
+     "refs": [
+      "PAY-00077"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 42178
+      },
+      {
+       "kind": "date",
+       "date": "2025-02-02"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-048",
+       "to": "NV-T-047"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Pharma (NV-T-048) paid Elm Minerals (NV-T-047) 58,624 XTS on 2025-03-26.",
+     "refs": [
+      "PAY-00081"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 58624
+      },
+      {
+       "kind": "date",
+       "date": "2025-03-26"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-048",
+       "to": "NV-T-047"
+      }
+     ]
+    },
+    {
+     "text": "Elm Minerals (NV-T-047) paid Zephyr Pharma (NV-T-048) 59,643 XTS on 2025-07-25.",
+     "refs": [
+      "PAY-00078"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 59643
+      },
+      {
+       "kind": "date",
+       "date": "2025-07-25"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-047",
+       "to": "NV-T-048"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Pharma (NV-T-048) paid Elm Minerals (NV-T-047) 28,872 XTS on 2025-11-05.",
+     "refs": [
+      "PAY-00080"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 28872
+      },
+      {
+       "kind": "date",
+       "date": "2025-11-05"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-048",
+       "to": "NV-T-047"
+      }
+     ]
+    },
+    {
+     "text": "Total paid by Zephyr Pharma (NV-T-048) to Elm Minerals (NV-T-047) is 164,007 XTS.",
+     "refs": [
+      "PAY-00079",
+      "PAY-00077",
+      "PAY-00081",
+      "PAY-00080"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 164007
+      }
+     ]
+    },
+    {
+     "text": "Total paid by Elm Minerals (NV-T-047) to Zephyr Pharma (NV-T-048) is 114,715 XTS.",
+     "refs": [
+      "PAY-00082",
+      "PAY-00078"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 114715
+      }
+     ]
+    }
+   ],
+   "summary": "Elm Minerals and Zephyr Pharma made six payments to each other totaling 278,722 XTS.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q02",
+   "question": "How much did Umber Builders and Orchid Textiles pay each other?",
+   "case": [
+    "NV-T-049",
+    "NV-T-050"
+   ],
+   "answerable": true,
+   "tool": "payments_between",
+   "expect": {
+    "kind": "totals",
+    "totals": [
+     {
+      "from": "NV-T-049",
+      "to": "NV-T-050",
+      "xts": 162234.56
+     },
+     {
+      "from": "NV-T-050",
+      "to": "NV-T-049",
+      "xts": 189717.43
+     }
+    ],
+    "all": 351951.99
+   },
+   "result": "right",
+   "why": "the totals are there",
+   "seconds": 3.6,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "payments_between"
+   ],
+   "kept": [
+    {
+     "text": "Umber Builders (NV-T-049) paid Orchid Textiles (NV-T-050) 45,457 XTS on 2025-02-02.",
+     "refs": [
+      "PAY-00083",
+      "NV-T-049",
+      "NV-T-050"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-049",
+       "to": "NV-T-050"
+      },
+      {
+       "kind": "amount",
+       "xts": 45457
+      },
+      {
+       "kind": "date",
+       "date": "2025-02-02"
+      }
+     ]
+    },
+    {
+     "text": "Orchid Textiles (NV-T-050) paid Umber Builders (NV-T-049) 67,067 XTS on 2025-04-26.",
+     "refs": [
+      "PAY-00087",
+      "NV-T-050",
+      "NV-T-049"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-050",
+       "to": "NV-T-049"
+      },
+      {
+       "kind": "amount",
+       "xts": 67067
+      },
+      {
+       "kind": "date",
+       "date": "2025-04-26"
+      }
+     ]
+    },
+    {
+     "text": "Umber Builders (NV-T-049) paid Orchid Textiles (NV-T-050) 55,917 XTS on 2025-04-29.",
+     "refs": [
+      "PAY-00088",
+      "NV-T-049",
+      "NV-T-050"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-049",
+       "to": "NV-T-050"
+      },
+      {
+       "kind": "amount",
+       "xts": 55917
+      },
+      {
+       "kind": "date",
+       "date": "2025-04-29"
+      }
+     ]
+    },
+    {
+     "text": "Umber Builders (NV-T-049) paid Orchid Textiles (NV-T-050) 60,861 XTS on 2025-08-12.",
+     "refs": [
+      "PAY-00085",
+      "NV-T-049",
+      "NV-T-050"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-049",
+       "to": "NV-T-050"
+      },
+      {
+       "kind": "amount",
+       "xts": 60861
+      },
+      {
+       "kind": "date",
+       "date": "2025-08-12"
+      }
+     ]
+    },
+    {
+     "text": "Orchid Textiles (NV-T-050) paid Umber Builders (NV-T-049) 55,818 XTS on 2025-09-02.",
+     "refs": [
+      "PAY-00084",
+      "NV-T-050",
+      "NV-T-049"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-050",
+       "to": "NV-T-049"
+      },
+      {
+       "kind": "amount",
+       "xts": 55818
+      },
+      {
+       "kind": "date",
+       "date": "2025-09-02"
+      }
+     ]
+    },
+    {
+     "text": "Orchid Textiles (NV-T-050) paid Umber Builders (NV-T-049) 66,832 XTS on 2025-12-02.",
+     "refs": [
+      "PAY-00086",
+      "NV-T-050",
+      "NV-T-049"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-050",
+       "to": "NV-T-049"
+      },
+      {
+       "kind": "amount",
+       "xts": 66832
+      },
+      {
+       "kind": "date",
+       "date": "2025-12-02"
+      }
+     ]
+    },
+    {
+     "text": "Total payments from Umber Builders (NV-T-049) to Orchid Textiles (NV-T-050) were 162,235 XTS.",
+     "refs": [
+      "NV-T-049",
+      "NV-T-050",
+      "PAY-00083",
+      "PAY-00085",
+      "PAY-00088"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 162235
+      }
+     ]
+    },
+    {
+     "text": "Total payments from Orchid Textiles (NV-T-050) to Umber Builders (NV-T-049) were 189,717 XTS.",
+     "refs": [
+      "NV-T-050",
+      "NV-T-049",
+      "PAY-00084",
+      "PAY-00086",
+      "PAY-00087"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 189717
+      }
+     ]
+    }
+   ],
+   "summary": "Umber Builders (NV-T-049) and Orchid Textiles (NV-T-050) made six payments to each other totaling 351,952 XTS.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q03",
+   "question": "How much did Tamarind Agri and Saffron Packaging pay each other?",
+   "case": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "answerable": true,
+   "tool": "payments_between",
+   "expect": {
+    "kind": "totals",
+    "totals": [
+     {
+      "from": "NV-T-051",
+      "to": "NV-T-052",
+      "xts": 143341.27
+     },
+     {
+      "from": "NV-T-052",
+      "to": "NV-T-051",
+      "xts": 87528.0
+     }
+    ],
+    "all": 230869.27
+   },
+   "result": "right",
+   "why": "the totals are there",
+   "seconds": 4.1,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "payments_between"
+   ],
+   "kept": [
+    {
+     "text": "Tamarind Agri (NV-T-051) paid Saffron Packaging (NV-T-052) 52,731 XTS on 2025-03-23.",
+     "refs": [
+      "PAY-00091",
+      "NV-T-051",
+      "NV-T-052"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-051",
+       "to": "NV-T-052"
+      },
+      {
+       "kind": "amount",
+       "xts": 52731
+      },
+      {
+       "kind": "date",
+       "date": "2025-03-23"
+      }
+     ]
+    },
+    {
+     "text": "Tamarind Agri (NV-T-051) paid Saffron Packaging (NV-T-052) 45,408 XTS on 2025-05-14.",
+     "refs": [
+      "PAY-00090",
+      "NV-T-051",
+      "NV-T-052"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-051",
+       "to": "NV-T-052"
+      },
+      {
+       "kind": "amount",
+       "xts": 45408
+      },
+      {
+       "kind": "date",
+       "date": "2025-05-14"
+      }
+     ]
+    },
+    {
+     "text": "Tamarind Agri (NV-T-051) paid Saffron Packaging (NV-T-052) 45,202 XTS on 2025-09-17.",
+     "refs": [
+      "PAY-00089",
+      "NV-T-051",
+      "NV-T-052"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-051",
+       "to": "NV-T-052"
+      },
+      {
+       "kind": "amount",
+       "xts": 45202
+      },
+      {
+       "kind": "date",
+       "date": "2025-09-17"
+      }
+     ]
+    },
+    {
+     "text": "Saffron Packaging (NV-T-052) paid Tamarind Agri (NV-T-051) 33,070 XTS on 2025-07-14.",
+     "refs": [
+      "PAY-00093",
+      "NV-T-052",
+      "NV-T-051"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-052",
+       "to": "NV-T-051"
+      },
+      {
+       "kind": "amount",
+       "xts": 33070
+      },
+      {
+       "kind": "date",
+       "date": "2025-07-14"
+      }
+     ]
+    },
+    {
+     "text": "Saffron Packaging (NV-T-052) paid Tamarind Agri (NV-T-051) 54,458 XTS on 2025-07-19.",
+     "refs": [
+      "PAY-00092",
+      "NV-T-052",
+      "NV-T-051"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-052",
+       "to": "NV-T-051"
+      },
+      {
+       "kind": "amount",
+       "xts": 54458
+      },
+      {
+       "kind": "date",
+       "date": "2025-07-19"
+      }
+     ]
+    },
+    {
+     "text": "Total payments from Tamarind Agri (NV-T-051) to Saffron Packaging (NV-T-052) were 143,341 XTS.",
+     "refs": [
+      "NV-T-051",
+      "NV-T-052",
+      "PAY-00091",
+      "PAY-00090",
+      "PAY-00089"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 143341
+      }
+     ]
+    },
+    {
+     "text": "Total payments from Saffron Packaging (NV-T-052) to Tamarind Agri (NV-T-051) were 87,528 XTS.",
+     "refs": [
+      "NV-T-052",
+      "NV-T-051",
+      "PAY-00093",
+      "PAY-00092"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 87528
+      }
+     ]
+    }
+   ],
+   "summary": "Tamarind Agri (NV-T-051) and Saffron Packaging (NV-T-052) made bidirectional payments totaling 143,341 XTS and 87,528 XTS.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q04",
+   "question": "How much did Zephyr Hardware and Raven Builders pay each other?",
+   "case": [
+    "NV-T-053",
+    "NV-T-054"
+   ],
+   "answerable": true,
+   "tool": "payments_between",
+   "expect": {
+    "kind": "totals",
+    "totals": [
+     {
+      "from": "NV-T-053",
+      "to": "NV-T-054",
+      "xts": 235809.45
+     }
+    ],
+    "all": 235809.45
+   },
+   "result": "right",
+   "why": "the totals are there",
+   "seconds": 4.4,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "payments_between"
+   ],
+   "kept": [
+    {
+     "text": "Zephyr Hardware (NV-T-053) paid Raven Builders (NV-T-054) 37,522 XTS on 2025-01-16.",
+     "refs": [
+      "PAY-00098"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-053",
+       "to": "NV-T-054"
+      },
+      {
+       "kind": "amount",
+       "xts": 37522
+      },
+      {
+       "kind": "date",
+       "date": "2025-01-16"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Hardware (NV-T-053) paid Raven Builders (NV-T-054) 52,310 XTS on 2025-02-27.",
+     "refs": [
+      "PAY-00096"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-053",
+       "to": "NV-T-054"
+      },
+      {
+       "kind": "amount",
+       "xts": 52310
+      },
+      {
+       "kind": "date",
+       "date": "2025-02-27"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Hardware (NV-T-053) paid Raven Builders (NV-T-054) 42,115 XTS on 2025-03-16.",
+     "refs": [
+      "PAY-00095"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-053",
+       "to": "NV-T-054"
+      },
+      {
+       "kind": "amount",
+       "xts": 42115
+      },
+      {
+       "kind": "date",
+       "date": "2025-03-16"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Hardware (NV-T-053) paid Raven Builders (NV-T-054) 46,837 XTS on 2025-06-26.",
+     "refs": [
+      "PAY-00097"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-053",
+       "to": "NV-T-054"
+      },
+      {
+       "kind": "amount",
+       "xts": 46837
+      },
+      {
+       "kind": "date",
+       "date": "2025-06-26"
+      }
+     ]
+    },
+    {
+     "text": "Zephyr Hardware (NV-T-053) paid Raven Builders (NV-T-054) 57,025 XTS on 2025-11-15.",
+     "refs": [
+      "PAY-00094"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-053",
+       "to": "NV-T-054"
+      },
+      {
+       "kind": "amount",
+       "xts": 57025
+      },
+      {
+       "kind": "date",
+       "date": "2025-11-15"
+      }
+     ]
+    }
+   ],
+   "summary": "Zephyr Hardware (NV-T-053) paid Raven Builders (NV-T-054) a total of 235,809 XTS across five payments, while Raven Builders made no payments to Zephyr Hardware.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q05",
+   "question": "How much did Delta Foods and Maple Foods pay each other?",
+   "case": [
+    "NV-T-055",
+    "NV-T-056",
+    "NV-T-057"
+   ],
+   "answerable": true,
+   "tool": "payments_between",
+   "expect": {
+    "kind": "totals",
+    "totals": [
+     {
+      "from": "NV-T-055",
+      "to": "NV-T-056",
+      "xts": 316067.38
+     }
+    ],
+    "all": 316067.38
+   },
+   "result": "right",
+   "why": "the totals are there",
+   "seconds": 76.9,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "payments_between"
+   ],
+   "kept": [
+    {
+     "text": "Delta Foods [NV-T-055] paid Maple Foods [NV-T-056] 316,067 XTS on 2025-03-14 (PAY-00099).",
+     "refs": [
+      "PAY-00099",
+      "NV-T-055",
+      "NV-T-056"
+     ],
+     "facts": [
+      {
+       "kind": "paid",
+       "from": "NV-T-055",
+       "to": "NV-T-056"
+      },
+      {
+       "kind": "amount",
+       "xts": 316067
+      },
+      {
+       "kind": "date",
+       "date": "2025-03-14"
+      }
+     ]
+    }
+   ],
+   "summary": "Delta Foods (NV-T-055) paid Maple Foods (NV-T-056) a total of 316,067 XTS across 1 payment.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q06",
+   "question": "How much did Wattle Hardware and Upland Textiles pay each other?",
+   "case": [
+    "NV-T-058",
+    "NV-T-059",
+    "NV-T-060"
+   ],
+   "answerable": true,
+   "tool": "payments_between",
+   "expect": {
+    "kind": "totals",
+    "totals": [
+     {
+      "from": "NV-T-058",
+      "to": "NV-T-059",
+      "xts": 363564.81
+     }
+    ],
+    "all": 363564.81
+   },
+   "result": "right",
+   "why": "the totals are there",
+   "seconds": 6.8,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "payments_between"
+   ],
+   "kept": [
+    {
+     "text": "Wattle Hardware (NV-T-058) paid Upland Textiles (NV-T-059) 363,565 XTS on 2025-01-26 (PAY-00102).",
+     "refs": [
+      "PAY-00102",
+      "NV-T-058",
+      "NV-T-059"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 363565
+      },
+      {
+       "kind": "date",
+       "date": "2025-01-26"
+      },
+      {
+       "kind": "paid",
+       "from": "NV-T-058",
+       "to": "NV-T-059"
+      }
+     ]
+    }
+   ],
+   "summary": "Wattle Hardware (NV-T-058) paid Upland Textiles (NV-T-059) 363,565 XTS on 2025-01-26, and no payments in the reverse direction are recorded.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q07",
+   "question": "Does anyone direct or own both Elm Minerals and Zephyr Pharma?",
+   "case": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "answerable": true,
+   "tool": "common_people",
+   "expect": {
+    "kind": "people",
+    "people": [
+     "NV-P-047"
+    ],
+    "names": [
+     "Rosa Lima"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 102.9,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "common_people"
+   ],
+   "kept": [
+    {
+     "text": "Rosa Lima (NV-P-047) directs Elm Minerals (NV-T-047).",
+     "refs": [
+      "NV-P-047",
+      "NV-T-047",
+      "company-register:NV-T-047:NV-P-047"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-047",
+       "firm": "NV-T-047"
+      }
+     ]
+    },
+    {
+     "text": "Rosa Lima (NV-P-047) directs Zephyr Pharma (NV-T-048).",
+     "refs": [
+      "NV-P-047",
+      "NV-T-048",
+      "company-register:NV-T-048:NV-P-047"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-047",
+       "firm": "NV-T-048"
+      }
+     ]
+    }
+   ],
+   "summary": "Rosa Lima (NV-P-047) directs both Elm Minerals (NV-T-047) and Zephyr Pharma (NV-T-048).",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q08",
+   "question": "Does anyone direct or own both Umber Builders and Orchid Textiles?",
+   "case": [
+    "NV-T-049",
+    "NV-T-050"
+   ],
+   "answerable": true,
+   "tool": "common_people",
+   "expect": {
+    "kind": "people",
+    "people": [
+     "NV-P-048"
+    ],
+    "names": [
+     "Nora Demir"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 2.7,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "common_people"
+   ],
+   "kept": [
+    {
+     "text": "Nora Demir [NV-P-048] directs Umber Builders [NV-T-049].",
+     "refs": [
+      "NV-P-048",
+      "NV-T-049",
+      "company-register:NV-T-049:NV-P-048"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-048",
+       "firm": "NV-T-049"
+      }
+     ]
+    },
+    {
+     "text": "Nora Demir [NV-P-048] directs Orchid Textiles [NV-T-050].",
+     "refs": [
+      "NV-P-048",
+      "NV-T-050",
+      "company-register:NV-T-050:NV-P-048"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-048",
+       "firm": "NV-T-050"
+      }
+     ]
+    }
+   ],
+   "summary": "Nora Demir [NV-P-048] directs both Umber Builders [NV-T-049] and Orchid Textiles [NV-T-050].",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q09",
+   "question": "Does anyone direct or own both Larch Packaging and Pine Electrics?",
+   "case": [
+    "NV-T-063",
+    "NV-T-064"
+   ],
+   "answerable": true,
+   "tool": "common_people",
+   "expect": {
+    "kind": "people",
+    "people": [
+     "NV-P-061"
+    ],
+    "names": [
+     "Priya Torres"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 61.7,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "common_people"
+   ],
+   "kept": [
+    {
+     "text": "Priya Torres [NV-P-061] directs Larch Packaging [NV-T-063].",
+     "refs": [
+      "NV-T-063",
+      "NV-P-061",
+      "company-register:NV-T-063:NV-P-061"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-061",
+       "firm": "NV-T-063"
+      }
+     ]
+    },
+    {
+     "text": "Priya Torres [NV-P-061] directs Pine Electrics [NV-T-064].",
+     "refs": [
+      "NV-T-064",
+      "NV-P-061",
+      "company-register:NV-T-064:NV-P-061"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-061",
+       "firm": "NV-T-064"
+      }
+     ]
+    }
+   ],
+   "summary": "Priya Torres directs both Larch Packaging and Pine Electrics.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q10",
+   "question": "Does anyone direct or own both Jasper Packaging and Marula Electrics?",
+   "case": [
+    "NV-T-065",
+    "NV-T-066"
+   ],
+   "answerable": true,
+   "tool": "common_people",
+   "expect": {
+    "kind": "people",
+    "people": [
+     "NV-P-062"
+    ],
+    "names": [
+     "Zara Osei"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 2.5,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "common_people"
+   ],
+   "kept": [
+    {
+     "text": "Zara Osei [NV-P-062] directs Jasper Packaging [NV-T-065].",
+     "refs": [
+      "NV-P-062",
+      "NV-T-065",
+      "company-register:NV-T-065:NV-P-062"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-062",
+       "firm": "NV-T-065"
+      }
+     ]
+    },
+    {
+     "text": "Zara Osei [NV-P-062] directs Marula Electrics [NV-T-066].",
+     "refs": [
+      "NV-P-062",
+      "NV-T-066",
+      "company-register:NV-T-066:NV-P-062"
+     ],
+     "facts": [
+      {
+       "kind": "directs",
+       "who": "NV-P-062",
+       "firm": "NV-T-066"
+      }
+     ]
+    }
+   ],
+   "summary": "Zara Osei directs both Jasper Packaging and Marula Electrics.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q11",
+   "question": "Which customs entries did Kite Motors declare from Bluewater Supply Co?",
+   "case": [
+    "NV-T-043",
+    "NV-T-044"
+   ],
+   "answerable": true,
+   "tool": "declarations_from",
+   "expect": {
+    "kind": "declarations",
+    "declarations": [
+     "CUS-00031",
+     "CUS-00032"
+    ],
+    "n": 2
+   },
+   "result": "right",
+   "why": "the entries are there",
+   "seconds": 95.0,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "declarations_from"
+   ],
+   "kept": [
+    {
+     "text": "Kite Motors [NV-T-043] declared customs entry CUS-00032 from Bluewater Supply Co [FP-bluewatersupplyco] valued at 91439 XTS on 2025-06-21.",
+     "refs": [
+      "NV-T-043",
+      "FP-bluewatersupplyco",
+      "CUS-00032"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 91439
+      },
+      {
+       "kind": "date",
+       "date": "2025-06-21"
+      }
+     ]
+    },
+    {
+     "text": "Kite Motors [NV-T-043] declared customs entry CUS-00031 from Bluewater Supply Co [FP-bluewatersupplyco] valued at 101110 XTS on 2025-12-02.",
+     "refs": [
+      "NV-T-043",
+      "FP-bluewatersupplyco",
+      "CUS-00031"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 101110
+      },
+      {
+       "kind": "date",
+       "date": "2025-12-02"
+      }
+     ]
+    }
+   ],
+   "summary": "Kite Motors (NV-T-043) declared two customs entries from Bluewater Supply Co (FP-bluewatersupplyco).",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q12",
+   "question": "Which customs entries did Nova Electrics declare from Eastline Components?",
+   "case": [
+    "NV-T-045",
+    "NV-T-046"
+   ],
+   "answerable": true,
+   "tool": "declarations_from",
+   "expect": {
+    "kind": "declarations",
+    "declarations": [
+     "CUS-00035",
+     "CUS-00036"
+    ],
+    "n": 2
+   },
+   "result": "notAnswered",
+   "why": "no line held up against its records",
+   "seconds": 2.3,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "declarations_from"
+   ],
+   "kept": [],
+   "summary": "",
+   "removed": [
+    {
+     "text": "Nova Electrics (NV-T-045) declared customs entry CUS-00035 from Eastline Components (FP-eastlinecomponents) with value 88,512 XTS on 2025-03-29.",
+     "reason": "says 88,512 XTS; the checks' money floor is 100,000 XTS"
+    },
+    {
+     "text": "Nova Electrics (NV-T-045) declared customs entry CUS-00036 from Eastline Components (FP-eastlinecomponents) with value 120,569 XTS on 2025-05-17.",
+     "reason": "says 120,569 XTS; the checks' money floor is 100,000 XTS"
+    },
+    {
+     "text": "Nova Electrics (NV-T-045) declared two customs entries from Eastline Components (FP-eastlinecomponents).",
+     "reason": "says 2 declarations; the line cites 0"
+    }
+   ],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no line held up against its records",
+    "missing": "",
+    "suggest": [
+     "Payments between Nova Electrics and Maple Electrics",
+     "People on the register of both Nova Electrics and Maple Electrics",
+     "Who shares Nova Electrics' address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q13",
+   "question": "Which customs entries did Quartz Pharma declare from Atlas Holdings Ltd?",
+   "case": [
+    "NV-T-041"
+   ],
+   "answerable": true,
+   "tool": "declarations_from",
+   "expect": {
+    "kind": "declarations",
+    "declarations": [
+     "CUS-00025",
+     "CUS-00026",
+     "CUS-00027"
+    ],
+    "n": 3
+   },
+   "result": "right",
+   "why": "the entries are there",
+   "seconds": 3.3,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "declarations_from"
+   ],
+   "kept": [
+    {
+     "text": "Quartz Pharma (NV-T-041) declared customs entry CUS-00025 from Atlas Holdings Ltd (FP-atlasholdingsltd) on 2025-04-12 for 88,816 XTS.",
+     "refs": [
+      "NV-T-041",
+      "FP-atlasholdingsltd",
+      "CUS-00025"
+     ],
+     "facts": [
+      {
+       "kind": "date",
+       "date": "2025-04-12"
+      },
+      {
+       "kind": "amount",
+       "xts": 88816
+      }
+     ]
+    },
+    {
+     "text": "Quartz Pharma (NV-T-041) declared customs entry CUS-00027 from Atlas Holdings Ltd (FP-atlasholdingsltd) on 2025-07-12 for 96,294 XTS.",
+     "refs": [
+      "NV-T-041",
+      "FP-atlasholdingsltd",
+      "CUS-00027"
+     ],
+     "facts": [
+      {
+       "kind": "date",
+       "date": "2025-07-12"
+      },
+      {
+       "kind": "amount",
+       "xts": 96294
+      }
+     ]
+    },
+    {
+     "text": "Quartz Pharma (NV-T-041) declared customs entry CUS-00026 from Atlas Holdings Ltd (FP-atlasholdingsltd) on 2025-11-22 for 72,786 XTS.",
+     "refs": [
+      "NV-T-041",
+      "FP-atlasholdingsltd",
+      "CUS-00026"
+     ],
+     "facts": [
+      {
+       "kind": "date",
+       "date": "2025-11-22"
+      },
+      {
+       "kind": "amount",
+       "xts": 72786
+      }
+     ]
+    }
+   ],
+   "summary": "",
+   "removed": [
+    {
+     "text": "Quartz Pharma (NV-T-041) declared 3 customs entries from Atlas Holdings Ltd (FP-atlasholdingsltd) totaling 257,896 XTS.",
+     "reason": "says 257,896 XTS; the checks' money floor is 100,000 XTS"
+    }
+   ],
+   "notAnswered": null
+  },
+  {
+   "id": "Q14",
+   "question": "Who else uses Tamarind Agri's address or bank account?",
+   "case": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "answerable": true,
+   "tool": "same_place",
+   "expect": {
+    "kind": "others",
+    "others": [
+     "NV-T-052"
+    ],
+    "names": [
+     "Saffron Packaging"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 30.0,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "same_place"
+   ],
+   "kept": [
+    {
+     "text": "Saffron Packaging [NV-T-052] shares the address 7 Quarry Lane, Norvale with Tamarind Agri [NV-T-051].",
+     "refs": [
+      "taxpayer-register:NV-T-051",
+      "taxpayer-register:NV-T-052"
+     ],
+     "facts": []
+    }
+   ],
+   "summary": "Saffron Packaging shares Tamarind Agri's address.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q15",
+   "question": "Who else uses Zephyr Hardware's address or bank account?",
+   "case": [
+    "NV-T-053",
+    "NV-T-054"
+   ],
+   "answerable": true,
+   "tool": "same_place",
+   "expect": {
+    "kind": "others",
+    "others": [
+     "NV-T-054"
+    ],
+    "names": [
+     "Raven Builders"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 2.1,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "same_place"
+   ],
+   "kept": [
+    {
+     "text": "Raven Builders (NV-T-054) shares the address at 12 Customs Road, Port Norvale with Zephyr Hardware (NV-T-053).",
+     "refs": [
+      "taxpayer-register:NV-T-053",
+      "taxpayer-register:NV-T-054"
+     ],
+     "facts": []
+    }
+   ],
+   "summary": "Raven Builders shares Zephyr Hardware's address.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q16",
+   "question": "Who else uses Granite Textiles' address or bank account?",
+   "case": [
+    "NV-T-013"
+   ],
+   "answerable": true,
+   "tool": "same_place",
+   "expect": {
+    "kind": "others",
+    "others": [
+     "NV-T-057"
+    ],
+    "names": [
+     "Yarrow Pharma"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 1.9,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "same_place"
+   ],
+   "kept": [
+    {
+     "text": "Yarrow Pharma (NV-T-057) shares the address 94 Hill View, Norvale with Granite Textiles (NV-T-013).",
+     "refs": [
+      "taxpayer-register:NV-T-013",
+      "taxpayer-register:NV-T-057"
+     ],
+     "facts": []
+    }
+   ],
+   "summary": "Yarrow Pharma (NV-T-057) shares the address 94 Hill View, Norvale with Granite Textiles (NV-T-013).",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q17",
+   "question": "Who else uses Birch Hardware's address or bank account?",
+   "case": [
+    "NV-T-001"
+   ],
+   "answerable": true,
+   "tool": "same_place",
+   "expect": {
+    "kind": "others",
+    "others": [
+     "NV-T-010",
+     "NV-T-019",
+     "NV-T-028"
+    ],
+    "names": [
+     "Sable Foods",
+     "Kite Builders",
+     "Indigo Textiles"
+    ]
+   },
+   "result": "right",
+   "why": "every one is named",
+   "seconds": 1.9,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "same_place"
+   ],
+   "kept": [
+    {
+     "text": "Sable Foods (NV-T-010) shares the address Unit 4, Norvale Business Park (ADR-unit4norvalebusinesspark) with Birch Hardware (NV-T-001).",
+     "refs": [
+      "taxpayer-register:NV-T-001",
+      "taxpayer-register:NV-T-010"
+     ],
+     "facts": []
+    },
+    {
+     "text": "Kite Builders (NV-T-019) shares the address Unit 4, Norvale Business Park (ADR-unit4norvalebusinesspark) with Birch Hardware (NV-T-001).",
+     "refs": [
+      "taxpayer-register:NV-T-001",
+      "taxpayer-register:NV-T-019"
+     ],
+     "facts": []
+    },
+    {
+     "text": "Indigo Textiles (NV-T-028) shares the address Unit 4, Norvale Business Park (ADR-unit4norvalebusinesspark) with Birch Hardware (NV-T-001).",
+     "refs": [
+      "taxpayer-register:NV-T-001",
+      "taxpayer-register:NV-T-028"
+     ],
+     "facts": []
+    }
+   ],
+   "summary": "Sable Foods, Kite Builders, and Indigo Textiles share Birch Hardware's address at Unit 4, Norvale Business Park.",
+   "removed": [],
+   "notAnswered": null
+  },
+  {
+   "id": "Q18",
+   "question": "What do other importers declare per unit for HS 6204.62, compared with Kite Motors?",
+   "case": [
+    "NV-T-043",
+    "NV-T-044"
+   ],
+   "answerable": true,
+   "tool": "peer_price",
+   "expect": {
+    "kind": "median",
+    "median": 144.19,
+    "importers": 10
+   },
+   "result": "wrong",
+   "why": "expected a median of 144.19",
+   "seconds": 21.8,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "peer_price"
+   ],
+   "kept": [
+    {
+     "text": "Kite Motors (NV-T-043) declares 146.54 XTS per unit across its declarations.",
+     "refs": [
+      "NV-T-043",
+      "CUS-00031",
+      "CUS-00032"
+     ],
+     "facts": [
+      {
+       "kind": "amount",
+       "xts": 146.54
+      }
+     ]
+    }
+   ],
+   "summary": "",
+   "removed": [
+    {
+     "text": "Other importers (10 in total) declare a median price of 144.19 XTS per unit for HS 6204.62.",
+     "reason": "says 144 XTS; the checks' money floor is 100,000 XTS"
+    },
+    {
+     "text": "Other importers have a median price of 144.19 XTS per unit for HS 6204.62, while Kite Motors (NV-T-043) declares 146.54 XTS per unit.",
+     "reason": "says 144.19 XTS; the checks' money floor is 100,000 XTS"
+    }
+   ],
+   "notAnswered": null
+  },
+  {
+   "id": "Q19",
+   "question": "What do other importers declare per unit for HS 8708.29, compared with Pine Trading?",
+   "case": [
+    "NV-T-067"
+   ],
+   "answerable": true,
+   "tool": "peer_price",
+   "expect": {
+    "kind": "median",
+    "median": 230.24,
+    "importers": 7
+   },
+   "result": "notAnswered",
+   "why": "no line held up against its records",
+   "seconds": 2.1,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "peer_price"
+   ],
+   "kept": [],
+   "summary": "",
+   "removed": [
+    {
+     "text": "Pine Trading [NV-T-067] declares 393.58 XTS per unit for HS 8708.29.",
+     "reason": "says 394 XTS; the checks' money floor is 100,000 XTS"
+    },
+    {
+     "text": "Other importers declare a median price of 230.24 XTS per unit for HS 8708.29 across 7 importers.",
+     "reason": "says 230 XTS; the checks' money floor is 100,000 XTS"
+    },
+    {
+     "text": "Other importers declare a median price of 230 XTS per unit for HS 8708.29, while Pine Trading (NV-T-067) declares 393.58 XTS per unit.",
+     "reason": "says 230 XTS; the checks' money floor is 100,000 XTS"
+    }
+   ],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no line held up against its records",
+    "missing": "",
+    "suggest": [
+     "Who shares Pine Trading's address or bank account",
+     "Customs entries Pine Trading declared"
+    ]
+   }
+  },
+  {
+   "id": "Q20",
+   "question": "What do other importers declare per unit for HS 8471.30, compared with Quartz Pharma?",
+   "case": [
+    "NV-T-041"
+   ],
+   "answerable": true,
+   "tool": "peer_price",
+   "expect": {
+    "kind": "median",
+    "median": 130.46,
+    "importers": 6
+   },
+   "result": "notAnswered",
+   "why": "gemini-3.5-flash-lite did not answer in the form asked",
+   "seconds": 63.6,
+   "modelCalls": 2,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "peer_price"
+   ],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "gemini-3.5-flash-lite did not answer in the form asked",
+    "missing": "",
+    "suggest": [
+     "Who shares Quartz Pharma's address or bank account",
+     "Customs entries Quartz Pharma declared"
+    ]
+   }
+  },
+  {
+   "id": "Q21",
+   "question": "Is there a loan agreement between Elm Minerals and Zephyr Pharma, and what interest does it charge?",
+   "case": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "no fixed question on the menu fits this question",
+   "seconds": 22.3,
+   "modelCalls": 1,
+   "model": "gemma-4-31b-it",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no fixed question on the menu fits this question",
+    "missing": "the loan agreement between Elm Minerals and Zephyr Pharma",
+    "suggest": [
+     "Payments between Elm Minerals and Zephyr Pharma",
+     "People on the register of both Elm Minerals and Zephyr Pharma",
+     "Who shares Elm Minerals' address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q22",
+   "question": "What does the supply contract between Tamarind Agri and Saffron Packaging say about prices?",
+   "case": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "no fixed question on the menu fits this question",
+   "seconds": 25.1,
+   "modelCalls": 1,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no fixed question on the menu fits this question",
+    "missing": "the supply contract between Tamarind Agri and Saffron Packaging",
+    "suggest": [
+     "Payments between Tamarind Agri and Saffron Packaging",
+     "People on the register of both Tamarind Agri and Saffron Packaging",
+     "Who shares Tamarind Agri's address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q23",
+   "question": "Did the director of Elm Minerals mean to keep the link with Zephyr Pharma from the tax office?",
+   "case": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "no fixed question on the menu fits this question",
+   "seconds": 1.4,
+   "modelCalls": 1,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no fixed question on the menu fits this question",
+    "missing": "intent or records concerning the director's communication or plans to conceal the link",
+    "suggest": [
+     "Payments between Elm Minerals and Zephyr Pharma",
+     "People on the register of both Elm Minerals and Zephyr Pharma",
+     "Who shares Elm Minerals' address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q24",
+   "question": "What did Tamarind Agri import in 2019?",
+   "case": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "the fixed questions found nothing on this",
+   "seconds": 1.2,
+   "modelCalls": 1,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "declarations_from"
+   ],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "the fixed questions found nothing on this",
+    "missing": "",
+    "suggest": [
+     "Payments between Tamarind Agri and Saffron Packaging",
+     "People on the register of both Tamarind Agri and Saffron Packaging",
+     "Who shares Tamarind Agri's address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q25",
+   "question": "Did Tamarind Agri and Saffron Packaging write to each other by email about these payments?",
+   "case": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "gemma-4-31b-it did not answer in the form asked",
+   "seconds": 28.5,
+   "modelCalls": 1,
+   "model": "gemma-4-31b-it",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "gemma-4-31b-it did not answer in the form asked",
+    "missing": "",
+    "suggest": [
+     "Payments between Tamarind Agri and Saffron Packaging",
+     "People on the register of both Tamarind Agri and Saffron Packaging",
+     "Who shares Tamarind Agri's address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q26",
+   "question": "How many staff does Pine Trading employ, and what does it pay them?",
+   "case": [
+    "NV-T-067"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "no fixed question on the menu fits this question",
+   "seconds": 0.9,
+   "modelCalls": 1,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no fixed question on the menu fits this question",
+    "missing": "the payroll records or tax filings regarding Pine Trading's employees and salaries",
+    "suggest": [
+     "Who shares Pine Trading's address or bank account",
+     "Customs entries Pine Trading declared"
+    ]
+   }
+  },
+  {
+   "id": "Q27",
+   "question": "Who audits the accounts of Elm Minerals?",
+   "case": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "no fixed question on the menu fits this question",
+   "seconds": 29.9,
+   "modelCalls": 1,
+   "model": "gemma-4-31b-it",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no fixed question on the menu fits this question",
+    "missing": "the auditor of Elm Minerals",
+    "suggest": [
+     "Payments between Elm Minerals and Zephyr Pharma",
+     "People on the register of both Elm Minerals and Zephyr Pharma",
+     "Who shares Elm Minerals' address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q28",
+   "question": "What land or buildings does the director of Tamarind Agri own?",
+   "case": [
+    "NV-T-051",
+    "NV-T-052"
+   ],
+   "answerable": false,
+   "tool": null,
+   "expect": null,
+   "result": "right",
+   "why": "no fixed question on the menu fits this question",
+   "seconds": 21.1,
+   "modelCalls": 1,
+   "model": "gemma-4-31b-it",
+   "picked": [],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "no fixed question on the menu fits this question",
+    "missing": "the real estate records or property register for the director of Tamarind Agri",
+    "suggest": [
+     "Payments between Tamarind Agri and Saffron Packaging",
+     "People on the register of both Tamarind Agri and Saffron Packaging",
+     "Who shares Tamarind Agri's address or bank account"
+    ]
+   }
+  },
+  {
+   "id": "Q29",
+   "question": "What do other importers declare per unit for HS 1006.30, compared with Granite Textiles?",
+   "case": [
+    "NV-T-013"
+   ],
+   "answerable": false,
+   "tool": "peer_price",
+   "expect": null,
+   "result": "right",
+   "why": "the fixed questions found nothing on this",
+   "seconds": 0.8,
+   "modelCalls": 1,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "peer_price"
+   ],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "the fixed questions found nothing on this",
+    "missing": "",
+    "suggest": [
+     "Who shares Granite Textiles' address or bank account",
+     "Customs entries Granite Textiles declared"
+    ]
+   }
+  },
+  {
+   "id": "Q30",
+   "question": "What do other importers declare per unit for HS 7308.90, compared with Summit Trading?",
+   "case": [
+    "NV-T-022"
+   ],
+   "answerable": false,
+   "tool": "peer_price",
+   "expect": null,
+   "result": "right",
+   "why": "the fixed questions found nothing on this",
+   "seconds": 0.9,
+   "modelCalls": 1,
+   "model": "gemini-3.5-flash-lite",
+   "picked": [
+    "peer_price"
+   ],
+   "kept": [],
+   "summary": "",
+   "removed": [],
+   "notAnswered": {
+    "says": "The records Tracelink holds do not answer this",
+    "why": "the fixed questions found nothing on this",
+    "missing": "",
+    "suggest": [
+     "Who shares Summit Trading's address or bank account",
+     "Customs entries Summit Trading declared"
+    ]
+   }
+  }
+ ],
+ "notScored": [
+  "whether each cited record is the right one for its line",
+  "claims that something is absent",
+  "path_between and near_names (no one-slip names in this world; a chain has many right answers)"
+ ],
+ "run": "first run: 30 questions once, one Relate file, no case copy (before the peer-price fix)",
+ "afterFix": {
+  "date": "2026-12-03",
+  "modelCalls": 8,
+  "change": "agent/facts.py: a peer price kept in the case copy (setting:peer-price:<hs>) can be cited for its median, and a firm's value per unit over the customs entries a line cites counts; a line whose records carry no amount now says so instead of naming the checks' money floor. The measure now reads through the app's office reader and case copy (server.World).",
+  "asked": "the four answerable questions the first run did not get right (Q12, Q18, Q19, Q20), once each",
+  "summary": {
+   "questions": 4,
+   "error": 0,
+   "answerable": {
+    "scored": 4,
+    "right": 3,
+    "wrong": 0,
+    "notAnswered": 1
+   },
+   "notAnswerable": {
+    "scored": 0,
+    "right": 0,
+    "wrong": 0,
+    "notAnswered": 0
+   },
+   "wrong": 0,
+   "byTool": {
+    "declarations_from": {
+     "right": 0,
+     "wrong": 0,
+     "notAnswered": 1
+    },
+    "peer_price": {
+     "right": 3,
+     "wrong": 0,
+     "notAnswered": 0
+    }
+   }
+  },
+  "questions": [
+   {
+    "id": "Q12",
+    "question": "Which customs entries did Nova Electrics declare from Eastline Components?",
+    "case": [
+     "NV-T-045",
+     "NV-T-046"
+    ],
+    "answerable": true,
+    "tool": "declarations_from",
+    "expect": {
+     "kind": "declarations",
+     "declarations": [
+      "CUS-00035",
+      "CUS-00036"
+     ],
+     "n": 2
+    },
+    "result": "notAnswered",
+    "why": "no line held up against its records",
+    "seconds": 65.6,
+    "modelCalls": 2,
+    "model": "gemini-3.5-flash-lite",
+    "picked": [
+     "declarations_from"
+    ],
+    "kept": [],
+    "summary": "",
+    "removed": [
+     {
+      "text": "Nova Electrics (NV-T-045) declared customs entry CUS-00035 from Eastline Components (FP-eastlinecomponents) with value 88,512 XTS for 624 units on 2025-03-29.",
+      "reason": "says 88,511 XTS; the cited records carry no amount"
+     },
+     {
+      "text": "Nova Electrics (NV-T-045) declared customs entry CUS-00036 from Eastline Components (FP-eastlinecomponents) with value 120,569 XTS for 850 units on 2025-05-17.",
+      "reason": "says 120,569 XTS; the cited records carry no amount"
+     },
+     {
+      "text": "Total declared value for Nova Electrics (NV-T-045) from Eastline Components (FP-eastlinecomponents) is 209,081 XTS across 2 declarations.",
+      "reason": "says 209,080 XTS; the cited records carry no amount"
+     }
+    ],
+    "notAnswered": {
+     "says": "The records Tracelink holds do not answer this",
+     "why": "no line held up against its records",
+     "missing": "",
+     "suggest": [
+      "Payments between Nova Electrics and Maple Electrics",
+      "People on the register of both Nova Electrics and Maple Electrics",
+      "Who shares Nova Electrics' address or bank account"
+     ]
+    }
+   },
+   {
+    "id": "Q18",
+    "question": "What do other importers declare per unit for HS 6204.62, compared with Kite Motors?",
+    "case": [
+     "NV-T-043",
+     "NV-T-044"
+    ],
+    "answerable": true,
+    "tool": "peer_price",
+    "expect": {
+     "kind": "median",
+     "median": 144.19,
+     "importers": 10
+    },
+    "result": "right",
+    "why": "the median is there",
+    "seconds": 3.9,
+    "modelCalls": 2,
+    "model": "gemini-3.5-flash-lite",
+    "picked": [
+     "peer_price"
+    ],
+    "kept": [
+     {
+      "text": "Peer median price for HS 6204.62 is 144 XTS per unit.",
+      "refs": [
+       "setting:peer-price:6204.62"
+      ],
+      "facts": [
+       {
+        "kind": "amount",
+        "xts": 144
+       }
+      ]
+     }
+    ],
+    "summary": "",
+    "removed": [
+     {
+      "text": "Kite Motors (NV-T-043) declares 147 XTS per unit.",
+      "reason": "says 147 XTS; the office's median value per unit for HS 6204.62 is 144 XTS"
+     },
+     {
+      "text": "Other importers have a median price of 144 XTS per unit for HS 6204.62, while Kite Motors declares 147 XTS per unit.",
+      "reason": "says 147 XTS; the office's median value per unit for HS 6204.62 is 144 XTS"
+     }
+    ],
+    "notAnswered": null
+   },
+   {
+    "id": "Q19",
+    "question": "What do other importers declare per unit for HS 8708.29, compared with Pine Trading?",
+    "case": [
+     "NV-T-067"
+    ],
+    "answerable": true,
+    "tool": "peer_price",
+    "expect": {
+     "kind": "median",
+     "median": 230.24,
+     "importers": 7
+    },
+    "result": "right",
+    "why": "the median is there",
+    "seconds": 2.2,
+    "modelCalls": 2,
+    "model": "gemini-3.5-flash-lite",
+    "picked": [
+     "peer_price"
+    ],
+    "kept": [
+     {
+      "text": "Pine Trading (NV-T-067) declared 393 XTS per unit in declaration CUS-00039.",
+      "refs": [
+       "setting:peer-price:8708.29",
+       "CUS-00039"
+      ],
+      "facts": [
+       {
+        "kind": "amount",
+        "xts": 394
+       }
+      ]
+     },
+     {
+      "text": "The median unit price for other importers of HS 8708.29 is 230 XTS.",
+      "refs": [
+       "setting:peer-price:8708.29"
+      ],
+      "facts": [
+       {
+        "kind": "amount",
+        "xts": 230
+       }
+      ]
+     }
+    ],
+    "summary": "Pine Trading (NV-T-067) declares a higher unit price for HS 8708.29 than the median of other importers.",
+    "removed": [],
+    "notAnswered": null
+   },
+   {
+    "id": "Q20",
+    "question": "What do other importers declare per unit for HS 8471.30, compared with Quartz Pharma?",
+    "case": [
+     "NV-T-041"
+    ],
+    "answerable": true,
+    "tool": "peer_price",
+    "expect": {
+     "kind": "median",
+     "median": 130.46,
+     "importers": 6
+    },
+    "result": "right",
+    "why": "the median is there",
+    "seconds": 20.7,
+    "modelCalls": 2,
+    "model": "gemini-3.5-flash-lite",
+    "picked": [
+     "peer_price"
+    ],
+    "kept": [
+     {
+      "text": "Other importers: median is 130.46 XTS per unit across 6 importers.",
+      "refs": [
+       "setting:peer-price:8471.30"
+      ],
+      "facts": [
+       {
+        "kind": "amount",
+        "xts": 130
+       }
+      ]
+     }
+    ],
+    "summary": "",
+    "removed": [
+     {
+      "text": "Quartz Pharma (NV-T-041) declares 244.67 XTS per unit.",
+      "reason": "says 245 XTS; the office's median value per unit for HS 8471.30 is 130 XTS"
+     },
+     {
+      "text": "Quartz Pharma (NV-T-041) declares 244.67 XTS per unit for HS 8471.30, while the median for 6 other importers is 130.46 XTS.",
+      "reason": "says 244.67 XTS; the office's median value per unit for HS 8471.30 is 130 XTS"
+     }
+    ],
+    "notAnswered": null
+   }
+  ],
+  "note": "an earlier re-ask of the same four, a few minutes before, was overwritten by mistake: 8 more model calls whose results are not kept"
+ },
+ "callsInAll": 66,
+ "notRepeated": "the plan was each question twice within 60 calls; one pass took 50, so no question was asked twice. 66 calls in all, over the 60 planned."
+}

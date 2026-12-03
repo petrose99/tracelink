@@ -22,6 +22,7 @@ money floor. A date matches when a cited record carries it (a return's period co
 """
 
 import datetime as dt
+import json
 import re
 
 TOL = 0.01                  # amounts within 1% count as the same (the agent rounds)
@@ -133,12 +134,22 @@ class Records:
             add(abs(into[p] - out[p]), "the cited payments leave a difference of")
         if pay and decl:
             add(abs(sum(a for *_, a in pay) - sum(decl)), "payments and customs value differ by")
+        units = self.by("Declaration", "units")
+        if decl and len(units) == len(decl) and sum(units) > 0:
+            add(sum(decl) / sum(units), "the cited customs entries' value per unit is")
+        for c in self.cards.values():      # a peer price the office worked out, kept in the case copy (Ask, 4zp)
+            if c["kind"] == "Setting" and str(c["values"].get("key") or "").startswith("peer-price:"):
+                try:
+                    kept = json.loads(c["values"].get("value") or "{}")
+                except ValueError:
+                    kept = {}
+                add(num(kept.get("median")), f"the office's median value per unit for HS {kept.get('hs')} is")
         add(num(floor), "the checks' money floor is")
         return vals
 
     def headline(self):
         """What the records show, for a missed amount: the first total or single value found."""
-        if not self.amounts:
+        if not any(not w.startswith("the checks' money floor") for w in self.amounts.values()):
             return "the cited records carry no amount"
         v, what = next(iter(self.amounts.items()))
         if what.startswith(("one cited", "a cited")):

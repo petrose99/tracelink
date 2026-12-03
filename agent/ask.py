@@ -79,6 +79,8 @@ Rules:
   of the cited records), {"kind": "date", "date": "2025-06-10"}, {"kind": "paid", "from": "<payer id>", "to":
   "<payee id>"}, {"kind": "directs" or "owns", "who": "<person id>", "firm": "<firm id>"},
   {"kind": "count", "n": 6, "of": "payments"}. No other kinds.
+- A peer price: the line stating the median cites the result's id (setting:peer-price:...); a firm's own value per unit
+  cites that firm's declarations.
 - Say what the records show, not what anyone intended. Do not judge: never write fraud, evasion, evaded, concealed,
   hid, illegal or guilty. It is a lead for the officer to check.
 - Name each party by its name with its id in brackets, e.g. Elm Minerals (NV-T-047). Amounts in XTS, rounded.
@@ -233,6 +235,7 @@ def handlers(g, tin, cfg, reads=None, names=None):
         found = rd.office(lambda og: og.exists(cands)) if cands else {}
         ids = [s for s, ok in found.items() if ok]
         allowed.update(ids)
+        allowed.update(r["id"] for r in results if str(r.get("id") or "").startswith("setting:peer-price:"))
         here = rd.present(ids) if rd.present and ids else None
         outside = [r for r in ids if r not in here] if here is not None else []
         office_note["outside"] = list(dict.fromkeys([*office_note["outside"], *outside]))
@@ -276,6 +279,7 @@ def handlers(g, tin, cfg, reads=None, names=None):
         lines = [x for x in lines if not VERDICT.search(str(x.get("text") or ""))]
         refs = [str(r) for x in lines for r in x.get("refs") or [] if str(r) in allowed]
         pulled = []
+        refs = [r for r in refs if not r.startswith("setting:")]      # a kept setting is in the copy already
         if rd.pull and refs:
             got = rd.pull(refs)
             pulled = got["pulled"]
@@ -352,6 +356,8 @@ def peer_price_setting(rd, c):
     out = {k: kept[k] for k in ("hs", "importers", "refused", "median", "why") if kept.get(k) is not None}
     out["refused"] = bool(kept.get("refused"))
     out["keptInCaseCopy"] = True
+    if not out["refused"]:
+        out["id"] = f"setting:peer-price:{hs}"      # a line stating the median cites this
     if tin and not out["refused"]:
         out["firm"] = rd.office(lambda og: og.peer_price(hs, tin)).get("firm")
     return out
