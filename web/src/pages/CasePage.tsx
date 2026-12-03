@@ -98,7 +98,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </aside>
         <div className="stack case-main">
           {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} />}
-          {!isGroup && <RelationshipsPanel refId={c.ref} compact />}
+          {!isGroup && <RelationshipsPanel refId={c.ref} />}
           {isGroup && <MembersCard c={c} />}
           <BriefPanel firm={briefFirm} forGroup={isGroup} />
           <GuessesCard firm={briefFirm} />
