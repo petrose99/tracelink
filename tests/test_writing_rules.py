@@ -194,3 +194,30 @@ def test_ask_answers_are_checked_too(site, monkeypatch):
     assert b["trace"]["kept"] and "writing" in b["trace"]
     assert pid  # the case has payments; the answer may or may not keep lines, the check still ran
     assert b["trace"]["writing"]["texts"] == len(S.texts(b))
+
+
+def test_the_letter_template_breaks_no_writing_rule_and_accuses_no_one(site):
+    """4zs part 3: the information request's fixed text, with every fired check's claim from the demo cases, checked by
+    the same Cypher query in Relate: no rule broken, no "suspected"."""
+    import subprocess
+    _base, world, _d = site
+    hits = [{"claim": x["claim"], "calc": x["calc"]} for x in map(world.cases.hit, world.cases.hits)]
+    assert hits
+    payload = {"letters": [{"ref": "NV-T-047", "hits": hits, "items": ["x"], "due": "1 January 2027", "brief": None}]}
+    out = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", str(ROOT / "web" / "scripts" / "case-order.mjs")],
+                         input=json.dumps(payload), capture_output=True, text=True, timeout=60, check=True)
+    body = json.loads(out.stdout)["letters"][0]["body"]
+    lines = [x for x in body.split("\n\n") if x.strip()]
+    assert checked(lines) == []
+    assert "suspect" not in body.lower()
+
+
+def test_the_request_text_leaves_out_a_question_that_judges_the_firm():
+    from agent import request as Q
+    b = {"ask": [{"question": "Why did you evade tax?", "documents": [], "refs": ["PAY-1"]},
+                 {"question": "What did the payments buy?", "documents": ["the invoices"], "refs": ["PAY-2"]}]}
+    hits = checked([a["question"] for a in b["ask"]])
+    b["trace"] = {"writing": {"hits": [dict(h, section="ask") for h in hits]}}
+    t = Q.request_text(b, "Elm Minerals", "NV-T-047")
+    assert "evade" not in t and "1. What did the payments buy?" in t
+    assert checked(t.split("\n")) == []

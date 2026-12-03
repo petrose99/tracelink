@@ -8,7 +8,7 @@ const inp = JSON.parse(raw);
 const letters = (inp.letters ?? []).map((x) => {
   const asks = briefAsks(x.brief);
   const ticked = asks.filter((_, i) => !(x.off ?? []).includes(i));
-  return { asks: asks.map((a) => a.question), body: letterBody(x.ref, x.hits, x.items, x.due, ticked) };
+  return { asks: asks.map((a) => a.question), blocked: asks.filter((a) => a.blocked).map((a) => a.question), body: letterBody(x.ref, x.hits, x.items, x.due, ticked) };
 });
 const tables = (inp.tables ?? []).map((t) => caseTableOrder(t.rows, new Set(t.proof)).map((e) => e.key));
 process.stdout.write(JSON.stringify({ cap: TABLE_CAP, letters, tables }));

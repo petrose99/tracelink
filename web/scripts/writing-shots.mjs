@@ -62,6 +62,40 @@ for (const marked of plainOnly ? [false] : [false, true]) {
     await page.close();
   }
 }
+// 4zs part 3: the letter. On a firm case (NV-T-061), the brief's first question gets a "judges" hit: in the draft
+// information request it shows the mark, its box cannot be ticked, and the letter does not carry it.
+if (!plainOnly) {
+  for (const w of [1440, 390]) {
+    const name = `letter-${w}`;
+    const page = await browser.newPage({ viewport: { width: w, height: w > 500 ? 900 : 844 } });
+    page.on("pageerror", (e) => errs.push(`${name}: ${e.message}`));
+    let q = null;
+    await page.route("**/api/case/*/brief", async (route) => {
+      const res = await route.fetch();
+      const b = await res.json();
+      q = b.ask?.[0]?.question ?? null;
+      if (b.trace?.writing) b.trace.writing.hits = [{ text: "x", section: "ask", index: 0, rule: "judges", title: "Judges the firm",
+        reason: "A check hit is a reason to look, not proof. Say what the records show and leave the judgement to the officer." }];
+      await route.fulfill({ response: res, json: b });
+    });
+    await page.goto(`${base}/#/case/NV-T-061`);
+    await page.waitForSelector("main h1", { timeout: 15000 });
+    await page.getByRole("button", { name: /Brief me/ }).first().click();
+    await page.waitForSelector(".brief-out", { timeout: 120000 });
+    await page.getByRole("button", { name: "Draft information request" }).click();
+    const box = page.locator(".letter-asks input[type=checkbox]").first();
+    if (!q) errs.push(`${name}: the brief has no question`);
+    if (!(await box.isDisabled())) errs.push(`${name}: the judged question can be ticked`);
+    if (!(await page.locator(".letter-asks .wording-mark").count())) errs.push(`${name}: no mark beside the judged question`);
+    const body = await page.locator(".letter").innerText();
+    if (q && body.includes(q)) errs.push(`${name}: the judged question is in the letter`);
+    if (/suspect/i.test(body)) errs.push(`${name}: the letter says "suspect"`);
+    info[name] = { blocked: q, inLetter: q ? body.includes(q) : null };
+    await axe(page, name);
+    await page.locator(".next-step").screenshot({ path: `${shots}/writing-${name}.png` });
+    await page.close();
+  }
+}
 await browser.close();
 console.log(JSON.stringify(info, null, 1));
 console.log(errs.length ? errs.join("\n") : "");

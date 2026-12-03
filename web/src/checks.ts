@@ -10,7 +10,7 @@ export const isRel = (id: string): id is RelId => (REL_ORDER as string[]).includ
 
 /** What an information request asks for, whichever check fired. */
 export const REL_ASK = [
-  "Whether the firms named share owners, directors, managers or control, and since when.",
+  "A statement of whether the firms named share owners, directors, managers or control, and since when.",
   "The agreements behind the payments and invoices between them, or with the party named.",
   "If the firms are related, the related-party note in each company income tax return for the years named.",
 ];
@@ -50,7 +50,7 @@ export const GLOSSARY: { term: string; def: string }[] = [
   { term: "Relationship check", def: "R1–R9: a Cypher query on the Relate graph that finds firms linked in a way they did not declare (shared directors, addresses, accounts, payees or agents, circular or pass-through payments). A hit is a question, not a finding." },
   { term: "Group case", def: "Firms one or more relationship checks link, handled as one case: one information request goes to the member with the most money on the pattern, and the others are not contacted for it." },
   { term: "Information request", def: INFO_REQUEST },
-  { term: "Proof record", def: "A record in the graph that a check cites: a payment, a customs declaration, an invoice, a return, or a register entry. Every hit names its records, so an officer can check each claim." },
+  { term: "Cited record", def: "A record in the graph that a check cites: a payment, a customs declaration, an invoice, a return, or a register entry. Every hit names its records, so an officer can check each claim." },
   { term: "Slot", def: "Officers can ask a few cases each month. Cases are ordered by the largest amount behind them; the first five take this month's slots, the rest wait." },
   { term: "Possible link", def: "A link a model suggests between two firms that no record shows. It is a question to ask, never a finding." },
 ];

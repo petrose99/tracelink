@@ -36,6 +36,18 @@ To see which rules the agent breaks most on a case, run
 `relate cases/NV-T-047.rl`. The static site runs the same rules and query on Relate in the browser, on a throwaway
 graph.
 
+## In the information request
+
+The information request leaves the office, so the same check applies to the brief's questions that can go into it.
+In the draft request on the case page, each question shows its marks. A question that breaks the "judges the firm"
+rule (words such as fraud, evasion, concealed, suspected) cannot be ticked, and the letter does not carry it: the
+letter asks for facts and documents and accuses no one. Other marks are shown, and the officer decides whether to
+send the question. The "Information request text" under the brief leaves out the same questions
+([`web/src/letter.ts`](../web/src/letter.ts), `request_text` in [`agent/request.py`](../agent/request.py)).
+
+The letter's fixed text, with the claim of every check that fires in the demo world, breaks no rule; a test runs it
+through the same Cypher query (`tests/test_writing_rules.py`).
+
 ## What it cannot check
 
 The query matches words. It cannot tell whether a line is specific or whether it cites the right records: the prompt

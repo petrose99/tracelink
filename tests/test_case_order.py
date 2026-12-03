@@ -43,15 +43,16 @@ def test_letter_without_a_brief_is_the_template():
     assert x["asks"] == []
     b = x["body"]
     assert b.startswith("Norvale Revenue Office\nReference: NV-T-047\n")
-    assert "1. Two firms share a director.\n   NV-P-047 directs NV-T-047 and NV-T-048." in b
-    assert "Please send by 1 January 2027:\n- The contracts between the firms\n- Bank statements\n\nIf the firms" in b
-    assert "would also like" not in b
+    assert "1. NV-P-047 directs NV-T-047 and NV-T-048." in b and "Two firms share a director." not in b
+    assert "Please send us the facts and documents listed below by 1 January 2027." in b
+    assert "What to send:\n- The contracts between the firms\n- Bank statements\n\nIf the firms" in b
+    assert "Please also answer" not in b
 
 
 def test_brief_questions_go_in_ticked_and_drop_out_unticked():
     brief = {"question": None, "ask": [ASK, ASK2]}
     b = letter(brief)["body"]
-    assert "We would also like answers to these questions:\n1. Who decides prices between the two firms?\n   Records concerned: REG-1, PAY-2\n   - Board minutes\n2. Why do the bank accounts match?" in b
+    assert "Please also answer these questions:\n1. Who decides prices between the two firms?\n   Records concerned: REG-1, PAY-2\n   - Board minutes\n2. Why do the bank accounts match?" in b
     b = letter(brief, off=[0])["body"]
     assert "Who decides prices" not in b and "REG-1" not in b
     assert "1. Why do the bank accounts match?\n   Records concerned: BANK-3" in b
@@ -126,3 +127,20 @@ def test_case_page_order_in_source():
     brief = (WEB / "src" / "pages" / "BriefPanel.tsx").read_text()
     assert "Drafted by an agent · the officer decides" in brief
     assert not re.search(r"useEffect\(\(\) => \{[^}]*run\(\)", brief), "Brief me must not run on page load"
+
+
+JUDGED = {"section": "ask", "index": 0, "rule": "judges", "title": "Judges the firm", "reason": "A check hit is a reason to look."}
+HEDGE = {"section": "ask", "index": 1, "rule": "hedge", "title": "Hedges", "reason": "Say what the record shows."}
+
+
+def test_a_question_that_judges_the_firm_never_enters_the_letter():
+    """4zs part 3: the letter leaves the office and stays neutral. A brief question the writing check in Relate marked
+    "judges" is shown but cannot go in; a question with another mark goes in, and the officer sees the mark."""
+    brief = {"question": None, "ask": [dict(ASK, question="Why did the firm conceal its owner?"), ASK2],
+             "trace": {"writing": {"hits": [JUDGED, HEDGE]}}}
+    x = letter(brief)
+    assert x["asks"] == ["Why did the firm conceal its owner?", ASK2["question"]]
+    assert x["blocked"] == ["Why did the firm conceal its owner?"]
+    assert "conceal" not in x["body"] and "1. Why do the bank accounts match?" in x["body"]
+    x = letter(brief, off=[1])
+    assert x["body"] == letter()["body"]

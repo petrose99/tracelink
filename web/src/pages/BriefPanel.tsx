@@ -1,3 +1,4 @@
+import { LETTER_BLOCKS } from "../letter";
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
@@ -185,7 +186,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
               </Finding>
             ))}
           </ol>
-          <RequestText text={requestText(asks, b.ref, b.name)} />
+          <RequestText text={requestText(asks.filter((_, i) => !(mk.get(`ask:${i}`) ?? []).some((h) => h.rule === LETTER_BLOCKS)), b.ref, b.name)} />
         </section>
       )}
 

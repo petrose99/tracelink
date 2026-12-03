@@ -231,10 +231,10 @@ function ProofTable({ h }: { h: { id: string; refs: ProofRef[]; refsTotal: numbe
   if (!h.refs.length) return <p className="small muted">Absence is the finding: the records this check needs hold nothing for the firm.</p>;
   return (
     <div className="stack-sm">
-      <h4><Term t="Proof record">Proof records</Term> in the graph</h4>
-      <div className="table-wrap proof" tabIndex={0} role="region" aria-label={`Proof records for ${h.id}`}>
+      <h4><Term t="Cited record">Cited records</Term> in the graph</h4>
+      <div className="table-wrap proof" tabIndex={0} role="region" aria-label={`Cited records for ${h.id}`}>
         <table>
-          <caption className="sr-only">Proof records for {h.id}: source, record, date, and each value</caption>
+          <caption className="sr-only">Cited records for {h.id}: source, record, date, and each value</caption>
           <thead>
             <tr>
               <th scope="col">Source</th>
@@ -409,10 +409,21 @@ function NextStep({ c }: { c: CaseFile }) {
                 <fieldset className="letter-asks">
                   <legend className="small"><strong>Questions from the case brief</strong> ({who}; check each before sending)</legend>
                   {asks.map((a, i) => (
-                    <label key={i} className="letter-ask small">
-                      <input type="checkbox" checked={!off.has(i)} onChange={() => setOff((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
-                      <span>{a.question} <span className="muted mono">{a.refs.join(", ")}</span></span>
-                    </label>
+                    <div key={i} className="letter-ask-row">
+                      <label className="letter-ask small">
+                        <input type="checkbox" checked={!a.blocked && !off.has(i)} disabled={a.blocked} aria-describedby={a.marks?.length ? `letter-mark-${i}` : undefined}
+                          onChange={() => setOff((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                        <span>{a.question} <span className="muted mono">{a.refs.join(", ")}</span></span>
+                      </label>
+                      {a.marks && a.marks.length > 0 && (
+                        <p className="small wording-mark" id={`letter-mark-${i}`}>
+                          <span className="badge amber">Wording</span>{" "}
+                          {a.blocked
+                            ? "Kept out of the letter: this question judges the firm, and the letter asks for facts and documents only."
+                            : a.marks.map((m, j) => <span key={m.rule}>{j ? " " : ""}{m.title}. {m.reason}</span>)}
+                        </p>
+                      )}
+                    </div>
                   ))}
                 </fieldset>
               )}

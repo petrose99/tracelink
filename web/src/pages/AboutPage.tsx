@@ -18,7 +18,7 @@ export function AboutPage() {
       <div className="page-head">
         <h1>About Tracelink</h1>
         <p className="lede">
-          Tracelink finds the links firms didn't declare, with the records to prove it. It reads one graph of who owns, directs, pays, invoices and
+          Tracelink points a tax officer at links between firms that their returns do not declare, with the records behind each one. It reads one graph of who owns, directs, pays, invoices and
           imports for whom, runs nine relationship checks on it, and gives a tax officer a short list of questions worth asking.
         </p>
         <p>
@@ -37,7 +37,7 @@ export function AboutPage() {
           when you join the records: the company register, bank payments, customs declarations, invoices and tax returns.
         </p>
         <p>
-          A tax office has more cases than officers. It needs to know which few to ask about first, and it needs proof it can show the firm.
+          A tax office has more cases than officers. It needs to know which few to ask about first, and it needs records it can show the firm.
         </p>
       </section>
 
@@ -45,7 +45,7 @@ export function AboutPage() {
         <h2 id="who-h">Who it is for</h2>
         <p>
           A tax officer with too many cases. Tracelink gives that officer a worklist ordered by the money behind each pattern, and for each case
-          the records that make the claim. The officer decides what happens next. No check and no score closes a case or assesses tax.
+          the records behind each question. The officer decides what happens next. No check and no score closes a case or assesses tax.
         </p>
       </section>
 
@@ -150,7 +150,7 @@ function Morning() {
   return (
     <section className="card stack-sm" aria-labelledby="morning-h">
       <h2 id="morning-h">An officer's morning</h2>
-      <p>Five steps, about ten minutes a case. Try them on the demo.</p>
+      <p>Five steps. Try them on the demo.</p>
       <ol className="morning">
         <li>
           <strong>Open the <a href="#/">worklist</a>.</strong> Cases are ordered by the money behind each pattern, and the top few are
@@ -163,15 +163,14 @@ function Morning() {
         </li>
         <li>
           <strong>Press "Brief me".</strong> An agent reads the same graph and drafts a short brief. Every claim cites a record you can open;
-          a lawful explanation is listed next to each one.
+          lawful explanations the firm may give have their own part.
         </li>
         <li>
-          <strong>Check the proof yourself.</strong> "Show the Cypher" gives the exact query behind a finding. Run it in the{" "}
+          <strong>Check the records yourself.</strong> "Show the Cypher" gives the exact query behind a flag. Run it in the{" "}
           <a href="#/graph">graph</a> and walk the links from firm to payment to director.
         </li>
         <li>
           <strong>Decide.</strong> Send one information request to the member with the most money on the pattern, or set the case aside.
-          The officer decides; no check closes a case or assesses tax.
         </li>
       </ol>
     </section>
@@ -288,7 +287,7 @@ function Blind() {
         </ul>
       </details>
       <p className="small muted">
-        Where a check looks, it finds the arrangement even when someone else built it; where an arrangement takes a shape no check looks at, it
+        Where a check looks, it found most arrangements even when someone else built them; where an arrangement takes a shape no check looks at, it
         is missed, so no flag is not a clean bill. The checks are not tuned on run 2's plants; any change will be a third blind run with new
         plants. Rules and predictions: <span className="mono">docs/BLIND-TEST.md</span>; results:{" "}
         <span className="mono">results/blind.json</span>, <span className="mono">results/blind-2.json</span>.
@@ -559,7 +558,7 @@ function Explanations() {
     <section className="card stack-sm" aria-labelledby="expl-about-h">
       <h2 id="expl-about-h">Several explanations, side by side: do the records settle it?</h2>
       <p>
-        On a case page, “What the records say about each explanation” names three to five lawful and unlawful explanations of what the
+        On a case page, "What the records say about each explanation" names three to five lawful and unlawful explanations of what the
         records show (one owner behind both firms; a loan; ordinary purchases at the supplier's price) and tests each on its own
         throwaway Relate copy of the case's records: the records for it, the records against it, what no record shows, and what the nine
         checks would find if its guess were true. It names no winner and gives no score. We ran it on {n(firms)} firms: the first firm of
@@ -589,17 +588,17 @@ function Explanations() {
         </table>
       </div>
       <p>
-        The records alone rarely settle it. For {n(l1.unlawfulStands)} and {n(l2.unlawfulStands)} of 100 lawful lookalikes an unlawful
-        explanation had records for it and none against, and for about as many a lawful one did too. Where only the unlawful side held up,
+        The records alone rarely settle it. In blind runs 1 and 2, {n(l1.unlawfulStands)} and {n(l2.unlawfulStands)} of 100 lawful lookalikes had an unlawful
+        explanation with records for it and none against, and for about as many a lawful one did too. Where only the unlawful side held up,
         that was a scheme {n(s1.onlyUnlawfulStands)} and {n(s2.onlyUnlawfulStands)} times in 100, and a lawful firm {n(l1.onlyUnlawfulStands)} and{" "}
         {n(l2.onlyUnlawfulStands)} times: about twice as often, and still one lawful firm in five. That is why the page shows both sides and
         leaves the weighing to the officer, and why a one-sided table is a reason to ask the firm, not a finding.
       </p>
       <p className="small muted">
-        “Holds up” means at least one record line for it and none against; it is used for this count only and never shown on a case page.
+        "Holds up" means at least one record line for it and none against; it is used for this count only and never shown on a case page.
         Explanations from the scripted list (every one that applies), as with no model key. Records Tracelink does not hold (loan agreements,
         contracts, invoices between local firms) are listed as missing, so lawful explanations that rest on them can look weaker than they are.
-        Run it: <span className="mono">python -m world.blind.explanations</span> (README, “Several explanations, side by side”).
+        Run it: <span className="mono">python -m world.blind.explanations</span> (README, "Several explanations, side by side").
       </p>
     </section>
   );

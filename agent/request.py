@@ -108,11 +108,23 @@ def parts(g, tin, hits):
     return may_say, ask
 
 
+LETTER_BLOCKS = "judges"  # a question that breaks this writing rule stays out of the request (4zs; web/src/letter.ts)
+
+
+def judged(b):
+    """Indexes of the brief's "ask" lines that the writing check in Relate marked as judging the firm."""
+    hits = ((b.get("trace") or {}).get("writing") or {}).get("hits") or []
+    return {h["index"] for h in hits if h.get("section") == "ask" and h.get("rule") == LETTER_BLOCKS}
+
+
 def request_text(b, name, tin):
-    """The "What to ask the firm" part as plain text for an information request."""
+    """The "What to ask the firm" part as plain text for an information request. A question the writing check marked
+    as judging the firm is left out: the request leaves the office and stays neutral."""
     out = [f"Information request to {name} ({tin})", "",
            "Please answer the questions below and send the documents listed.", ""]
-    for i, a in enumerate(b.get("ask") or [], 1):
+    off = judged(b)
+    keep = [a for i, a in enumerate(b.get("ask") or []) if i not in off]
+    for i, a in enumerate(keep, 1):
         out.append(f"{i}. {a['question']}")
         out.append(f"   Records concerned: {', '.join(a['refs'])}")
         for d in a.get("documents") or []:
