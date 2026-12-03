@@ -630,6 +630,8 @@ details .blind-notes { margin-top: 6px; }
 .rel-groups ul { margin: 0; }
 .rel-groups ul.plain { gap: 2px; }
 .rel-groups .linkish { min-height: 24px; text-align: left; }
+/* 4zl: the links table is shown by default now; its name and link buttons keep a 24 px target (WCAG 2.5.8). */
+.rel-table .linkish { min-height: 24px; }
 
 /* About: the bigger system, left to right on desktop, top to bottom on a phone, an arrow between steps */
 .system-flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
