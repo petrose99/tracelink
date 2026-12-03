@@ -339,6 +339,8 @@ class Desk:
                 raise ValueError("this case copy is sealed")
             kept = pool.submit(lambda: [dict(r["g"]) for r in cc.open().execute(
                 "MATCH (g:Guess) RETURN properties(g) AS g")]).result()
+            settings = pool.submit(lambda: [dict(r["s"]) for r in cc.open().execute(
+                "MATCH (s:Setting) RETURN properties(s) AS s")]).result()     # Ask's peer prices (4zp)
             runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
             pulled = pool.submit(lambda: P.pulled_ids(cc.open())).result()  # and the records they pulled in (4zr)
             script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
@@ -350,6 +352,8 @@ class Desk:
                 db = cc.open()
                 for g in kept:
                     db.execute("CREATE (x:Guess) SET x = $g", {"g": g})
+                for x in settings:
+                    db.execute("CREATE (s:Setting) SET s = $s", {"s": x})
                 for r in runs:
                     T.write_run(db, T.R.load(r["procedure"]), r, case=r.get("case"))
                 db.flush()
@@ -357,6 +361,26 @@ class Desk:
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
+
+    def setting(self, ref, key, value=None):
+        """A value worked out once on the office store and kept in the case copy, like the checks' window and floor
+        (Ask's peer price, step 4zp). With value None: the kept value, or None. Else keep it (unless one is kept
+        already: a setting is never recomputed on the copy) and return the kept value."""
+        pool, cc, _ = self._desk(ref)
+        sid = f"setting:{key}"
+
+        def go(db):
+            got = [dict(r["s"]) for r in db.execute("MATCH (s:Setting {id: $id}) RETURN properties(s) AS s", {"id": sid})]
+            if got or value is None:
+                return json.loads(got[0]["value"]) if got else None
+            db.execute("CREATE (s:Setting {id: $id, key: $key, value: $value, at: $at, source: 'office store'})",
+                       {"id": sid, "key": key, "value": json.dumps(value, default=str),
+                        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+            db.flush()
+            return value
+        if cc.sealed and value is not None:
+            return value
+        return pool.submit(lambda: go(cc.open())).result()
 
     def present(self, ref, ids):
         """The ids among these that are in the case copy (as a node or a register row)."""

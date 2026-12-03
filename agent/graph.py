@@ -17,6 +17,9 @@ from checks import run as checks  # noqa: E402
 from tracelink import names  # noqa: E402
 
 MAX_ROWS = 200
+ASK_ROWS = 50      # rows any one of Ask's fixed questions returns
+PEER_MIN = 5       # importers a peer price needs
+PATH_MAX = 6       # links in path_between's chain
 
 
 def plain(v):
@@ -203,6 +206,116 @@ class Graph:
                 out[r["id"]] = {"kind": "Register row", "link": {"type": r["type"], "from": r["fromId"],
                                 "fromName": r["fromName"], "to": r["toId"], "toName": r["toName"]}, "values": vals}
         return out
+
+    # ---------- Ask's fixed questions (step 4zp): parameterised, read-only, bounded; no model-written Cypher ----------
+    def payments_between(self, a, b):
+        """Bank payments between the accounts two parties hold, both ways (at most ASK_ROWS), with the totals."""
+        rows = self.rows("""
+            MATCH (x {id: $a})-[:HOLDS]->(xa:BankAccount)<-[r1:PAID_FROM|PAID_TO]-(p:Payment)
+                  -[r2:PAID_FROM|PAID_TO]->(xb:BankAccount)<-[:HOLDS]-(y {id: $b})
+            WHERE type(r1) <> type(r2) AND xa <> xb
+            RETURN DISTINCT p.id AS payment, CASE type(r1) WHEN 'PAID_FROM' THEN $a ELSE $b END AS payer,
+                   CASE type(r1) WHEN 'PAID_FROM' THEN $b ELSE $a END AS payee,
+                   CASE type(r1) WHEN 'PAID_FROM' THEN x.label ELSE y.label END AS payerName,
+                   CASE type(r1) WHEN 'PAID_FROM' THEN y.label ELSE x.label END AS payeeName, p.amount AS amount,
+                   p.valueDate AS date
+            ORDER BY date, payment""", {"a": a, "b": b})
+        tot = {}
+        for r in rows:
+            k = f"{r['payer']} to {r['payee']}"
+            tot[k] = round(tot.get(k, 0) + (r["amount"] or 0), 2)
+        return {"a": a, "b": b, "payments": rows[:ASK_ROWS], "n": len(rows), "totals": tot,
+                "truncated": len(rows) > ASK_ROWS}
+
+    def common_people(self, a, b):
+        """People the company register lists as directing or owning both firms; and pairs of register entries one slip
+        of the pen apart (R4's rule), which may be one person entered twice and are never merged."""
+        same = self.rows("""
+            MATCH (p:Person)-[ra:DIRECTS|OWNS]->(:Taxpayer {id: $a}) MATCH (p)-[rb:DIRECTS|OWNS]->(:Taxpayer {id: $b})
+            RETURN p.id AS person, p.label AS name, type(ra) AS roleA, ra.sharePct AS pctA, ra.sourcePk AS rowA,
+                   type(rb) AS roleB, rb.sharePct AS pctB, rb.sourcePk AS rowB LIMIT $n""", {"a": a, "b": b, "n": ASK_ROWS})
+        near = self.rows("""
+            MATCH (p:Person)-[ra:DIRECTS|OWNS]->(:Taxpayer {id: $a})
+            MATCH (p)-[:SAME_NAME]-(q:Person)-[rb:DIRECTS|OWNS]->(:Taxpayer {id: $b})
+            RETURN p.id AS personA, p.label AS nameA, q.id AS personB, q.label AS nameB, ra.sourcePk AS rowA,
+                   rb.sourcePk AS rowB LIMIT $n""", {"a": a, "b": b, "n": ASK_ROWS})
+        return {"a": a, "b": b, "both": same, "oneSlipApart": near,
+                "rule": "oneSlipApart pairs may be one person entered twice, or two people; the register keeps them "
+                        "apart and Tracelink never merges them."}
+
+    def declarations_from(self, tin, supplier=""):
+        """Customs declarations a firm imported, from one supplier (id or name as written) or all, newest last."""
+        rows = self.rows("""
+            MATCH (d:Declaration)-[:IMPORTED_BY]->(:Taxpayer {id: $tin}) MATCH (d)-[:SUPPLIED_BY]->(f)
+            WHERE $s = '' OR f.id = $s OR toLower(f.label) = toLower($s)
+            RETURN d.id AS declaration, f.id AS supplier, f.label AS supplierName, d.hsCode AS hs,
+                   d.customsValue AS value, d.units AS units, d.dateRegistered AS date
+            ORDER BY date, declaration""", {"tin": tin, "s": supplier or ""})
+        return {"tin": tin, "supplier": supplier or None, "declarations": rows[:ASK_ROWS], "n": len(rows),
+                "total": round(sum(r["value"] or 0 for r in rows), 2), "truncated": len(rows) > ASK_ROWS}
+
+    def same_place(self, tin):
+        """Other parties at the firm's registered addresses or holding its bank accounts, with the register rows."""
+        rows = self.rows("""
+            MATCH (t:Taxpayer {id: $tin})-[l1:LOCATED_AT|HOLDS]->(x)<-[l2:LOCATED_AT|HOLDS]-(o) WHERE o <> t
+            RETURN CASE type(l1) WHEN 'HOLDS' THEN 'bank account' ELSE 'address' END AS shares, x.id AS place,
+                   x.label AS placeName, x.knownShared AS knownShared, o.id AS other, o.label AS otherName,
+                   labels(o)[0] AS kind, l1.sourcePk AS rowFirm, l2.sourcePk AS rowOther
+            ORDER BY shares, other LIMIT $n""", {"tin": tin, "n": ASK_ROWS})
+        return {"tin": tin, "shared": rows}
+
+    def near_names(self, name):
+        """Office-wide: register entries for people with this name (or this person id) and the entries one slip of the pen
+        away from them (R4's rule: one letter dropped, doubled or swapped), with the firms each one directs or owns.
+        Code finds the candidates; nothing is merged."""
+        people = self.rows("""
+            MATCH (p:Person) WHERE p.id = $name OR toLower(p.label) = toLower($name)
+            OPTIONAL MATCH (p)-[:SAME_NAME]-(q:Person)
+            WITH collect(DISTINCT p) + collect(DISTINCT q) AS ps UNWIND ps AS x WITH DISTINCT x
+            OPTIONAL MATCH (x)-[r:DIRECTS|OWNS]->(t:Taxpayer)
+            RETURN x.id AS person, x.label AS name, collect({firm: t.id, firmName: t.label, role: type(r),
+                   row: r.sourcePk}) AS firms ORDER BY person LIMIT $n""", {"name": name, "n": ASK_ROWS})
+        for p in people:
+            p["firms"] = [f for f in p["firms"] if f.get("firm")]
+        return {"name": name, "people": people,
+                "rule": "Entries listed here may be one person or several. Only a document from the firm or the "
+                        "registrar settles it; Tracelink never merges them."}
+
+    def peer_price(self, hs, tin=""):
+        """Office-wide: the median declared unit value of these goods (HS code) across every importer, and the firm's own.
+        Refused when fewer than PEER_MIN importers bring the goods in: too few to compare against."""
+        per = self.rows("""
+            MATCH (d:Declaration {hsCode: $hs})-[:IMPORTED_BY]->(t:Taxpayer)
+            WITH t, sum(d.customsValue) AS v, sum(d.units) AS n WHERE n > 0
+            RETURN t.id AS tin, v / n AS unit ORDER BY unit""", {"hs": hs})
+        if len(per) < PEER_MIN:
+            return {"hs": hs, "importers": len(per), "refused": True,
+                    "why": f"only {len(per)} importer{'s' * (len(per) != 1)} bring in HS {hs}; a peer price needs at "
+                           f"least {PEER_MIN}"}
+        us = sorted(r["unit"] for r in per)
+        m = len(us) // 2
+        med = us[m] if len(us) % 2 else (us[m - 1] + us[m]) / 2
+        out = {"hs": hs, "importers": len(per), "median": round(med, 2), "refused": False}
+        if tin:
+            own = self.rows("""MATCH (d:Declaration {hsCode: $hs})-[:IMPORTED_BY]->(:Taxpayer {id: $tin})
+                RETURN d.id AS declaration, d.customsValue AS value, d.units AS units ORDER BY declaration""",
+                            {"hs": hs, "tin": tin})
+            n = sum(r["units"] or 0 for r in own)
+            out["firm"] = {"tin": tin, "declarations": own[:ASK_ROWS],
+                           "unit": round(sum(r["value"] or 0 for r in own) / n, 2) if n else None}
+        return out
+
+    def path_between(self, a, b):
+        """Office-wide: one shortest chain of source records joining two parties (derived links left out, so every step is
+        a record), at most PATH_MAX steps (none if longer)."""
+        r = self.rows(f"""
+            MATCH p = shortestPath((x {{id: $a}})-[*..{PATH_MAX}]-(y {{id: $b}}))
+            WHERE none(r IN relationships(p) WHERE r.status = 'derived')
+            RETURN [n IN nodes(p) | {{id: n.id, name: n.label, kind: labels(n)[0]}}] AS nodes,
+                   [r IN relationships(p) | {{type: type(r), row: r.sourcePk}}] AS links LIMIT 1""", {"a": a, "b": b})
+        if not r:
+            return {"a": a, "b": b, "found": False, "why": f"no chain of at most {PATH_MAX} links joins them"}
+        return {"a": a, "b": b, "found": True, **r[0]}
 
     def taxpayers(self):
         return self.rows("MATCH (t:Taxpayer) RETURN t.id AS id, t.label AS name, t.sector AS sector, "

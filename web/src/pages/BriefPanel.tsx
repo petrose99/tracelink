@@ -14,7 +14,7 @@ const REFS_SHOWN = 6;
  * names its records, each one opens on the record itself, and a claim citing a record not in the graph is dropped
  * before it is shown. The agent prepares; the officer decides. */
 /** Asked when the officer presses Ask with the box empty, so the button always does something (4p). */
-const EXAMPLE_Q = "who else does its director run?";
+const EXAMPLE_Q = "do these firms pay each other?";
 
 export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean }) {
   const [agent, setAgent] = useState<AgentInfo | null | "off">(null);
@@ -97,15 +97,22 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
             </p>
           </details>
           {!isStaticSite && agent.live && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
+            <p className="small muted" id="ask-scope">
+              The agent answers only through {agent.questions?.length ?? "a few"} fixed questions on the records
+              {agent.questions?.length ? <> ({agent.questions.slice(0, 3).map((x) => x.toLowerCase()).join("; ")}; …)</> : null}.
+              Its answer is a draft to check, never part of the information request.
+            </p>
             <label className="field">
               Ask the agent about this firm
               <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
-                placeholder={`e.g. ${EXAMPLE_Q}`} />
+                placeholder={`e.g. ${EXAMPLE_Q}`} aria-describedby="ask-scope" />
             </label>
             <button type="submit" className="btn" disabled={busy}>{q.trim() ? "Ask" : "Ask the example"}</button>
           </form>}
           {err && <p className="small" role="alert">{err}</p>}
-          {b && <BriefOut b={b} at={out} />}
+          {b && (b.question != null
+            ? <AskOut b={b} at={out} onAsk={(x) => { setQ(x); run(x); }} />
+            : <BriefOut b={b} at={out} />)}
         </>
       )}
     </section>
@@ -193,11 +200,64 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
   );
 }
 
+/** An answer to "Ask the agent" (4zp): labelled as an AI draft (a lead to check, not a finding) with the model and
+ * the time; the lines the records bear out, each with its records; or, when the records do not answer the question,
+ * that plainly, what is missing and the nearest fixed questions. Never offered for the information request. */
+function AskOut({ b, at, onAsk }: { b: Brief; at: React.RefObject<HTMLDivElement>; onAsk: (q: string) => void }) {
+  const na = b.notAnswered;
+  const when = b.answeredAt ? new Date(b.answeredAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  const ran = b.steps.filter((s) => s.said);
+  return (
+    <div className="brief-out stack-sm" ref={at} tabIndex={-1} aria-label="The agent's answer">
+      <p className="note-line">
+        <span className="badge amber">AI draft</span>{" "}
+        A lead to check, not a finding{b.model ? <>, answered by <span className="mono">{b.model}</span></> : null}
+        {when ? ` at ${when}` : ""}{b.seconds ? ` in ${b.seconds} s` : ""}. It never goes into the information request.
+      </p>
+      <p className="small"><strong>You asked:</strong> {b.question}</p>
+      {na ? (
+        <section className="brief-part stack-sm ask-none" aria-labelledby="ask-none-h">
+          <h3 className="h-small" id="ask-none-h">{na.says}.</h3>
+          <p className="small">{na.why.charAt(0).toUpperCase() + na.why.slice(1)}.</p>
+          {na.missing && <p className="small"><span className="muted">What would answer it:</span> {na.missing}</p>}
+          {na.suggest.length > 0 && (
+            <>
+              <p className="small muted">Questions the records can answer:</p>
+              <ul className="ask-suggest">
+                {na.suggest.map((x) => <li key={x}><button type="button" className="btn" onClick={() => onAsk(x)}>{x}</button></li>)}
+              </ul>
+            </>
+          )}
+        </section>
+      ) : (
+        <section className="brief-part stack-sm" aria-labelledby="ask-show">
+          {b.summary && <p><strong>In short</strong> (from the records below): {b.summary}</p>}
+          <h3 className="h-small" id="ask-show">What the records show</h3>
+          <PointHint />
+          <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} text={f.text} refs={f.refs} records={b.records} />)}</ol>
+          {b.missing && <p className="small"><span className="muted">Not in the records:</span> {b.missing}</p>}
+        </section>
+      )}
+      {ran.length > 0 && <p className="small"><span className="muted">Fixed questions run on the records:</span> {ran.map((x) => x.said).join("; ")}.</p>}
+      {(b.checked?.claims ?? 0) > 0 && <FactCheck b={b} />}
+      <AgentSteps b={b} />
+      {!na && <SourcesCheck b={b} />}
+    </div>
+  );
+}
+
 /** What a router's answer means, in plain words (agent/procedures/brief.yaml routes). */
 const ROUTE_WORDS: Record<string, string> = {
   passed: "every line matched its records", fix: "some lines did not match their records, so they go back once to be fixed",
   stop: "no line held up against its records", else: "some fixed lines still did not match their records",
   "model failed": "the model gave no usable answer",
+};
+
+/** Ask's routers (agent/procedures/ask.yaml), by router and answer. */
+const ASK_ROUTE_WORDS: Record<string, string> = {
+  "after_pick:tools": "code runs the picked questions", "after_pick:else": "no fixed question fits, so it is not answered",
+  "after_read:yes": "the model words the answer", "after_read:else": "nothing came back to answer from",
+  "after_guard:answered": "the lines that held up go to the officer", "after_guard:else": "no line held up, so it is not answered",
 };
 
 function took(ms: number): string {
@@ -223,19 +283,22 @@ function AgentSteps({ b }: { b: Brief }) {
   const shown = b.procedure.steps.filter((s) => s.kind !== "router");
   const order = b.procedure.steps.map((s) => s.name);
   /** The router right after a step, if this run went through it: its decision in words. */
+  const words = (router: string, when: string) => ASK_ROUTE_WORDS[`${router}:${when}`] ?? ROUTE_WORDS[when] ?? null;
   const then = (name: string, s: BriefRunStep): string | null => {
-    if (s.route) return ROUTE_WORDS[s.route.when] ?? null;
+    if (s.route) return words(name, s.route.when);
     const nxt = order[order.indexOf(name) + 1];
     const r = nxt ? byStep.get(nxt) : undefined;
-    return r?.route && b.procedure!.steps.find((x) => x.name === nxt)?.kind === "router" ? ROUTE_WORDS[r.route.when] ?? null : null;
+    return r?.route && b.procedure!.steps.find((x) => x.name === nxt)?.kind === "router" ? words(nxt, r.route.when) : null;
   };
+  const isAsk = b.procedure.name === "ask";
   const calls = run.modelCalls;
   return (
     <details className="how agent-steps-box">
       <summary>How the agent worked <span className="muted">· {calls === 0 ? "no model call" : `${calls} model call${calls === 1 ? "" : "s"}`} · {took(run.ms)}</span></summary>
       <p className="small">
-        Brief me runs the same steps on every case, and the model only writes from the records the first step read. Steps in
-        grey were not needed this time. This run is kept with the case{b.trace?.kept && b.trace.file ? <> (<span className="mono">{b.trace.file}</span>)</> : null}.
+        {isAsk
+          ? "Ask runs the same steps for every question: the model only picks fixed questions, code runs them on the records, and the model words the answer from what they returned. Steps in grey were not needed this time."
+          : "Brief me runs the same steps on every case, and the model only writes from the records the first step read. Steps in grey were not needed this time."} This run is kept with the case{b.trace?.kept && b.trace.file ? <> (<span className="mono">{b.trace.file}</span>)</> : null}.
         {cp ? (cp.wide ? " Pick a step to light up the records it read in the drawing." : " Pick a step to list the records it read.") : null}
       </p>
       {b.trace && !b.trace.kept && b.trace.why && <p className="small muted">Not kept: {b.trace.why}.</p>}
@@ -337,7 +400,7 @@ function FactCheck({ b }: { b: Brief }) {
         <ul className="brief-checked">
           {gone.map((d, i) => (
             <li key={i} className="gone">
-              <span className="small muted">Removed from “{PART[d.section] ?? d.section}”</span>
+              <span className="small muted">{b.question != null ? (d.isSummary ? "Removed from the answer’s summary" : "Removed from the answer") : <>Removed from “{PART[d.section] ?? d.section}”</>}</span>
               {(d.text || d.question) && <span className="small">{d.text || d.question}</span>}
               <span className="small"><strong>Why:</strong> {d.reason}.</span>
             </li>
@@ -403,8 +466,8 @@ function SourcesCheck({ b }: { b: Brief }) {
   const nCited = cited.size;
   return (
     <section className="brief-part stack-sm brief-check" aria-labelledby="bp-check">
-      <h3 className="h-small" id="bp-check">Check the brief's sources</h3>
-      <p className="small muted">Opens every record the brief cites from the store, and shows made-up claims removed by the same checks (one cites a record that is not there, one states the wrong amount for real records), so you can see that nothing reaches the request without a record that bears it out.</p>
+      <h3 className="h-small" id="bp-check">{b.question != null ? "Check the answer's sources" : "Check the brief's sources"}</h3>
+      <p className="small muted">Opens every record the {b.question != null ? "answer" : "brief"} cites from the store, and shows made-up claims removed by the same checks (one cites a record that is not there, one states the wrong amount for real records), so you can see that nothing is shown without a record that bears it out.</p>
       <div className="row">
         <button type="button" className="btn" onClick={run} disabled={busy}>{res ? "Check again" : "Check the sources"}</button>
         {busy && <span className="small" role="status">Opening the records…</span>}

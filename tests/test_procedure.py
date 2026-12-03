@@ -156,10 +156,10 @@ def test_no_key_takes_the_offline_route_without_a_note(g):
     assert b["run"]["model"] is None and b["run"]["modelCalls"] == 0
 
 
-def test_ask_stays_the_free_agent(g, monkeypatch):
-    calls = model(monkeypatch, good(g))
+def test_ask_walks_its_own_procedure_with_no_tools(g, monkeypatch):
+    calls = model(monkeypatch, json.dumps({"calls": [], "missing": "a loan contract"}))
     b = B.brief(g, TIN, "who else does its director run?")
-    assert "run" not in b and calls[0]["tools"] is None      # None: chat() offers the read-only tools, as before
+    assert b["run"]["procedure"] == "ask" and calls[0]["tools"] == []   # 4zp: the model only picks fixed questions
 
 
 # ---------- the trace in the case copy ----------

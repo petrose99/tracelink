@@ -202,7 +202,8 @@ class Records:
             if got == int(n):
                 return None
             return f"says {int(n)} {of}; the line cites {got}"
-        return None
+        # a kind the check does not know cannot be checked, so the line is not shown (step 4zp)
+        return f"states a fact of a kind the check does not know ({k or 'no kind'}), so it cannot be checked"
 
 
 def within(refs):

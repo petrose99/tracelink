@@ -15,6 +15,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import server  # noqa: E402
+from agent import ask as K  # noqa: E402
 from agent import brief as B  # noqa: E402
 from world.generate import build, write  # noqa: E402
 
@@ -88,7 +89,8 @@ def test_offline_brief_over_http(site):
 def test_question_without_key_says_so(site):
     base, world = site
     code, b = post(base, f"/api/case/{flagged(world)}/brief", {"question": "Who else does the director run?"})
-    assert code == 200 and b["mode"] == "offline" and "language model" in b["note"]
+    assert code == 200 and b["mode"] == "offline" and not b["answered"] and not b["findings"]
+    assert "language model" in b["notAnswered"]["says"] and b["run"]["procedure"] == "ask"
     assert b["question"] == "Who else does the director run?"
 
 
@@ -143,7 +145,9 @@ def test_config_fallbacks(monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "gemma-4-31b-it")
     assert B.config()["queue"] == [B.GOOGLE_FALLBACK]
     assert B.describe() == {"live": True, "model": "gemma-4-31b-it", "fallbacks": [B.GOOGLE_FALLBACK],
-                            "tools": list(B.TOOLS)}
+                            "tools": ["taxpayer", "run_checks", "money"],
+                            "questions": [w for w, *_ in K.MENU.values()]}
+    assert "cypher" not in B.describe()["tools"]
     monkeypatch.setenv("LLM_FALLBACK_MODELS", "a, b,gemma-4-31b-it")
     assert B.config()["queue"] == ["a", "b"]
     monkeypatch.setenv("LLM_BASE_URL", "https://api.example.test/v1")
@@ -157,7 +161,8 @@ def test_health_says_how_the_agent_runs(site):
     base, _ = site
     with urllib.request.urlopen(base + "/api/health") as r:
         h = json.loads(r.read())
-    assert h["agent"] == {"live": False, "model": None, "fallbacks": [], "tools": list(B.TOOLS)}
+    assert h["agent"] == {"live": False, "model": None, "fallbacks": [], "tools": ["taxpayer", "run_checks", "money"],
+                          "questions": [w for w, *_ in K.MENU.values()]}
 
 
 def test_brief_guards(site):

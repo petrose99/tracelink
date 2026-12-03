@@ -169,7 +169,8 @@ export interface GraphHealth {
   browser?: { loadMs: number; readyMs: number; hits: number; same: boolean };
 }
 
-export interface AgentInfo { live: boolean; model: string | null; fallbacks: string[]; tools: string[] }
+/** `questions`: Ask's fixed questions in plain words (4zp); the model only picks among them. */
+export interface AgentInfo { live: boolean; model: string | null; fallbacks: string[]; tools: string[]; questions?: string[] }
 
 /** One record a briefing cites: a node's kind and values, or the register row behind a link. */
 export interface BriefRecord {
@@ -182,7 +183,9 @@ export interface BriefFinding { text: string; refs: string[]; unknownRefs?: stri
 export interface BriefAsk { question: string; documents: string[]; refs: string[] }
 export type BriefSection = "findings" | "may_say" | "ask";
 /** A line removed before the officer saw it: its part, and why (no record cited, or records not in the store). */
-export type BriefDropped = Partial<BriefFinding & BriefAsk> & { refs: string[]; section: BriefSection; unknownRefs: string[]; reason: string; wrongFact?: boolean };
+export type BriefDropped = Partial<BriefFinding & BriefAsk> & { refs: string[]; section: BriefSection; unknownRefs: string[]; reason: string; wrongFact?: boolean;
+  /** Ask (4zp): the removed line was the answer's summary; it judged (fraud, evasion, …). */
+  isSummary?: boolean; verdictWord?: boolean };
 /** How many lines (claims) and facts (amounts, dates, payer → payee, register links, counts) were checked against the
  * records each line cites (agent/facts.py), and how many lines were kept. */
 export interface BriefChecked { claims: number; facts: number; kept: number }
@@ -196,11 +199,15 @@ export interface Brief {
   findings: BriefFinding[]; may_say?: BriefFinding[]; ask?: BriefAsk[]; dropped: BriefDropped[]; next_steps: string[];
   checked?: BriefChecked; demo?: BriefDemo | null;
   mode: "agent" | "offline"; model: string | null; tried: { model: string; error: string }[];
-  steps: { tool: string; args: Record<string, unknown> }[];
-  note?: string; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
+  steps: { tool: string; args: Record<string, unknown>; said?: string }[];
+  note?: string;
+  /** Ask (4zp): an AI draft (a lead to check, not a finding), with when it was answered; `notAnswered` when the records
+   * do not answer the question (what is missing and the nearest fixed questions). Never part of the request. */
+  answered?: boolean; label?: string; answeredAt?: string; missing?: string; notAnswered?: BriefNotAnswered; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
   /** Brief me walks a fixed list of steps (agent/procedures/brief.yaml); `run` is this run, `procedure` the steps. */
   run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string };
 }
+export interface BriefNotAnswered { says: string; why: string; missing: string; suggest: string[] }
 export interface BriefRunStep { step: string; kind: string; ms: number; read: string[]; summary: string; route?: { when: string; to: string };
   /** Ids read from the office store that are not in the case copy; cited ids pulled into the copy (4zr). */
   office?: string[]; pulled?: string[] }

@@ -34,8 +34,8 @@ person and amount is invented). The data is a read-only Relate graph of the comp
 declarations, invoices, tax returns and the tax ledger. Nine relationship checks (R1-R9, plain Cypher) look for links
 firms did not declare.
 Start with `worklist`, then `case` for one ref. Follow money with `money`, records with `record`, ties between two
-firms with `connection_path`, or write your own read-only `cypher` (every node's id is its `id` property; `label` is
-its name). A check hit is a reason to ask, not proof of wrongdoing: say what a lawful explanation could be. Cite record
+firms with `connection_path`. `cypher` runs only a query the officer wrote ("officer's own Cypher"; every node's id is
+its `id` property; `label` is its name). A check hit is a reason to ask, not proof of wrongdoing: say what a lawful explanation could be. Cite record
 ids for every claim and run `verify_refs` on them before you answer. Amounts are in XTS."""
 
 S = {"type": "string"}
@@ -75,8 +75,9 @@ TOOLS = [
     spec("connection_path", "The shortest chain of records between two firms (register rows, returns, payments, "
          "declarations; never the derived SHARES_* shortcuts), up to 6 hops.",
          {"a": S | {"description": "taxpayer id"}, "b": S | {"description": "taxpayer id"}}, ["a", "b"]),
-    spec("cypher", "Run a read-only Cypher query on the Relate graph; writes are refused by the engine. Use "
-         "parameters, not string building. Up to 200 rows.",
+    spec("cypher", "Officer's own Cypher: a read-only query the officer wrote, run on the Relate graph as given; writes "
+         "are refused by the engine. Not for answering on the officer's behalf: model-written Cypher gets about 4 in "
+         "10 questions wrong, so prefer the fixed tools above. Use parameters, not string building. Up to 200 rows.",
          {"query": S | {"description": "Cypher"},
           "params": {"type": "object", "description": "query parameters"}}, ["query"]),
     spec("schema", "What is in the graph: node labels and relationship types with counts, the date window and the "

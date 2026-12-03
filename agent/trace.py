@@ -65,10 +65,11 @@ def write_run(db, proc, run, case=None):
     write_procedure(db, proc)
     db.execute("MATCH (p:Procedure {name: $name, version: $version}) "
                "CREATE (r:AgentRun {id: $id, started: $started, model: $model, outcome: $outcome, ms: $ms, "
-               "case: $case, office: $office})-[:OF_PROCEDURE]->(p)",
+               "case: $case, office: $office, question: $question, dropped: $dropped})-[:OF_PROCEDURE]->(p)",
                {"name": proc["procedure"], "version": proc["version"], "id": run["id"], "started": run["started"],
                 "model": run.get("model") or "none", "outcome": run["outcome"], "ms": run["ms"],
-                "case": case or "", "office": office_engine(run)})
+                "case": case or "", "office": office_engine(run), "question": run.get("question") or "",
+                "dropped": [str(x) for x in run.get("dropped") or []]})
     reads, prev = 0, None
     for i, s in enumerate(run["steps"]):
         sid = f"{run['id']}/{i}"
@@ -110,12 +111,15 @@ def read_runs(db):
     """Every run kept in this copy, as the dicts write_run takes (oldest first): for "Get changes", which makes the
     copy again and puts the runs back."""
     runs = []
-    for r in db.execute("MATCH (r:AgentRun) RETURN properties(r) AS r ORDER BY r.started, r.id"):
+    for r in db.execute("MATCH (r:AgentRun) OPTIONAL MATCH (r)-[:OF_PROCEDURE]->(p:Procedure) "
+                        "RETURN properties(r) AS r, p.name AS proc ORDER BY r.started, r.id"):
+        proc = r["proc"] or "brief"
         r = dict(r["r"])
         steps = [dict(x["s"]) for x in db.execute(
             "MATCH (x:StepRun {run: $id}) RETURN properties(x) AS s ORDER BY x.seq", {"id": r["id"]})]
-        runs.append({"id": r["id"], "procedure": "brief", "started": r["started"], "model": r["model"],
+        runs.append({"id": r["id"], "procedure": proc, "started": r["started"], "model": r["model"],
                      "outcome": r["outcome"], "ms": r["ms"], "case": r.get("case"), "office": r.get("office") or "",
+                     "question": r.get("question") or "", "dropped": list(r.get("dropped") or []),
                      "steps": [{"step": s["step"], "kind": None, "ms": s["ms"], "inputKeys": list(s["inputKeys"]),
                                 "summary": s["summary"], "read": list(s["read"]),
                                 "office": list(s.get("readOffice") or []), "pulled": list(s.get("pulled") or [])}

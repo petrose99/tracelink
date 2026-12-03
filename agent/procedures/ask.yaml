@@ -1,0 +1,87 @@
+# Ask the agent, as a fixed list of steps (step 4zp).
+#
+# The officer types a question in their own words. The model may only pick from a short menu of fixed, read-only,
+# parameterised questions (agent/ask.py MENU) and fill in their ids; it never writes a query. Code runs the questions,
+# the model words an answer from what they returned, and the guard checks every line, the summary included, against
+# the records it cites. When no fixed question fits, or no line holds up, the answer is "the records do not answer
+# this", with what is missing, never a guess.
+#
+# Same runtime and rules as brief.yaml (agent/runtime.py): file order, only routers jump, a step runs at most once,
+# each step sees only its inputs. Every run is kept in the case's own copy (agent/trace.py).
+
+procedure: ask
+version: 1
+title: Ask the agent
+says: The model picks fixed read-only questions for the officer's question, code runs them, the model words the answer from what they returned, every line is checked against its records, and anything unanswered is said so.
+
+steps:
+  - name: pick
+    kind: model
+    label: Pick fixed questions
+    does: One model call. The model sees the officer's question, the case's firms and the menu of fixed questions, and picks up to three with their ids, or says none fits and what records would answer it.
+    inputs: [firm, question, case]
+    outputs: [calls, picked, missing, failure]
+    on_error: not_answered
+
+  - name: after_pick
+    kind: router
+    on: picked
+    routes:
+      - when: tools
+        to: read
+      - when: else
+        to: not_answered
+
+  - name: read
+    kind: script
+    label: Run them on the records
+    does: Code checks each pick (a known question, ids of the case's firms, nothing else) and runs it read-only with a row cap; the office-wide ones (near names, peer price, path between) run on the office store.
+    inputs: [firm, calls]
+    outputs: [results, readable, failure]
+
+  - name: after_read
+    kind: router
+    on: readable
+    routes:
+      - when: yes
+        to: answer
+      - when: else
+        to: not_answered
+
+  - name: answer
+    kind: model
+    label: Word the answer
+    does: One model call, no tools. The model sees only the question and what the fixed questions returned, and writes short lines, each citing records.
+    inputs: [question, results]
+    outputs: [draft]
+    on_error: not_answered
+
+  - name: guard
+    kind: script
+    label: Check every line against its records
+    does: Every line and the summary must cite records the fixed questions returned, and every amount, date, payer and register link must match them; lines that judge (fraud, evasion, concealed) are removed.
+    inputs: [draft, results]
+    outputs: [checked, verdict, failure, missing]
+
+  - name: after_guard
+    kind: router
+    on: verdict
+    routes:
+      - when: answered
+        to: deliver
+      - when: else
+        to: not_answered
+
+  - name: deliver
+    kind: end
+    label: Hand the answer to the officer
+    does: The checked lines, labelled as an AI draft (a lead to check, not a finding), with the model and the time; never part of the information request.
+    inputs: [firm, question, checked, calls, missing]
+    outputs: [answer]
+
+  - name: not_answered
+    kind: end
+    label: Say the records do not answer it
+    does: The records Tracelink holds do not answer this; says what is missing and suggests the nearest fixed questions.
+    inputs: [firm, question, failure, missing, checked, calls]
+    outputs: [answer]

@@ -244,7 +244,17 @@ keys are stored. Two plain Cypher files ask the trace questions: which run took 
 ([`untaken.cypher`](agent/procedures/untaken.cypher)); `python -m agent.trace cases/NV-T-047.rl` prints both. The
 seal of a case copy covers its runs too. On the case page, "How the agent worked" under the brief shows this run's
 steps with their time and how many records each read (steps not needed are greyed); pick a step and the records it
-read light up in the drawing. "Ask the agent" is still the free tool-using agent, for open questions.
+read light up in the drawing.
+
+"Ask the agent" walks its own fixed steps ([`agent/procedures/ask.yaml`](agent/procedures/ask.yaml)). The model
+writes no Cypher: it picks up to three of seven fixed read-only questions (payments between two parties, people on
+both registers, customs entries from one supplier, who shares an address or account, register names one slip of the
+pen away, the price other importers declare, the shortest chain of records between two parties) and fills in the
+case's ids. Code runs them with a row cap. The guard checks every line and the summary against their records and
+removes any line that calls something fraud, evasion or concealment. If no question fits, or no line holds up, the
+page says "The records Tracelink holds do not answer this", with what is missing. An answer is labelled "AI draft: a
+lead to check, not a finding", with the model and the time, and never goes into the information request. Each run is
+kept in the case copy like Brief me's.
 
 Brief me reads where the worklist and the case copy come from: the office store (Neo4j when it runs, else
 `data/demo.rl`), through the same office reader, not a file of its own. A line may cite only the case's firms and the

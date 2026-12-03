@@ -409,11 +409,12 @@ class World:
         if not self.agent_busy.acquire(timeout=1):
             return 429, {"error": "The agent is briefing another case. Try again in a moment."}
         try:
-            reads = None if question else self.brief_reads(ref)
+            reads = self.brief_reads(ref)
+            names = {k: (self.cases.taxpayers.get(k) or {}).get("name") for k in reads.keys}
 
             def run():
                 t0 = time.perf_counter()
-                b = A.brief(self.agent_graph, ref, question, reads=reads)
+                b = A.brief(self.agent_graph, ref, question, reads=reads, names=names)
                 refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
                 refs += [r for s in (b.get("run") or {}).get("steps", []) for r in s["read"]]
                 cards = reads.check(lambda g: g.cards(refs)) if reads else self.agent_graph.cards(refs)
@@ -451,7 +452,8 @@ class World:
         return A.Reads(office, engine, keys=keys,
                        copy=lambda fn: self.copies.run(ref, lambda db: fn(Graph.on(db))),
                        present=lambda ids: self.copies.present(ref, ids),
-                       pull=lambda ids: self.copies.pull(ref, ids))
+                       pull=lambda ids: self.copies.pull(ref, ids),
+                       setting=lambda key, value: self.copies.setting(ref, key, value))
 
     def keep_run(self, ref, run):
         """Keep a Brief me run's trace in the case copy (made now if there is none), never in the office store.
@@ -460,7 +462,8 @@ class World:
             if self.copies.status(ref)["state"] == "sealed":
                 return {"kept": False, "why": "the case copy is sealed, so this run was not added to it"}
             self.copies.open(ref)
-            links = self.copies.run(ref, lambda db: T.write_run(db, T.R.load("brief"), run, case=ref))
+            proc = T.R.load(run.get("procedure") or "brief")
+            links = self.copies.run(ref, lambda db: T.write_run(db, proc, run, case=ref))
         except Exception as e:      # noqa: BLE001 - the brief stands even if its trace could not be kept
             return {"kept": False, "why": f"the run could not be kept ({type(e).__name__})"}
         return {"kept": True, "file": self.copies.shown(ref), "readLinks": links}

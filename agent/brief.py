@@ -8,7 +8,7 @@ part cites record ids, and every id is looked up in the graph before it is shown
 record that is not in Relate, is dropped with the reason, not shown.
 
     python -m agent.brief NV-T-047
-    python -m agent.brief NV-T-047 --ask "Who else does Rosa Lima direct, and do they trade?"
+    python -m agent.brief NV-T-047 --ask "Do Elm Minerals and Zephyr Pharma pay each other?"
 """
 
 import argparse
@@ -142,10 +142,13 @@ def config():
 
 def describe():
     """What the agent will run on, without calling anything: for the page to say before the officer asks."""
+    from agent.ask import MENU      # agent/ask.py imports this module
     cfg = config()
+    tools = [t["tool"] for t in GATHER_READS]       # Brief me's fixed reads
+    questions = [w for w, *_ in MENU.values()]       # Ask's fixed questions (4zp); no model-written Cypher
     if not cfg:
-        return {"live": False, "model": None, "fallbacks": [], "tools": list(TOOLS)}
-    return {"live": True, "model": cfg["model"], "fallbacks": cfg["queue"], "tools": list(TOOLS)}
+        return {"live": False, "model": None, "fallbacks": [], "tools": tools, "questions": questions}
+    return {"live": True, "model": cfg["model"], "fallbacks": cfg["queue"], "tools": tools, "questions": questions}
 
 
 def parse_final(text):
@@ -378,10 +381,13 @@ class Reads:
                 office store, marked pulledFrom / pulledAt / pulledSha256 (tracelink/pull.py), and returns
                 {"pulled": [ids], "notFound": [ids]}.
     keys        the case's firms: always citable.
+    setting(key, value) keeps a value worked out on the office store in the case copy, once (Ask's peer price, 4zp):
+                with value None it returns the kept one or None.
     `Reads.local(g)` is one Relate store for everything and no copy (the command line, tests, the static site)."""
 
-    def __init__(self, office, engine, copy=None, present=None, pull=None, keys=()):
+    def __init__(self, office, engine, copy=None, present=None, pull=None, keys=(), setting=None):
         self.office, self.engine, self.copy, self.present, self.pull = office, engine, copy, present, pull
+        self.setting = setting      # setting(key, value or None) -> the value kept in the case copy (Ask, 4zp)
         self.keys = {str(k) for k in keys}
 
     @classmethod
@@ -530,36 +536,26 @@ def walk_brief(g, tin, cfg, reads=None):
     return {**state["brief"], "run": run, "procedure": R.outline(proc)}
 
 
-def brief(g, tin, question=None, log=None, keep=None, reads=None):
-    """The briefing on one taxpayer (and the officer's question, if any). It never raises for a model problem.
+def brief(g, tin, question=None, log=None, keep=None, reads=None, names=None):
+    """The briefing on one taxpayer, or the answer to the officer's question. It never raises for a model problem.
 
     Brief me (no question) walks the procedure agent/procedures/brief.yaml: fixed reads, one model call to draft, the
-    facts check, at most one fix, and the offline brief when the model fails (step 4zo); `keep(proc, run)` is called
-    with the run's trace so the server can keep it in the case copy. A question goes to the free tool-using agent
-    ("Ask the agent"). `reads` (Reads, step 4zr) says where Brief me reads, checks and pulls records (default: `g`
-    alone). A model that is down, busy on every fallback, or answers something that is not the JSON asked
-    for gives the offline briefing with a `note` saying why."""
+    facts check, at most one fix, and the offline brief when the model fails (step 4zo). A question ("Ask the agent")
+    walks agent/procedures/ask.yaml (agent/ask.py, step 4zp): the model only picks fixed read-only questions, every
+    line is checked, and what the records do not answer is said so. `keep(proc, run)` is called with either run's
+    trace so the server can keep it in the case copy. `reads` (Reads, step 4zr) says where they read, check and pull
+    records (default: `g` alone); `names` maps the case's firm ids to names, for Ask's suggestions."""
     cfg = config()
-    if not question:
-        b = walk_brief(g, tin, cfg, reads)
+    if question:
+        from agent.ask import ask      # agent/ask.py imports this module
+        b = ask(g, tin, question, reads=reads, names=names, cfg=cfg or False)
         if keep:
-            keep(R.load("brief"), b["run"])
+            keep(R.load("ask"), b["run"])
         return b
-    if not cfg:
-        b = offline(g, tin)
-        b["note"] = "Questions need a language model (set LLM_API_KEY, see README). This is the offline briefing."
-        return b
-    user = f"Brief me on taxpayer {tin}. The officer asks: {question}"
-    try:
-        return llm_run(g, user, cfg, log)
-    except ModelDown as e:
-        why = f"No model answered ({e})."
-    except (ValueError, KeyError, TypeError, AttributeError) as e:
-        why = f"{cfg['model']} did not give a briefing in the form asked ({type(e).__name__})."
-    except urllib.error.HTTPError as e:
-        why = f"{cfg['model']} refused the request (HTTP {e.code})."
-    return {**offline(g, tin), "note": why + " This is the offline briefing from the nine checks.",
-            "tried": cfg.get("tried", [])}
+    b = walk_brief(g, tin, cfg, reads)
+    if keep:
+        keep(R.load("brief"), b["run"])
+    return b
 
 
 def show(b):
