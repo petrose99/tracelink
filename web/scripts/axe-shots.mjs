@@ -81,6 +81,10 @@ for (const width of [1440, 390]) {
         canvas: document.querySelectorAll(".rel-graph canvas").length,
         seeds: [...new Set((document.body.textContent ?? "").match(/This case(?:, the one asked)?: [^,.·]{1,40}/g) ?? [])].length,
         asked: /the one asked/.test(document.body.textContent ?? ""),
+        // 4zn: the side panel open and the links table shown by default, no "Explore the drawing" gate.
+        inspector: !!document.querySelector(".rel-graph .rel-inspector"),
+        table: document.querySelectorAll(".rel-table").length,
+        gate: [...document.querySelectorAll("button")].some((x) => /Explore the drawing/.test(x.textContent ?? "")),
         aboveBrief: (() => { const a = document.querySelector("section[aria-labelledby='gdraw-h']"), b = document.querySelector("#brief-h, [aria-labelledby='brief-h']"); return !a || !b ? null : !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })(),
       }));
       info.group = g;
@@ -89,7 +93,23 @@ for (const width of [1440, 390]) {
       if (!g.canvas) errs.push("group: nothing drawn");
       if (g.seeds < want) errs.push(`group: ${g.seeds} of ${want} member firms marked as this case`);
       if (!g.asked) errs.push("group: the one asked is not named");
+      if (!g.inspector) errs.push("drawing: the side panel is not open by default");
+      if (!g.table) errs.push("drawing: the links table is not shown by default");
+      if (g.gate) errs.push("drawing: an 'Explore the drawing' gate is back");
       if (name !== "graph-group" && g.aboveBrief === false) errs.push("group: the drawing is not above the case brief");
+    }
+    // 4zn: a one-firm case's drawing opens the same way: side panel open, table shown, no gate.
+    if (name === "NV-T-061") {
+      await page.waitForFunction(() => document.querySelectorAll(".rel-graph canvas").length > 0, null, { timeout: 20000 }).catch(() => {});
+      const o = await page.evaluate(() => ({
+        inspector: !!document.querySelector(".rel-graph .rel-inspector"),
+        table: document.querySelectorAll(".rel-table").length,
+        gate: [...document.querySelectorAll("button")].some((x) => /Explore the drawing/.test(x.textContent ?? "")),
+      }));
+      info.drawing = o;
+      if (!o.inspector) errs.push("drawing: the side panel is not open by default");
+      if (!o.table) errs.push("drawing: the links table is not shown by default");
+      if (o.gate) errs.push("drawing: an 'Explore the drawing' gate is back");
     }
     // 4u: a bare #/graph opens on the worklist's top case two steps out, with a caption; pick a party in the table and
     // ask who else it deals with.

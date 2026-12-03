@@ -65,7 +65,7 @@ function missingSources(r: CaseRelationships): string[] {
   return [...seen.values()];
 }
 
-export function RelationshipsPanel({ refId, compact = false }: { refId: string; compact?: boolean }) {
+export function RelationshipsPanel({ refId }: { refId: string }) {
   const [a, setA] = useState<GraphAnswer<CaseRelationships> | null>(null);
   useEffect(() => {
     setA(null);
@@ -86,13 +86,13 @@ export function RelationshipsPanel({ refId, compact = false }: { refId: string; 
       ) : a.state === "error" ? (
         <p className="muted">The relationship checks did not answer for this case ({a.message}).</p>
       ) : (
-        <RelBody r={a.data} compact={compact} />
+        <RelBody r={a.data} />
       )}
     </section>
   );
 }
 
-function RelBody({ r, compact }: { r: CaseRelationships; compact: boolean }) {
+function RelBody({ r }: { r: CaseRelationships }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   useEffect(() => {
     setD(null);
@@ -108,7 +108,7 @@ function RelBody({ r, compact }: { r: CaseRelationships; compact: boolean }) {
       {d === null ? (
         <p className="muted small" role="status">Drawing this firm's links…</p>
       ) : drawn ? (
-        <DrawingBlock d={(d as { data: Drawing }).data} compact={compact} />
+        <DrawingBlock d={(d as { data: Drawing }).data} />
       ) : d.state === "ok" ? (
         <p className="muted small">The records hold no shared bank account, address, director or trading partner for this firm yet, so there is nothing to draw.</p>
       ) : (
@@ -127,7 +127,7 @@ function RelBody({ r, compact }: { r: CaseRelationships; compact: boolean }) {
 }
 
 /** A group case's one drawing (4zk), high on its page: every member firm as this case, the one asked marked, and the
- * parties and records that link them first. Compact; the side panel and the table wait behind "Explore the drawing". */
+ * parties and records that link them first. Side panel open and table shown by default, like the one-firm drawing (4zn). */
 export function GroupDrawingPanel({ groupKey }: { groupKey: string }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   useEffect(() => {
@@ -155,7 +155,7 @@ export function GroupDrawingPanel({ groupKey }: { groupKey: string }) {
               : <>, and the lines between them</>}. The request goes to <span className="mono">{asked}</span>, marked “the one asked”. Every line carries its records; pick one to see them.{" "}
             <a href={graphHref(groupKey)}>See this in the graph</a>
           </p>
-          <DrawingBlock d={data} compact />
+          <DrawingBlock d={data} />
         </>
       )}
     </section>
@@ -249,11 +249,8 @@ async function firstPicture(): Promise<[GraphAnswer<Drawing>, string | null]> {
   return [{ state: "ok", data: { ...d, total: d.edges.length } }, words];
 }
 
-export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null, compact = false }: {
+export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null }: {
   d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
-  /** A short drawing high on the case page (4zk): ~360 px, full width; the side panel and the table wait behind one
-   * "Explore the drawing" button (picking a dot opens the side panel by itself). */
-  compact?: boolean;
   /** One line saying what the opening drawing shows and why (the graph page's first picture). */
   caption?: string | null;
   /** Text to put in the Cypher box when the page opens (a finding's query from the case page). */
@@ -296,8 +293,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const loneId = useId();
   const [phone, setPhone] = useState(() => typeof matchMedia === "function" && matchMedia(PHONE).matches);
   // The table of the drawing's links under it, open by default (owner, 1 Dec): drawing first, then the table, on every width.
-  const [tableOpen, setTableOpen] = useState(!compact);
-  const [explore, setExplore] = useState(!compact);
+  const [tableOpen, setTableOpen] = useState(true);
   const [off, setOff] = useState<string[]>([]);   // link types switched off in the side panel (step 15)
   // Step 11 (research 86): the time strip, saved views, export and shortest path.
   const [replay, setReplay] = useState<Replay[]>([]);
@@ -535,15 +531,14 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   );
   // The side panel's sources act on the one selected dot, or on the case's firm.
   const target = sel?.t === "node" ? byKey.get(sel.key) : d.nodes.find((n) => n.seed);
-  const side = explore || sel !== null;
   const drawing = showDrawing && (
-    <div className={compact ? `rel-graph compact${side ? "" : " no-side"}` : "rel-graph"}>
+    <div className="rel-graph">
       <div className="rel-scene">
         <RelDrawing d={d} part={part} sel={sel} onSelect={setSel} onExpand={expand} label={label} narrow={phone} styles={styles} mode={mode} grewFrom={grewFrom} out={outSet} handle={engine} place={place} />
         {!withCypher && <GraphSearch mode={d.mode} onPick={pick} />}
       </div>
       {phone && strip}
-      {side && <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
+      <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
         {sel ? (
           <SelDetail d={d} sel={sel} onSelect={setSel} me={d.ref} styles={styles} actions={{ expand, hide, canExpand: expandable, expandBy: expandWith, drawDealings }} />
         ) : (
@@ -554,7 +549,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
           </>
         )}
         <GraphPanel target={target} part={part} styles={styles} expandBy={expandWith} />
-      </aside>}
+      </aside>
     </div>
   );
   // One table: shown, or kept as a visually hidden copy for screen readers when closed, so its rows are never read twice.
@@ -562,11 +557,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const offNote = showTable && off.length > 0 && (
     <p className="note-line">{off.length === 1 ? `The ${off[0]} lines are` : `Lines of ${off.length} link types are`} switched off in the side panel and left out of the table.</p>
   );
-  const toggle = compact ? (
-    <button type="button" className="btn" aria-expanded={explore} onClick={() => { setExplore(!explore); setTableOpen(!explore); if (explore) setSel(null); }}>
-      {explore ? "Close the side panel and table" : "Explore the drawing"}
-    </button>
-  ) : (
+  const toggle = (
     <button type="button" className="btn" aria-expanded={tableOpen} onClick={() => setTableOpen((o) => !o)}>
       {tableOpen ? "Hide the table" : "Show as a table"}
     </button>
