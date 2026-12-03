@@ -221,6 +221,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 .radio input { margin-top: 3px; accent-color: var(--signal); width: 16px; height: 16px; }
 .note-line { font-size: 12px; color: var(--muted); }
 .fingerprint { overflow-wrap: anywhere; word-break: break-all; }
+.cmd-line { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono); font-size: 12px; font-weight: 500; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 6px; }
 .recorded { border: 1px solid var(--green-line); background: var(--green-wash); border-radius: 6px; padding: 8px 10px; }
 
 /* Checks */

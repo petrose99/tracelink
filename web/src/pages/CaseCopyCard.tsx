@@ -44,7 +44,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
       {c && c.state !== "none" && (
         <details>
           <summary>
-            <span>{c.state === "sealed" ? "Sealed" : "Worked in"} <span className="mono">{place}</span>{match && <> · {match}</>}</span>
+            <span>{c.state === "sealed" ? "Sealed" : "Worked in"} <span className="mono">{place}</span>{match && <> · {match}</>}{c.state === "sealed" && !c.inBrowser && c.seal?.sealSha256 && <> · anyone can check it again</>}</span>
           </summary>
           <div className="stack-sm copy-body">
           <p className="small">
@@ -88,9 +88,22 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
                 <strong>Sealed copy</strong>, {c.seal.sealedAt.replace("T", " ").replace("Z", " UTC")}. Nothing can be added to it, and its
                 fingerprint lets anyone check later that it has not changed.
               </p>
+              {!c.inBrowser && c.seal.sealSha256 && (<>
+                <p className="small">
+                  Anyone reviewing the decision can open the exact records the officer saw and run the checks again, with one command
+                  (the fingerprint after <span className="mono">--expect</span> makes sure it is the office's seal).
+                </p>
+                <code className="cmd-line">
+                  python -m tracelink.verify_case {c.file?.replace(/\.rl$/, ".seal.json")} --expect {c.seal.sealSha256}
+                </code>
+              </>)}
               <details>
                 <summary className="small">Fingerprints{c.inBrowser ? "" : " and how to open it"}</summary>
                 <div className="stack-sm" style={{ marginTop: 6 }}>
+                  {c.seal.sealSha256 && (
+                    <p className="small">Seal, covering everything below, the checks' result and the decisions (sha256):{" "}
+                      <span className="mono fingerprint">{c.seal.sealSha256}</span></p>
+                  )}
                   {c.seal.sha256 && (
                     <p className="small">File (sha256): <span className="mono fingerprint">{c.seal.sha256}</span></p>
                   )}

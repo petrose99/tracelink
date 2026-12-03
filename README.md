@@ -343,6 +343,30 @@ under 0.5 s. On the no-install demo the case copy is an in-memory Relate graph i
 queries. This is the use Neo4j described for Relate at its launch (11 Nov 2026): pull one slice of a larger graph
 into a file of its own, work it, and dispose of it as needed.
 
+### Anyone can check a closed case again
+
+Anyone reviewing the decision can open the exact records the officer saw and run the checks again, without access
+to the office's systems. When a case closes, the seal (`cases/<ref>.seal.json`) records the sha256 of the case's
+Relate file and of its plain JSON export, the checks' version (sha256 of the nine files and the git commit of
+`checks/`), the Relate version, the officer's result (what the nine checks found for the case on the copy), the
+review ledger's decisions on the case and the date, with a fingerprint over all of it. One command checks it:
+
+```bash
+python -m tracelink.verify_case examples/case-file/NV-T-047/NV-T-047.seal.json           # same result as the officer's
+python -m tracelink.verify_case examples/case-file/NV-T-047-altered/NV-T-047.seal.json   # a demonstration: fails
+```
+
+It checks the seal's own fingerprint (and, with `--expect <fingerprint>`, the one the office gave the taxpayer's
+side), both file fingerprints and the checks' version (taken from git when `checks/` has changed since), then
+opens a copy of the Relate file with Relate and rebuilds the graph from the export in memory, runs the same nine
+checks on each, and prints "same result as the officer's" or exactly what differs. `examples/case-file/NV-T-047/`
+is a sealed demo case (the agent's "one firm under two names" guess, rejected by the officer); the `-altered` copy
+has one register row taken out of its export, so its fingerprint fails and the common-director finding is gone.
+The command also lists, record by record, what the Relate file and the export hold differently. Limits: anyone
+can rebuild a case file and its seal from scratch, so the seal only proves something against the fingerprint the
+office handed over separately (the closing letter): pass it with `--expect`. And a fingerprint shows the file is
+the one sealed; it does not show the records were right when they were copied.
+
 ### The agent suggests links on the case copy; the checks say what they would change
 
 The case copy is the only place the agent may write, and only guesses, through two narrow tools:
@@ -420,6 +444,7 @@ Try it: open NV-T-047 and press "Test the explanations".
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
 - A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint.
+- A closed case anyone can check again: `python -m tracelink.verify_case` reruns the same checks on the sealed file.
 - Throwaway in-memory Relate graphs (`:memory:`, and `new RelateDb()` in the browser) to test what an agent's guess would change.
 - Cypher for the nine checks (`checks/R*.cypher`), including `CALL {}` subqueries and `shortestPath`.
 - A full-text index with fuzzy and prefix terms (`db.index.fulltext.queryNodes`) for names as each source writes them.

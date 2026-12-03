@@ -39,7 +39,9 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
 
   GET /api/case/<ref>/copy        the case copy: none yet, open (records, links, source, the checks on it), or sealed
   POST /api/case/<ref>/copy {}    copy the case out of the office store into cases/<ref>.rl (kept if it exists)
-  POST /api/case/<ref>/seal {}    close it: sha256 of the file and a plain JSON export beside it; never written again
+  POST /api/case/<ref>/seal {}    close it: sha256 of the file and a plain JSON export beside it, the checks version,
+                                  the officer's result and the ledger's decisions in cases/<ref>.seal.json;
+                                  never written again (python -m tracelink.verify_case checks it)
   GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
                                   would find if it were true, worked out by this server, never by the agent
   POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
@@ -163,7 +165,7 @@ class World:
         bad = self._firm(ref)
         if bad:
             return bad
-        s = self.copies.seal(ref)
+        s = self.copies.seal(ref, self.ledger.entries())
         return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
 
     def guesses(self, ref):

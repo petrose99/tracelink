@@ -784,7 +784,7 @@ export interface CaseCopy {
   readMs?: number;
   writeMs?: number;
   check?: { findings: number; same: boolean; checks: string[] };
-  seal?: { sha256: string | null; exportSha256: string; export: string; nodes: number; relationships: number; sealedAt: string };
+  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string };
 }
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };

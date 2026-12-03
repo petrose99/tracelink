@@ -18,9 +18,12 @@ What is copied ("two steps out"):
 Every link between two copied records comes too. Records are matched on their lasting keys (tax numbers, register
 and record ids: the `id` property), never on the store's internal ids.
 
-On close the copy is sealed: the file is closed, its sha256 taken, and a plain JSON export written beside it
-(cases/<ref>.json: the load script that rebuilds the same graph) with cases/<ref>.seal.json holding both
-fingerprints. A sealed copy is never opened for writing again.
+On close the copy is sealed: the nine checks run on it one last time (the officer's result), the file is closed,
+its sha256 taken, and a plain JSON export written beside it (cases/<ref>.json: the load script that rebuilds the same
+graph). cases/<ref>.seal.json holds both fingerprints, the checks' version (sha256 of the nine files + the git commit
+of checks/), the Relate version, the officer's result, the review ledger's decisions on the case and the date, and a
+fingerprint of all of that (`sealSha256`). `python -m tracelink.verify_case` checks a sealed case file again.
+A sealed copy is never opened for writing again.
 
     python -m tracelink.casecopy NV-T-047            # cases/NV-T-047.rl from the office store (or data/demo.rl)
     python -m tracelink.casecopy NV-T-047 --seal     # ... and seal it
@@ -128,6 +131,39 @@ def sha256(path):
     return h.hexdigest()
 
 
+def checks_version(folder=checks.HERE):
+    """{sha256, commit}: a fingerprint of the nine check files' text (name + content, in order) and, when the repo is
+    a git checkout, the last commit that changed checks/ (None otherwise, or when the files differ from it)."""
+    import subprocess
+    folder = pathlib.Path(folder)
+    commit = None
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%H", "--", str(folder)],
+                             capture_output=True, text=True, timeout=10)
+        dirty = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--", str(folder)],
+                               capture_output=True, text=True, timeout=10)
+        if out.returncode == 0 and out.stdout.strip() and not any(
+                ln.endswith(".cypher") for ln in dirty.stdout.splitlines()):
+            commit = out.stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return {"sha256": checks_sha256(folder), "commit": commit}
+
+
+def checks_sha256(folder):
+    h = hashlib.sha256()
+    for iid in checks.IDS:
+        h.update(f"{iid}.cypher\n".encode())
+        h.update((pathlib.Path(folder) / f"{iid}.cypher").read_bytes())
+    return h.hexdigest()
+
+
+def seal_sha256(seal):
+    """The seal's own fingerprint: sha256 of every other field, as sorted compact JSON."""
+    body = {k: v for k, v in seal.items() if k != "sealSha256"}
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def case_hits(hits, ref):
     return [h for h in hits if ref in h["members"]]
 
@@ -199,11 +235,13 @@ class CaseCopy:
     def counts(self):
         return O.totals(self.open())
 
-    def seal(self):
-        """Close the file, fingerprint it and write the plain JSON export beside it. Returns the seal."""
+    def seal(self, decisions=()):
+        """Close the file, fingerprint it and write the plain JSON export beside it. Returns the seal.
+        `decisions`: the review ledger's lines; those on this case go into the seal."""
         if self.sealed:
             return json.loads(self.seal_path.read_text())
         db = self.open()
+        result = case_hits(checks.run(db), self.ref)
         script = D.dump(db)
         n = O.totals(db)
         self.close()
@@ -212,7 +250,11 @@ class CaseCopy:
         seal = {"case": self.ref, "file": self.path.name, "sha256": sha256(self.path),
                 "export": self.export.name, "exportSha256": hashlib.sha256(text.encode()).hexdigest(),
                 "nodes": n["nodes"], "relationships": n["relationships"],
+                "checks": checks_version(), "relate": relate.__version__,
+                "result": [{k: h[k] for k in ("check", "title", "members", "value", "why", "refs")} for h in result],
+                "decisions": [e for e in decisions if e.get("case") == self.ref],
                 "sealedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+        seal["sealSha256"] = seal_sha256(seal)
         self.seal_path.write_text(json.dumps(seal, indent=1))
         return seal
 
@@ -276,12 +318,12 @@ class Desk:
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
 
-    def seal(self, ref):
+    def seal(self, ref, decisions=()):
         pool, cc, busy = self._desk(ref)
         with busy:
             if not cc.exists() or cc.info() is None:
                 return None
-            pool.submit(cc.seal).result()
+            pool.submit(cc.seal, list(decisions)).result()
         return self.status(ref)
 
     def refresh(self, ref):
@@ -363,8 +405,10 @@ def main(argv=None):
     print(f"the nine checks on the copy: {chk['findings']} findings for {a.ref} "
           f"({', '.join(chk['checks']) or 'none'}), {'the same as' if chk['same'] else 'NOT the same as'} the office store")
     if a.seal:
-        s = cc.seal()
+        from tracelink.review import Ledger
+        s = cc.seal(Ledger(pathlib.Path(a.out) / "ledger.jsonl").entries())
         print(f"sealed: sha256 {s['sha256']}  export {cc.export} sha256 {s['exportSha256']}")
+        print(f"seal fingerprint {s['sealSha256']}; check it again: python -m tracelink.verify_case {cc.seal_path}")
     cc.close()
     print(f"open it: relate --read-only -d {cc.path} \"MATCH (c:CaseCopy) RETURN c.case, c.source, c.firms\"")
 

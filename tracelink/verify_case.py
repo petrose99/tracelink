@@ -1,0 +1,295 @@
+"""Check a sealed case file again, without access to the office's systems.
+
+A case file is what the office keeps when a case closes (tracelink/casecopy.py, `seal`): the case's Relate file,
+its plain JSON export, and the seal beside them (<ref>.seal.json): both fingerprints, the checks' version, the
+Relate version, the officer's result (what the nine checks found for the case on the copy), the review ledger's
+decisions on the case and the date, with a fingerprint over all of that.
+
+Anyone reviewing the decision (the taxpayer's side, an appeals reviewer, an auditor of the office) can open the
+exact records the officer saw and run the checks again:
+
+    python -m tracelink.verify_case examples/case-file/NV-T-047/NV-T-047.seal.json
+    python -m tracelink.verify_case cases/NV-T-047.seal.json --expect <the seal fingerprint in the closing letter>
+
+It checks, in order: the seal's own fingerprint (and the one you were given, with --expect); the Relate file's and
+the export's fingerprints; which version of the checks to run (checks/ here if its fingerprint matches, else the
+sealed commit from git); then it opens a copy of the Relate file with Relate and rebuilds the graph from the export
+in memory, runs the same nine checks on each and compares with the officer's result; and that each decision in
+the seal is on the file's guess too. It prints "same result as the officer's" or exactly what differs. Nothing is
+written to the case file; exit code 0 = same, 1 = something differs.
+"""
+
+import argparse
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+import relate
+
+from checks import run as checks
+from tracelink import casecopy as C
+
+ROOT = C.ROOT
+DEMO = ROOT / "examples" / "case-file"
+
+
+def find_seal(path):
+    """The seal for a seal file, a case's .rl or .json, or a folder holding one case file."""
+    p = pathlib.Path(path)
+    if p.is_dir():
+        seals = sorted(p.glob("*.seal.json"))
+        if len(seals) != 1:
+            raise SystemExit(f"{p}: expected one *.seal.json, found {len(seals)}")
+        return seals[0]
+    if p.name.endswith(".seal.json"):
+        if not p.is_file():
+            raise SystemExit(f"no such case file: {p}")
+        return p
+    q = p.with_name(p.name.split(".")[0] + ".seal.json")
+    if q.is_file():
+        return q
+    raise SystemExit(f"no seal beside {p} (looked for {q.name})")
+
+
+def _key(h):
+    return (h["check"], tuple(h["members"]))
+
+
+def _name(h):
+    return f"{h['check']} {h.get('title', '')} ({', '.join(h['members'])})"
+
+
+def compare(officer, now):
+    """[plain line] for each difference between the officer's result and this run's (empty = the same)."""
+    a, b = {_key(h): h for h in officer}, {_key(h): h for h in now}
+    out = []
+    for k in sorted(a.keys() - b.keys()):
+        out.append(f"in the officer's result, not found now: {_name(a[k])}")
+    for k in sorted(b.keys() - a.keys()):
+        out.append(f"found now, not in the officer's result: {_name(b[k])}")
+    for k in sorted(a.keys() & b.keys()):
+        x, y = a[k], b[k]
+        for f in ("value", "why"):
+            if x[f] != y[f]:
+                out.append(f"{_name(x)}: {f} was {x[f]!r}, now {y[f]!r}")
+        if sorted(x["refs"]) != sorted(y["refs"]):
+            gone, new = sorted(set(x["refs"]) - set(y["refs"])), sorted(set(y["refs"]) - set(x["refs"]))
+            out.append(f"{_name(x)}: records cited differ" + (f"; no longer cited: {', '.join(gone)}" if gone else "")
+                       + (f"; newly cited: {', '.join(new)}" if new else ""))
+    return out
+
+
+def contents(db):
+    """Every record (by its lasting key) and link (from, type, to) in a graph, as plain strings."""
+    nodes = {f"record {r['id']}" for r in db.execute("MATCH (n) WHERE n.id IS NOT NULL RETURN n.id AS id")}
+    links = {f"{r['a']} {r['t']} {r['b']}" for r in db.execute(
+        "MATCH (a)-[x]->(b) RETURN a.id AS a, type(x) AS t, b.id AS b")}
+    return nodes | links
+
+
+def checks_folder(want, tmp):
+    """(folder, how) holding the nine check files whose fingerprint is want['sha256'], or (None, why not)."""
+    if C.checks_sha256(checks.HERE) == want["sha256"]:
+        return checks.HERE, "the nine checks here are the ones the officer ran"
+    if want.get("commit"):
+        d = pathlib.Path(tmp) / "checks"
+        d.mkdir()
+        try:
+            for iid in checks.IDS:
+                out = subprocess.run(["git", "-C", str(ROOT), "show", f"{want['commit']}:checks/{iid}.cypher"],
+                                     capture_output=True, timeout=10)
+                if out.returncode != 0:
+                    raise OSError(out.stderr.decode().strip())
+                (d / f"{iid}.cypher").write_bytes(out.stdout)
+        except (OSError, subprocess.SubprocessError) as e:
+            return None, f"checks/ here differ and commit {want['commit'][:7]} could not be read from git ({e})"
+        if C.checks_sha256(d) == want["sha256"]:
+            return d, f"the nine checks the officer ran, taken from git (commit {want['commit'][:7]}); the ones here have changed since"
+        return None, f"commit {want['commit'][:7]} does not hold the sealed checks either"
+    return None, "checks/ here differ and the seal names no git commit"
+
+
+def verify(seal_path, expect=None):
+    """{ok, lines, problems, ...}: every check in order, each a plain line; problems = what differs."""
+    seal_path = pathlib.Path(seal_path)
+    folder = seal_path.parent
+    try:
+        seal = json.loads(seal_path.read_text())
+        seal["file"], seal["export"], seal["sha256"], seal["exportSha256"], seal["checks"]["sha256"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise SystemExit(f"{seal_path}: this seal file is damaged or incomplete ({type(e).__name__}: {e}); "
+                         "it is not the office's seal")
+    lines, problems = [], []
+
+    def line(ok, what, detail):
+        lines.append(("matches    " if ok else "DIFFERENT  ") + what + ": " + detail)
+        if not ok:
+            problems.append(what + ": " + detail)
+
+    ref = seal.get("case")
+    lines.append(f"case file {ref}, sealed {seal.get('sealedAt', '?').replace('T', ' ').replace('Z', ' UTC')}, "
+                 f"{seal.get('nodes')} items and {seal.get('relationships')} links in its graph")
+    if "sealSha256" not in seal or "result" not in seal:
+        raise SystemExit(f"{seal_path}: an older seal without the officer's result; it cannot be checked again")
+    own = C.seal_sha256(seal)
+    line(own == seal["sealSha256"], "seal", f"fingerprint {own}" + ("" if own == seal["sealSha256"] else
+         f" but the seal says {seal['sealSha256']} (the seal was edited after sealing)"))
+    if expect:
+        line(expect.strip().lower() == own, "fingerprint you were given",
+             "matches" if expect.strip().lower() == own else f"{expect.strip()} is not this file's {own}")
+
+    rl, export = folder / seal["file"], folder / seal["export"]
+    for what, path, want in (("Relate file", rl, seal["sha256"]), ("plain export", export, seal["exportSha256"])):
+        if not path.is_file():
+            line(False, what, f"{path.name} is missing")
+            continue
+        got = C.sha256(path)
+        line(got == want, what, f"{path.name}, fingerprint (sha256) {got}" + ("" if got == want else
+             f", but the seal says {want}"))
+
+    officer = seal["result"]
+    lines.append(f"the officer's result: {len(officer)} finding{'s' * (len(officer) != 1)} for {ref}"
+                 + (" (" + "; ".join(_name(h) for h in officer) + ")" if officer else ""))
+    if relate.__version__ != seal.get("relate"):
+        lines.append(f"note: sealed with Relate {seal.get('relate')}, checked with Relate {relate.__version__}")
+    runs = {}
+    with tempfile.TemporaryDirectory(prefix="verify-case-") as tmp:
+        cf, how = checks_folder(seal["checks"], tmp)
+        line(cf is not None, "checks version", how)
+        if cf is not None:
+            if rl.is_file():
+                # Relate opens a copy: the case file itself is never opened (a server holding it locks it).
+                work = pathlib.Path(tmp) / rl.name
+                shutil.copyfile(rl, work)
+                db = relate.connect(str(work), read_only=True)
+                try:
+                    runs["Relate file"] = C.case_hits(checks.run(db, folder=cf), ref)
+                    in_file = contents(db)
+                    guesses = {r["id"]: r["s"] for r in db.execute(
+                        "MATCH (g:Guess) RETURN g.guessId AS id, g.status AS s")}
+                finally:
+                    db.close()
+                for e in seal.get("decisions", []):
+                    want = {"accept": "accepted", "reject": "rejected"}.get(e.get("decision"))
+                    got = guesses.get(e.get("guessId"))
+                    line(got == want, "officer's decision on " + str(e.get("guessId")),
+                         f"{e.get('decision')} ({e.get('reason')!r}) is recorded in the Relate file too" if got == want
+                         else f"the seal says {e.get('decision')}, the Relate file says {got or 'nothing'}")
+            if export.is_file():
+                try:
+                    script = json.loads(export.read_text())
+                    mem = relate.connect(":memory:")
+                    try:
+                        C.load(mem, script)
+                        runs["plain export"] = C.case_hits(checks.run(mem, folder=cf), ref)
+                        in_export = contents(mem)
+                    finally:
+                        mem.close()
+                except Exception as e:  # noqa: BLE001 - a broken export is a finding, not a crash
+                    line(False, "nine checks on the plain export", f"it does not load into Relate ({e})")
+    if "Relate file" in runs and "plain export" in runs:
+        diff = [f"in the Relate file, not in the export: {x}" for x in sorted(in_file - in_export)]
+        diff += [f"in the export, not in the Relate file: {x}" for x in sorted(in_export - in_file)]
+        line(not diff, "records", "the Relate file and the export hold the same records and links" if not diff
+             else "; ".join(diff[:10]) + (f"; and {len(diff) - 10} more" if len(diff) > 10 else ""))
+    for what, hits in runs.items():
+        diff = compare(officer, hits)
+        line(not diff, f"nine checks again on the {what}",
+             "same result as the officer's" if not diff else "; ".join(diff))
+    return {"ok": not problems, "case": ref, "seal": own, "lines": lines, "problems": problems,
+            "runs": {k: len(v) for k, v in runs.items()}}
+
+
+def make_demo(out=DEMO, store=ROOT / "data" / "demo.rl", ref="NV-T-047"):
+    """The case file shipped in the repo: NV-T-047 copied from data/demo.rl, the agent's scripted guess ("one firm
+    under two names") rejected by the officer, sealed; plus a deliberately altered copy for the demonstration (one
+    register row taken out of its export: the director link to NV-T-048)."""
+    from agent import propose as P
+    from tracelink import guesses as G
+    from tracelink import review as R
+
+    out = pathlib.Path(out)
+    src = relate.connect(str(store), read_only=True)
+    with tempfile.TemporaryDirectory(prefix="case-file-") as tmp:
+        try:
+            hits = checks.run(src)
+            cc = C.CaseCopy(ref, tmp)
+            cc.make(src, "demo file", hits)
+            cc.note(check=cc.check(hits))
+            ledger = R.Ledger(pathlib.Path(tmp) / "ledger.jsonl")
+            P.investigate(lambda fn: fn(cc.open()), ref, cfg=False)
+            g = G.listing(cc.open())[0]
+            reason, officer = R.check_decision(g, "reject", "Different tax numbers, addresses and bank accounts",
+                                               g["refs"], None)
+            e = ledger.append(R.entry(ref, g, "reject", reason, officer, R.versions(src, g["refs"])))
+            R.mark(cc.open(), g["guessId"], "reject", reason, officer, e["at"])
+            cc.open().flush()
+            seal = cc.seal(ledger.entries())
+        finally:
+            src.close()
+        good = out / ref
+        if good.exists():
+            shutil.rmtree(good)
+        good.mkdir(parents=True)
+        for p in (cc.path, cc.export, cc.seal_path):
+            shutil.copyfile(p, good / p.name)
+    bad = out / f"{ref}-altered"
+    if bad.exists():
+        shutil.rmtree(bad)
+    shutil.copytree(good, bad)
+    script = json.loads((bad / f"{ref}.json").read_text())
+    dropped = 0
+    for b in script["batches"]:
+        if ":DIRECTS" in b["cypher"] and b["rows"]:
+            keep = [r for r in b["rows"] if not (r["s"] == "NV-P-047" and r["e"] == "NV-T-048")]
+            dropped += len(b["rows"]) - len(keep)
+            b["rows"] = keep
+    if dropped != 1:
+        raise SystemExit(f"demo alteration expected to drop one register row, dropped {dropped}")
+    script["relationships"] -= 1
+    (bad / f"{ref}.json").write_text(json.dumps(script, separators=(",", ":"), sort_keys=True))
+    (bad / "ALTERED.md").write_text(
+        f"# A deliberately altered case file (a demonstration)\n\n"
+        f"This is a copy of `../{ref}/` with one record taken out of its plain export, `{ref}.json`: the register row\n"
+        f"saying NV-P-047 directs NV-T-048. The seal is unchanged. Run\n\n"
+        f"    python -m tracelink.verify_case examples/case-file/{ref}-altered/{ref}.seal.json\n\n"
+        f"and it says the export's fingerprint is not the sealed one, and that the nine checks on it no longer give\n"
+        f"the officer's result (the common-director finding is gone).\n")
+    return seal, good, bad
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("file", nargs="?", help="the seal (<ref>.seal.json), the case's .rl or .json, or its folder")
+    ap.add_argument("--expect", help="the seal fingerprint you were given (e.g. in the closing letter)")
+    ap.add_argument("--json", action="store_true", help="print the result as JSON")
+    ap.add_argument("--make-demo", action="store_true", help="(re)build the demo case files in examples/case-file/")
+    a = ap.parse_args(argv)
+    if a.make_demo:
+        seal, good, bad = make_demo()
+        print(f"{good}: sealed, fingerprint {seal['sealSha256']}\n{bad}: the same with one register row taken out")
+        return 0
+    if not a.file:
+        ap.error("give a case file (its .seal.json)")
+    r = verify(find_seal(a.file), a.expect)
+    if a.json:
+        print(json.dumps(r, indent=1))
+    else:
+        print("\n".join(r["lines"]))
+        print()
+        if r["ok"]:
+            print(f"SAME RESULT AS THE OFFICER'S. Seal fingerprint {r['seal']}")
+            if not a.expect:
+                print("This shows the files match their own seal. To know it is the office's seal, run it again with "
+                      "--expect and the fingerprint the office gave you (e.g. in the closing letter).")
+        else:
+            n = len(r["problems"])
+            print(f"NOT THE OFFICER'S CASE FILE AS SEALED: {n} thing{'s' * (n != 1)} differ{'s' * (n == 1)}.")
+    return 0 if r["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,70 @@
+{
+ "case": "NV-T-047",
+ "file": "NV-T-047.rl",
+ "sha256": "de3b6c9fd9182e577b33e21cf354f82ca4cc31ffd8835c2626503d4b01db8628",
+ "export": "NV-T-047.json",
+ "exportSha256": "044a0591172543da5542bf6f57ffe3e0d553b3ed79aaf31a032ba77da5d12768",
+ "nodes": 44,
+ "relationships": 47,
+ "checks": {
+  "sha256": "d69804d425629e9b1137c92cf8ed62706796358a9490a54e4dd3fbbca58e4377",
+  "commit": "4ba1c5a60623162763cf0286a2bfc61c650ff1a9"
+ },
+ "relate": "1.5.0",
+ "result": [
+  {
+   "check": "R4",
+   "title": "Common director, trade between them, nobody declares it",
+   "members": [
+    "NV-T-047",
+    "NV-T-048"
+   ],
+   "value": 278721.75,
+   "why": "Rosa Lima is on the company register of both Elm Minerals and Zephyr Pharma; they paid each other 278,721 XTS in 6 bank payments; neither declares the other as related",
+   "refs": [
+    "company-register:NV-T-047:NV-P-047",
+    "company-register:NV-T-048:NV-P-047",
+    "PAY-00082",
+    "PAY-00078",
+    "PAY-00081",
+    "PAY-00080",
+    "PAY-00079",
+    "PAY-00077"
+   ]
+  }
+ ],
+ "decisions": [
+  {
+   "a": "NV-T-047",
+   "aName": "Elm Minerals",
+   "agentReason": "Rosa Lima is on the register of both firms and they pay each other; they may be one business under two names.",
+   "at": "2026-12-03T15:02:29Z",
+   "b": "NV-T-048",
+   "bName": "Zephyr Pharma",
+   "by": "scripted demo (no model)",
+   "case": "NV-T-047",
+   "decision": "reject",
+   "guessId": "G-NV-T-047-1",
+   "kind": "same",
+   "officer": "officer on this computer",
+   "reason": "Different tax numbers, addresses and bank accounts",
+   "records": [
+    {
+     "id": "company-register:NV-T-047:NV-P-047",
+     "version": "b160360b6ab1b4c1"
+    },
+    {
+     "id": "company-register:NV-T-048:NV-P-047",
+     "version": "cc6c0e887fb0fb80"
+    },
+    {
+     "id": "PAY-00077",
+     "version": "d4d82140af144afb"
+    }
+   ],
+   "type": null
+  }
+ ],
+ "sealedAt": "2026-12-03T15:02:29Z",
+ "sealSha256": "1cd610cd349b1a35992f2000dcfe7070d8353b5be189d978d4aa3e5a8f5117da"
+}
