@@ -33,10 +33,15 @@ def test_combine_adds_worlds_and_keeps_the_checks_strict_count_beside_the_loose_
     assert s["methods"]["random"]["families"]["F9"]["schemes"] == 2
 
 
-def test_committed_result_is_on_the_sealed_blind_plants():
-    res = json.loads((ROOT / "results" / "blind-usualpick.json").read_text())
-    blind = json.loads((ROOT / "results" / "blind.json").read_text())
-    sealed = (ROOT / "results" / "blind-key.sha256").read_text().split()[0]
+import pytest
+
+
+@pytest.mark.parametrize("pick,graded,key", [("blind-usualpick.json", "blind.json", "blind-key.sha256"),
+                                             ("blind-2-usualpick.json", "blind-2.json", "blind2-key.sha256")])
+def test_committed_result_is_on_the_sealed_blind_plants(pick, graded, key):
+    res = json.loads((ROOT / "results" / pick).read_text())
+    blind = json.loads((ROOT / "results" / graded).read_text())
+    sealed = (ROOT / "results" / key).read_text().split()[0]
     assert res["keySha256"] == sealed == blind["keySha256"] and res["keyChecked"]
     assert res["seeds"] == blind["seeds"]
     s = res["summary"]

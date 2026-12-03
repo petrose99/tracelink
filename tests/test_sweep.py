@@ -69,3 +69,12 @@ def test_committed_sweep_result():
     assert set(s["usualPick"]) == {"turnover", "claims", "sector", "random"}
     assert all(v["reached"] < s["caught"] for v in s["usualPick"].values())
     assert "members" not in json.dumps(res)
+
+
+def test_committed_sweep_after_fixes_the_about_page_reads():
+    res = json.loads((ROOT / "results/sweep-after-fixes.json").read_text())
+    s = res["summary"]
+    assert res["config"]["firms"] == 2000 and s["worlds"] == len(res["rows"]) == 40
+    assert s["caught"] == s["planted"] == 360 and s["lookalikesFlagged"] == 0 and s["otherFlags"] == 2
+    assert "sweep-after-fixes.json" in (ROOT / "web/src/pages/AboutPage.tsx").read_text()
+    assert "ordinary firms flagged | 2 " in (ROOT / "README.md").read_text()

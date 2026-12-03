@@ -7,14 +7,22 @@ situations where the checks are wrong.
 
 ## What the numbers show
 
-- **The planted cases are found.** In 40 made-up economies of 2,000 firms each, the nine checks raised all 360 hidden
-  arrangements as cases, each with the records behind it.
-- **Lawful firms in the background we built are left alone.** The same economies hold 360 lookalikes (firms that look
-  linked but declared the link, or differ in the one detail a check turns on) and 78,720 ordinary firms. None was flagged.
+- **Someone else's schemes are found where a check looks.** In two blind runs, a separate AI session that never saw
+  the checks planted 100 schemes and 100 lawful lookalikes each (README, "The blind test"). Run 1, before the fixes:
+  55 caught, 9 lookalikes questioned. Run 2, fresh plants after the fixes: 58 caught, 3 lookalikes questioned, 1
+  ordinary firm questioned. The misses are shapes no check looks at (an address written different ways, a foreign
+  owner one step up, three importers at one price, split invoices), each explained in plain words.
+- **The self-planted cases are found.** In 40 made-up economies of 2,000 firms each, the nine checks raised all 360
+  self-planted arrangements as cases, each with the records behind it. This is a self-test: the same authors wrote
+  the plants and the checks.
+- **Lawful firms in the background we built are mostly left alone.** The same economies hold 360 lookalikes (firms
+  that look linked but declared the link, or differ in the one detail a check turns on) and 78,720 ordinary firms.
+  No lookalike was flagged; 2 ordinary firms were, both by R4: two different people whose names are one letter apart.
 - **The usual audit pick would not have reached them.** Choosing the same number of firms (16 in each economy) by largest
-  turnover or largest claims reached none of the 360 hidden arrangements; sector rotation reached 5 and a random draw
-  8 (README, "Would the usual audit pick have found them?"). Reaching one firm is not finding the link: an audit of
-  one firm's own books does not show a link it left off its return.
+  turnover or largest claims reached none of the 360 self-planted arrangements; sector rotation reached 5 and a random draw
+  8 (README, "Would the usual audit pick have found them?"). On blind run 2's plants, the largest-turnover pick reached
+  12 of 100 schemes. Reaching one firm is not finding the link: an audit of one firm's own books does not show a link
+  it left off its return.
 
 ## What the numbers cannot show
 
@@ -44,6 +52,11 @@ business, or related. Here the records look exactly like that, and the check can
 2. Does the agent clear for many importers of this supplier? One agent at a busy port is not a link.
 3. Do the firms share anything else (director, address, bank account, payments to each other)? In this example
    nothing: close the case with that reason noted.
+
+R3 now asks the first question itself: when a third importer pays that supplier the same price for the same goods,
+it treats the price as the supplier's list price and stays quiet. With only two buyers, as here, it still fires. The
+cost, seen in blind run 2: a real group of three or more importers at one price is left alone too, and one small
+third buyer can hide a pair.
 
 If the answers stay unclear, the information request asks each firm for its purchase orders and the supplier's price
 list, not for an explanation of a relationship it may not have.

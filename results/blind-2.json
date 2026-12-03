@@ -2400,5 +2400,99 @@
    "checks": [],
    "note": "A customer pays a project bill of about 449,881 XTS in 3 stage payments."
   }
- ]
+ ],
+ "explained": {
+  "F1": "8 of 10 caught. The 2 missed are owned through a local holding firm: R2 looks for a foreign owner of the firm itself, not an owner one step up. The 3 lawful lookalikes questioned are declared foreign owners that also sell services: R9 now adds every payment to a supplier, so fees on top of goods look like paying more than the customs value. The officer sees the declared related party on the return and can close it in one look.",
+  "F2": "9 of 10 caught. The one missed is a director registered twice under exactly the same name. R4 joins names one slip of the pen apart, but not identical names, because identical names are most often two different people.",
+  "F3": "9 of 10 caught. In the one missed, three firms pay royalties to the same party abroad, but only one of them paid it more than the 100,000 XTS floor in the year; R1 needs two.",
+  "F4": "3 of 10 caught. Four were firms at one address written different ways (a unit number, a letter after the street number, Rd for Road): the register keeps those as different addresses, and no check joins spellings of an address. Three were firms on one bank account whose takings go into that account: there are no payments from one firm's own account to the other's, which is what R5 counts as trade between them.",
+  "F5": "4 of 10 caught. In the six missed, the money comes back into a second account of the first firm, not the account it left; or each hop is split into payments below the 100,000 XTS floor; or a ring's legs fall below the floor as the money shrinks on the way. R6 follows one account round and needs every leg over the floor.",
+  "F6": "6 of 10 caught. In the four missed, the one local firm keeps a few percent of each amount (about 16,000 to 29,000 XTS in all). R7 only follows money when each firm passes on 98% or more.",
+  "F7": "All ten caught: R8 now also sees a new firm registered up to six months before the old firm's last return, at half the floor.",
+  "F8": "5 of 10 caught. In the five missed, the part paid over the customs value went to a different foreign party, or added up to less than the 100,000 XTS floor in the year. R9 compares payments to the same supplier only.",
+  "F9": "4 of 10 caught, 2 more with one firm questioned. In the four missed, three or four importers share the price, so R3's new list-price rule (a third importer paying the same price) reads it as the supplier's list price. The fix that stopped R3 questioning lawful customers of one supplier also hides groups of three or more.",
+  "F10": "No check is written for split invoices or payments; none was caught, as predicted.",
+  "lookalikes": "3 of 100 questioned, all F1 (declared foreign owners selling goods and services, raised by R9; see F1). In blind run 1 it was 9, all F9: the list-price rule removed those.",
+  "demo": "44 of 45. In economy 301 the demo pair raised by R3 was not raised: a lookalike firm from the blind plants also bought those goods from that supplier at that price, so the list-price rule read it as a list price. One small third buyer at the same price can hide a pair.",
+  "ordinary": "1 ordinary flag: in economy 303, R4 joined two firms whose directors are different people with names one letter apart. The officer sees two tax numbers and two addresses and closes it."
+ },
+ "predicted": {
+  "source": "docs/BLIND-TEST.md, blind run 2 pre-registration (1bc2c7a)",
+  "F1": [
+   6,
+   10,
+   0,
+   2
+  ],
+  "F2": [
+   6,
+   10,
+   0,
+   2
+  ],
+  "F3": [
+   5,
+   10,
+   0,
+   2
+  ],
+  "F4": [
+   5,
+   10,
+   1,
+   7
+  ],
+  "F5": [
+   4,
+   9,
+   0,
+   4
+  ],
+  "F6": [
+   4,
+   9,
+   1,
+   6
+  ],
+  "F7": [
+   4,
+   9,
+   0,
+   3
+  ],
+  "F8": [
+   5,
+   9,
+   0,
+   5
+  ],
+  "F9": [
+   3,
+   8,
+   1,
+   6
+  ],
+  "F10": [
+   0,
+   3,
+   0,
+   1
+  ],
+  "all": [
+   55,
+   85,
+   5,
+   35
+  ],
+  "run1Checks": [
+   35,
+   70,
+   5,
+   40
+  ],
+  "ordinary": [
+   0,
+   3
+  ]
+ }
 }

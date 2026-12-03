@@ -79,3 +79,31 @@ def test_blind_run_2_result_matches_its_sealed_key_and_both_check_sets():
     assert now["checks"] == "checks" and old["checks"] == "checks/run1"
     assert now["summary"]["schemes"] == old["summary"]["schemes"] == 100
     assert (now["summary"]["caught"], old["summary"]["caught"]) == (58, 41)
+
+
+def test_blind_run_2_every_miss_explained_and_predictions_from_the_preregistration():
+    res = json.loads((ROOT / "results/blind-2.json").read_text())
+    fams = res["summary"]["families"]
+    ex, pred = res["explained"], res["predicted"]
+    # one plain explanation per family, plus the lookalikes, the demo miss and the ordinary flag
+    assert set(fams) | {"lookalikes", "demo", "ordinary"} == set(ex)
+    assert all(ex[k].strip() for k in ex)
+    for f, x in fams.items():
+        if x["missed"] or x["touched"]:
+            assert str(x["caught"]) in ex[f] or "ten" in ex[f]
+        assert len(pred[f]) == 4 and pred[f][0] <= pred[f][1] and pred[f][2] <= pred[f][3]
+    # the ranges are the ones committed in docs/BLIND-TEST.md before the plants existed
+    doc = (ROOT / "docs/BLIND-TEST.md").read_text()
+    assert "**55–85 of 100**" in doc and pred["all"] == [55, 85, 5, 35] and pred["run1Checks"] == [35, 70, 5, 40]
+    assert "0–3 over the five worlds" in doc and pred["ordinary"] == [0, 3]
+
+
+def test_readme_and_about_show_both_runs_side_by_side():
+    readme = (ROOT / "README.md").read_text()
+    b1 = json.loads((ROOT / "results/blind.json").read_text())["summary"]
+    b2 = json.loads((ROOT / "results/blind-2.json").read_text())["summary"]
+    assert "Blind run 1 (before fixes)" in readme and "Blind run 2 (fresh plants, after fixes)" in readme
+    assert f"**{b2['caught']} of 100**" in readme and f"{b1['caught']} of 100 (predicted" in readme
+    about = (ROOT / "web/src/pages/AboutPage.tsx").read_text()
+    for f in ("results/blind.json", "results/blind-2.json", "results/blind-2-run1-checks.json", "results/blind-2-usualpick.json"):
+        assert f.split("/")[1] in about

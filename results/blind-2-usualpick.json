@@ -1,0 +1,1557 @@
+{
+ "schema": "tracelink.blind-usualpick/1",
+ "seeds": [
+  301,
+  302,
+  303,
+  304,
+  305
+ ],
+ "firms": 2000,
+ "keySha256": "24084b2518272803f5be6d4e5c63cae5e7b4c90a3197af787138d64b4a3a1633",
+ "method": "world/usualpick.py picks(), own seed usual-pick:<seed>; pick size = firms the nine checks question in that world; reached = the pick holds any firm of the plant",
+ "keyChecked": true,
+ "summary": {
+  "picked": 208,
+  "schemes": 100,
+  "lookalikes": 100,
+  "plantFirms": 474,
+  "allFirms": 10474,
+  "plantFirmsPicked": {
+   "turnover": 30,
+   "claims": 24,
+   "sector": 5,
+   "random": 8
+  },
+  "medianMoneyInRatio": 2.0,
+  "checksAnyFirm": {
+   "schemes": 60,
+   "lookalikes": 3,
+   "families": {
+    "F1": {
+     "schemes": 8,
+     "lookalikes": 3
+    },
+    "F2": {
+     "schemes": 9,
+     "lookalikes": 0
+    },
+    "F3": {
+     "schemes": 9,
+     "lookalikes": 0
+    },
+    "F4": {
+     "schemes": 3,
+     "lookalikes": 0
+    },
+    "F5": {
+     "schemes": 4,
+     "lookalikes": 0
+    },
+    "F6": {
+     "schemes": 6,
+     "lookalikes": 0
+    },
+    "F7": {
+     "schemes": 10,
+     "lookalikes": 0
+    },
+    "F8": {
+     "schemes": 5,
+     "lookalikes": 0
+    },
+    "F9": {
+     "schemes": 6,
+     "lookalikes": 0
+    },
+    "F10": {
+     "schemes": 0,
+     "lookalikes": 0
+    }
+   }
+  },
+  "methods": {
+   "turnover": {
+    "label": "Largest turnover",
+    "schemes": 12,
+    "lookalikes": 13,
+    "families": {
+     "F1": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F2": {
+      "schemes": 0,
+      "lookalikes": 1
+     },
+     "F3": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 4,
+      "lookalikes": 3
+     },
+     "F6": {
+      "schemes": 6,
+      "lookalikes": 8
+     },
+     "F7": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 1,
+      "lookalikes": 1
+     }
+    }
+   },
+   "claims": {
+    "label": "Largest refund or input-credit claims",
+    "schemes": 14,
+    "lookalikes": 10,
+    "families": {
+     "F1": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F2": {
+      "schemes": 3,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 1,
+      "lookalikes": 4
+     },
+     "F4": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 2,
+      "lookalikes": 1
+     },
+     "F6": {
+      "schemes": 0,
+      "lookalikes": 4
+     },
+     "F7": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 2,
+      "lookalikes": 1
+     },
+     "F9": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 2,
+      "lookalikes": 0
+     }
+    }
+   },
+   "sector": {
+    "label": "Sector rotation",
+    "schemes": 4,
+    "lookalikes": 1,
+    "families": {
+     "F1": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F2": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 1,
+      "lookalikes": 1
+     },
+     "F6": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   },
+   "random": {
+    "label": "Random draw",
+    "schemes": 5,
+    "lookalikes": 3,
+    "families": {
+     "F1": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F2": {
+      "schemes": 0,
+      "lookalikes": 1
+     },
+     "F3": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F6": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 0,
+      "lookalikes": 2
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   }
+  },
+  "checksCaught": {
+   "schemes": 58,
+   "lookalikes": 3,
+   "families": {
+    "F1": {
+     "schemes": 8,
+     "lookalikes": 3
+    },
+    "F2": {
+     "schemes": 9,
+     "lookalikes": 0
+    },
+    "F3": {
+     "schemes": 9,
+     "lookalikes": 0
+    },
+    "F4": {
+     "schemes": 3,
+     "lookalikes": 0
+    },
+    "F5": {
+     "schemes": 4,
+     "lookalikes": 0
+    },
+    "F6": {
+     "schemes": 6,
+     "lookalikes": 0
+    },
+    "F7": {
+     "schemes": 10,
+     "lookalikes": 0
+    },
+    "F8": {
+     "schemes": 5,
+     "lookalikes": 0
+    },
+    "F9": {
+     "schemes": 4,
+     "lookalikes": 0
+    },
+    "F10": {
+     "schemes": 0,
+     "lookalikes": 0
+    }
+   }
+  }
+ },
+ "worlds": [
+  {
+   "seed": 301,
+   "n": 43,
+   "focusSector": "health",
+   "checks": {
+    "schemes": 12,
+    "lookalikes": 1,
+    "families": {
+     "F1": {
+      "schemes": 1,
+      "lookalikes": 1
+     },
+     "F2": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F6": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   },
+   "methods": {
+    "turnover": {
+     "schemes": 3,
+     "lookalikes": 1,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 1,
+       "lookalikes": 1
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "claims": {
+     "schemes": 2,
+     "lookalikes": 2,
+     "families": {
+      "F1": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 1,
+       "lookalikes": 1
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "sector": {
+     "schemes": 2,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "random": {
+     "schemes": 1,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    }
+   },
+   "plantFirms": 94,
+   "allFirms": 2094,
+   "plantFirmsPicked": {
+    "turnover": 4,
+    "claims": 4,
+    "sector": 2,
+    "random": 1
+   },
+   "medianMoneyIn": {
+    "plantFirms": 434707,
+    "otherFirms": 209185
+   }
+  },
+  {
+   "seed": 302,
+   "n": 41,
+   "focusSector": "food",
+   "checks": {
+    "schemes": 11,
+    "lookalikes": 1,
+    "families": {
+     "F1": {
+      "schemes": 2,
+      "lookalikes": 1
+     },
+     "F2": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F6": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   },
+   "methods": {
+    "turnover": {
+     "schemes": 3,
+     "lookalikes": 3,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 1,
+       "lookalikes": 1
+      },
+      "F6": {
+       "schemes": 2,
+       "lookalikes": 2
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "claims": {
+     "schemes": 2,
+     "lookalikes": 3,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 1,
+       "lookalikes": 1
+      },
+      "F4": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "sector": {
+     "schemes": 1,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "random": {
+     "schemes": 1,
+     "lookalikes": 3,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 2
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    }
+   },
+   "plantFirms": 92,
+   "allFirms": 2092,
+   "plantFirmsPicked": {
+    "turnover": 7,
+    "claims": 5,
+    "sector": 1,
+    "random": 4
+   },
+   "medianMoneyIn": {
+    "plantFirms": 479617,
+    "otherFirms": 193861
+   }
+  },
+  {
+   "seed": 303,
+   "n": 46,
+   "focusSector": "manufacturing",
+   "checks": {
+    "schemes": 13,
+    "lookalikes": 0,
+    "families": {
+     "F1": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F2": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F6": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   },
+   "methods": {
+    "turnover": {
+     "schemes": 1,
+     "lookalikes": 2,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 1,
+       "lookalikes": 2
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "claims": {
+     "schemes": 4,
+     "lookalikes": 2,
+     "families": {
+      "F1": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 2
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "sector": {
+     "schemes": 0,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "random": {
+     "schemes": 0,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    }
+   },
+   "plantFirms": 98,
+   "allFirms": 2098,
+   "plantFirmsPicked": {
+    "turnover": 4,
+    "claims": 6,
+    "sector": 0,
+    "random": 0
+   },
+   "medianMoneyIn": {
+    "plantFirms": 328177,
+    "otherFirms": 229115
+   }
+  },
+  {
+   "seed": 304,
+   "n": 42,
+   "focusSector": "agriculture",
+   "checks": {
+    "schemes": 13,
+    "lookalikes": 0,
+    "families": {
+     "F1": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F2": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F6": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   },
+   "methods": {
+    "turnover": {
+     "schemes": 3,
+     "lookalikes": 4,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 2,
+       "lookalikes": 1
+      },
+      "F6": {
+       "schemes": 1,
+       "lookalikes": 1
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 1
+      }
+     }
+    },
+    "claims": {
+     "schemes": 4,
+     "lookalikes": 1,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 1,
+       "lookalikes": 0
+      }
+     }
+    },
+    "sector": {
+     "schemes": 0,
+     "lookalikes": 1,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "random": {
+     "schemes": 1,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    }
+   },
+   "plantFirms": 95,
+   "allFirms": 2095,
+   "plantFirmsPicked": {
+    "turnover": 10,
+    "claims": 5,
+    "sector": 1,
+    "random": 1
+   },
+   "medianMoneyIn": {
+    "plantFirms": 411231,
+    "otherFirms": 201889
+   }
+  },
+  {
+   "seed": 305,
+   "n": 36,
+   "focusSector": "agriculture",
+   "checks": {
+    "schemes": 11,
+    "lookalikes": 1,
+    "families": {
+     "F1": {
+      "schemes": 2,
+      "lookalikes": 1
+     },
+     "F2": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F3": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F4": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F5": {
+      "schemes": 0,
+      "lookalikes": 0
+     },
+     "F6": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F7": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F8": {
+      "schemes": 2,
+      "lookalikes": 0
+     },
+     "F9": {
+      "schemes": 1,
+      "lookalikes": 0
+     },
+     "F10": {
+      "schemes": 0,
+      "lookalikes": 0
+     }
+    }
+   },
+   "methods": {
+    "turnover": {
+     "schemes": 2,
+     "lookalikes": 3,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F6": {
+       "schemes": 1,
+       "lookalikes": 2
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 1,
+       "lookalikes": 0
+      }
+     }
+    },
+    "claims": {
+     "schemes": 2,
+     "lookalikes": 2,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 1
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 1,
+       "lookalikes": 0
+      }
+     }
+    },
+    "sector": {
+     "schemes": 1,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    },
+    "random": {
+     "schemes": 2,
+     "lookalikes": 0,
+     "families": {
+      "F1": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F2": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F3": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F4": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F5": {
+       "schemes": 1,
+       "lookalikes": 0
+      },
+      "F6": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F7": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F8": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F9": {
+       "schemes": 0,
+       "lookalikes": 0
+      },
+      "F10": {
+       "schemes": 0,
+       "lookalikes": 0
+      }
+     }
+    }
+   },
+   "plantFirms": 95,
+   "allFirms": 2095,
+   "plantFirmsPicked": {
+    "turnover": 5,
+    "claims": 4,
+    "sector": 1,
+    "random": 2
+   },
+   "medianMoneyIn": {
+    "plantFirms": 342339,
+    "otherFirms": 189526
+   }
+  }
+ ]
+}

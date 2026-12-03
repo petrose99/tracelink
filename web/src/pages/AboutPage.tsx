@@ -1,9 +1,12 @@
 import { Fragment } from "react";
 import { GLOSSARY } from "../checks";
-import sweep from "../../../results/sweep.json";
+import sweep from "../../../results/sweep-after-fixes.json";
 import measured from "../../../results/agent-measure.json";
 import blind from "../../../results/blind.json";
 import blindPick from "../../../results/blind-usualpick.json";
+import blind2 from "../../../results/blind-2.json";
+import blind2Old from "../../../results/blind-2-run1-checks.json";
+import blindPick2 from "../../../results/blind-2-usualpick.json";
 
 const n = (x: number) => x.toLocaleString("en-GB");
 const ms = (s: number) => `${n(Math.round(s * 1000))} ms`;
@@ -18,8 +21,9 @@ export function AboutPage() {
           imports for whom, runs nine relationship checks on it, and gives a tax officer a short list of questions worth asking.
         </p>
         <p>
-          <strong>Blind test:</strong> of {n(blind.summary.schemes)} schemes planted by an AI session that never saw the checks, the checks caught{" "}
-          {n(blind.summary.caught)} and questioned {n(blind.summary.lookalikesFlagged)} of {n(blind.summary.lookalikes)} lawful lookalikes;{" "}
+          <strong>Blind test:</strong> {n(blind2.summary.caught)} of {n(blind2.summary.schemes)} hidden schemes caught, {n(blind2.summary.lookalikesFlagged)} of{" "}
+          {n(blind2.summary.lookalikes)} lawful lookalikes questioned (current checks; before the fixes {n(blind.summary.caught)} and{" "}
+          {n(blind.summary.lookalikesFlagged)}). The schemes were planted by an AI session that never saw the checks;{" "}
           <a href="#blind-h" onClick={(e) => { e.preventDefault(); document.getElementById("blind-h")?.scrollIntoView(); }}>every miss explained below</a>.
         </p>
       </div>
@@ -172,12 +176,25 @@ function Morning() {
   );
 }
 
-/** The blind test (docs/BLIND-TEST.md): plants written by a session that never saw the checks. Numbers from results/blind.json. */
+/** The blind test (docs/BLIND-TEST.md), both runs side by side. Numbers from results/blind.json (run 1), results/blind-2.json (run 2)
+ * and results/blind-2-run1-checks.json (the run-1 checks on run 2's plants). */
 function Blind() {
-  const s = blind.summary;
-  const fams = Object.entries(s.families) as [keyof typeof blind.explained, (typeof s.families)["F1"]][];
-  const p = blind.predicted;
-  const turnover = blindPick.summary.methods.turnover;
+  const s1 = blind.summary;
+  const s2 = blind2.summary;
+  const so = blind2Old.summary;
+  const p1 = blind.predicted;
+  const p2 = blind2.predicted;
+  const fams = Object.entries(s2.families) as [keyof typeof blind.summary.families, (typeof s2.families)["F1"]][];
+  const turnover = blindPick2.summary.methods.turnover;
+  const range = (r: number[], a: number, b: number) => `${r[a]}–${r[b]}`;
+  const so2 = blind2Old.summary.families;
+  const pf = (f: keyof typeof p1, a: number, b: number) => ` (${range(p2[f], a, b)})`;
+  const rows: { label: string; r1: string; r2: string; old: string; p1: string; p2: string }[] = [
+    { label: "Schemes caught", r1: `${s1.caught} of ${s1.schemes}`, r2: `${s2.caught} of ${s2.schemes}`, old: `${so.caught} of ${so.schemes} (${range(p2.run1Checks, 0, 1)})`, p1: range(p1.all, 0, 1), p2: `${range(p2.all, 0, 1)}; ${s2.touched} more touched` },
+    { label: "Lawful lookalikes questioned", r1: `${s1.lookalikesFlagged} of ${s1.lookalikes}`, r2: `${s2.lookalikesFlagged} of ${s2.lookalikes}`, old: `${so.lookalikesFlagged} of ${so.lookalikes} (${range(p2.run1Checks, 2, 3)})`, p1: range(p1.all, 2, 3), p2: range(p2.all, 2, 3) },
+    { label: "Ordinary firms questioned", r1: n(s1.ordinaryFlags), r2: n(s2.ordinaryFlags), old: n(so.ordinaryFlags), p1: range(p1.ordinary, 0, 1), p2: range(p2.ordinary, 0, 1) },
+    { label: "The demo's own nine cases, in each economy", r1: `${s1.demoCaught} of ${s1.demoOf}`, r2: `${s2.demoCaught} of ${s2.demoOf}`, old: `${so.demoCaught} of ${so.demoOf}`, p1: "all", p2: "all" },
+  ];
   return (
     <section className="card stack-sm" aria-labelledby="blind-h">
       <h2 id="blind-h">The blind test: what the checks find when someone else plants the schemes</h2>
@@ -188,120 +205,157 @@ function Blind() {
         {n(blind.firms)} firms. The rules and our predictions were committed first, the answer key was sealed, and the nine checks ran
         unchanged.
       </p>
-      <div className="card strip" role="list" aria-label="Blind test results">
-        <div className="metric" role="listitem">
-          <span className="metric-value">{n(s.caught)} of {n(s.schemes)}</span>
-          <span className="metric-label">schemes caught (we predicted {p.all[0]}–{p.all[1]})</span>
-        </div>
-        <div className="metric" role="listitem">
-          <span className="metric-value">{n(s.lookalikesFlagged)} of {n(s.lookalikes)}</span>
-          <span className="metric-label">lawful lookalikes questioned, all one kind</span>
-        </div>
-        <div className="metric" role="listitem">
-          <span className="metric-value">{n(s.ordinaryFlags)}</span>
-          <span className="metric-label">ordinary firms questioned</span>
-        </div>
-        <div className="metric" role="listitem">
-          <span className="metric-value">{n(s.missed)} + {n(s.touched)}</span>
-          <span className="metric-label">schemes missed, plus {n(s.touched)} where a firm was flagged but not the link; why, below</span>
-        </div>
+      <p>
+        Run 1 showed where the checks do not look. We changed seven checks using only those explanations, committed the changes and new
+        predictions, and a new planter session, which never saw run 1's plants or misses, planted the same ten arrangements in{" "}
+        {n(blind2.seeds.length)} fresh economies. Run 2 is reported as it came out, including where it is worse.
+      </p>
+      <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Blind run 1 and blind run 2 side by side">
+        <table>
+          <caption className="sr-only">Blind run 1 (before fixes) and blind run 2 (fresh plants, after fixes), with our predictions in brackets, and the run-1 checks on run 2's plants</caption>
+          <thead>
+            <tr>
+              <th scope="col"></th>
+              <th scope="col" className="num">Blind run 1 <span className="th-sub">before fixes</span></th>
+              <th scope="col" className="num">Blind run 2 <span className="th-sub">fresh plants, after fixes</span></th>
+              <th scope="col" className="num">Run-1 checks <span className="th-sub">on run 2's plants</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}</th>
+                <td className="num num-wrap">{r.r1} <span className="muted">({r.p1})</span></td>
+                <td className="num num-wrap"><strong>{r.r2}</strong> <span className="muted">({r.p2})</span></td>
+                <td className="num num-wrap">{r.old}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
+      <p className="small muted">In brackets: what we predicted before the run. The last column is the old checks on the new plants, so the change in the checks is measured on the same plants.</p>
+      <p>
+        <strong>Where run 2 came out outside the prediction.</strong> Worse: shared premises or bank account caught 3 of 10 (predicted 5–10);
+        declared foreign owners questioned 3 of 10 (predicted 0–2); the demo's own cases {s2.demoCaught} of {s2.demoOf} (predicted all).
+        Better: successor firms caught 10 of 10 (predicted 4–9); lookalikes questioned {s2.lookalikesFlagged} of 100 (predicted 5–35).
+        The drop in shared premises comes from the new plants (the old checks also catch {so2.F4.caught} of them); the drop in importers
+        moving together comes partly from the fix (the old checks catch {so2.F9.caught}).
+      </p>
       <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Blind test by kind of arrangement">
         <table>
-          <caption className="sr-only">Blind test: schemes caught and lawful lookalikes questioned, by kind of arrangement, out of 10 each; "Lookalikes" counts lawful lookalikes questioned; "Turnover pick" counts schemes reached by picking the firms with the largest turnover</caption>
+          <caption className="sr-only">Blind test by kind of arrangement, out of 10 each: schemes caught in run 1 and run 2, lawful lookalikes questioned in run 2, and schemes reached in run 2 by picking the firms with the largest turnover</caption>
           <thead>
             <tr>
               <th scope="col">Arrangement</th>
-              <th scope="col" className="usual-how">What the checks do and do not look at</th>
-              <th scope="col" className="num">Caught<span className="of-n-head"> of 10</span></th>
-              <th scope="col" className="num">Lookalikes<span className="of-n-head"> of 10</span></th>
+              <th scope="col" className="usual-how">Why run 2 missed what it missed</th>
+              <th scope="col" className="num">Run 1<span className="of-n-head"> of 10</span></th>
+              <th scope="col" className="num">Run 2<span className="of-n-head"> of 10</span></th>
+              <th scope="col" className="num">Look&shy;alikes<span className="of-n-head"> of 10</span></th>
               <th scope="col" className="num">Turnover pick<span className="of-n-head"> of 10</span></th>
             </tr>
           </thead>
           <tbody>
             {fams.map(([f, x]) => (
               <tr key={f}>
-                <th scope="row">{x.name}<span className="usual-how-inline">{blind.explained[f]}</span></th>
-                <td className="usual-how">{blind.explained[f]}</td>
-                <td className="num">{x.caught}<span className="of-n"> of {x.schemes}</span></td>
-                <td className="num">{x.lookalikesFlagged}<span className="of-n"> of {x.lookalikes}</span></td>
+                <th scope="row">{x.name}<span className="usual-how-inline">{blind2.explained[f]}</span></th>
+                <td className="usual-how">{blind2.explained[f]}</td>
+                <td className="num">{s1.families[f].caught}<span className="of-n"> of {s1.families[f].schemes}</span></td>
+                <td className="num num-wrap"><strong>{x.caught}</strong><span className="of-n"> of {x.schemes}</span> <span className="muted">{pf(f, 0, 1)}</span></td>
+                <td className="num num-wrap">{x.lookalikesFlagged}<span className="of-n"> of {x.lookalikes}</span> <span className="muted">{pf(f, 2, 3)}</span></td>
                 <td className="num">{turnover.families[f].schemes}<span className="of-n"> of {x.schemes}</span></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      <p className="small muted">"Lookalikes" and "Turnover pick" are run 2; in brackets, run 2's prediction. Turnover pick: how many of the same schemes an audit of the largest firms by turnover would reach (next section).</p>
+      <ul className="small blind-notes">
+        <li><strong>Lookalikes:</strong> {blind2.explained.lookalikes}</li>
+        <li><strong>The demo's cases:</strong> {blind2.explained.demo}</li>
+        <li><strong>Ordinary firms:</strong> {blind2.explained.ordinary}</li>
+      </ul>
+      <details className="small">
+        <summary>Why blind run 1 missed what it missed (before the fixes)</summary>
+        <ul className="blind-notes">
+          {(Object.keys(s1.families) as (keyof typeof blind.explained)[]).map((f) => (
+            <li key={f}><strong>{s1.families[f].name}:</strong> {blind.explained[f]}</li>
+          ))}
+        </ul>
+      </details>
       <p className="small muted">
-        "Turnover pick" is how many of the same schemes an audit of the largest firms by turnover would reach (next section). Where a
-        check looks, it finds the arrangement even when someone else built it; where an arrangement takes a shape no check looks at, it
-        is missed, so no flag is not a clean bill. The checks are not tuned on these plants; any change will be a second blind run with new
-        plants. Rules and predictions: <span className="mono">docs/BLIND-TEST.md</span>; result: <span className="mono">results/blind.json</span>.
+        Where a check looks, it finds the arrangement even when someone else built it; where an arrangement takes a shape no check looks at, it
+        is missed, so no flag is not a clean bill. The checks are not tuned on run 2's plants; any change will be a third blind run with new
+        plants. Rules and predictions: <span className="mono">docs/BLIND-TEST.md</span>; results:{" "}
+        <span className="mono">results/blind.json</span>, <span className="mono">results/blind-2.json</span>.
       </p>
     </section>
   );
 }
 
-/** The usual audit pick run on the same blind plants. Numbers from results/blind-usualpick.json (python -m world.blind.usualpick). */
+/** The usual audit pick run on the same blind plants, both runs. Numbers from results/blind-usualpick.json and
+ * results/blind-2-usualpick.json (python -m world.blind.usualpick). */
 function BlindUsualPick() {
-  const u = blindPick.summary;
-  const m = u.methods;
-  const tf = m.turnover.families;
-  const rows: { label: string; how: string; reached: number; look: number }[] = [
-    { label: "Largest turnover", how: "the firms with the most money received into their own accounts", reached: m.turnover.schemes, look: m.turnover.lookalikes },
-    { label: "Largest refund or input-credit claims", how: "the firms with the most purchases: money paid out plus the customs value of imports", reached: m.claims.schemes, look: m.claims.lookalikes },
-    { label: "Sector rotation", how: "this year's sector, drawn by lot; firms drawn at random within it", reached: m.sector.schemes, look: m.sector.lookalikes },
-    { label: "Random draw", how: "firms drawn at random from the whole register", reached: m.random.schemes, look: m.random.lookalikes },
-  ];
+  const u1 = blindPick.summary;
+  const u2 = blindPick2.summary;
+  const keys = [
+    { k: "turnover", label: "Largest turnover", how: "the firms with the most money received into their own accounts" },
+    { k: "claims", label: "Largest refund or input-credit claims", how: "the firms with the most purchases: money paid out plus the customs value of imports" },
+    { k: "sector", label: "Sector rotation", how: "this year's sector, drawn by lot; firms drawn at random within it" },
+    { k: "random", label: "Random draw", how: "firms drawn at random from the whole register" },
+  ] as const;
+  const tf = u2.methods.turnover.families;
   return (
     <section className="card stack-sm" aria-labelledby="blind-pick-h">
       <h2 id="blind-pick-h">The usual audit pick on the same blind plants</h2>
       <p>
         Four common ways of choosing firms for audit, each looking at one firm's own records, picked as many firms as the checks question in each
-        blind economy ({n(u.picked)} in all). A scheme counts as reached if the pick holds any one of its firms. That is looser than the checks'
-        own "caught", so the checks are shown both ways.
+        blind economy ({n(u1.picked)} in run 1, {n(u2.picked)} in run 2). A scheme counts as reached if the pick holds any one of its firms.
+        That is looser than the checks' own "caught", so the checks are shown both ways.
       </p>
       <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="Blind schemes reached by each way of picking">
         <table>
-          <caption className="sr-only">Blind schemes reached and lawful lookalikes picked by each way of picking, out of {n(u.schemes)} each</caption>
+          <caption className="sr-only">Blind schemes reached and lawful lookalikes picked by each way of picking, out of 100 each, in blind run 1 and blind run 2</caption>
           <thead>
             <tr>
               <th scope="col">Way of picking</th>
               <th scope="col" className="usual-how">How the firms are chosen</th>
-              <th scope="col" className="num">Schemes reached</th>
-              <th scope="col" className="num">Lookalikes picked</th>
+              <th scope="col" className="num">Run 1 <span className="th-sub">schemes · lookalikes</span></th>
+              <th scope="col" className="num">Run 2 <span className="th-sub">schemes · lookalikes</span></th>
             </tr>
           </thead>
           <tbody>
             <tr>
               <th scope="row">Tracelink's nine checks<span className="usual-how-inline">firms linked by records they did not declare</span></th>
               <td className="usual-how">firms linked by records they did not declare</td>
-              <td className="num num-wrap"><strong>{n(u.checksCaught.schemes)} caught</strong> ({n(u.checksAnyFirm.schemes)} any firm)</td>
-              <td className="num">{n(u.checksCaught.lookalikes)}</td>
+              <td className="num num-wrap">{n(u1.checksCaught.schemes)} caught ({n(u1.checksAnyFirm.schemes)} any firm) · {n(u1.checksCaught.lookalikes)}</td>
+              <td className="num num-wrap"><strong>{n(u2.checksCaught.schemes)} caught</strong> ({n(u2.checksAnyFirm.schemes)} any firm) · {n(u2.checksCaught.lookalikes)}</td>
             </tr>
-            {rows.map((r) => (
-              <tr key={r.label}>
+            {keys.map((r) => (
+              <tr key={r.k}>
                 <th scope="row">{r.label}<span className="usual-how-inline">{r.how}</span></th>
                 <td className="usual-how">{r.how}</td>
-                <td className="num">{n(r.reached)} of {n(u.schemes)}</td>
-                <td className="num">{n(r.look)} of {n(u.lookalikes)}</td>
+                <td className="num">{n(u1.methods[r.k].schemes)} · {n(u1.methods[r.k].lookalikes)}</td>
+                <td className="num">{n(u2.methods[r.k].schemes)} · {n(u2.methods[r.k].lookalikes)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="small muted">
-        Largest turnover reaches far more here than on the self-test, for a reason in the test, not in a tax office: the planted firms carry the
-        scheme's money on top of ordinary trade, so they receive {u.medianMoneyInRatio} times as much as a typical firm, and{" "}
-        {n(u.plantFirmsPicked.turnover)} of its {n(u.picked)} picks are planted firms. It picks lawful lookalikes as often as schemes, and an audit of
-        one firm's own books does not show the link it left off its return. Where it reaches what the checks miss (money going round{" "}
-        {tf.F5.schemes} of 10, through a firm and out again {tf.F6.schemes} of 10, split invoices {tf.F10.schemes} of 10), those are the shapes a
-        next set of checks should look at. Result: <span className="mono">results/blind-usualpick.json</span>.
+        In run 1 the largest-turnover pick reached {n(u1.methods.turnover.schemes)} schemes, for a reason in the test, not in a tax office: the
+        planted firms carried the scheme's money on top of ordinary trade ({u1.medianMoneyInRatio} times a typical firm's money received;{" "}
+        {n(u1.plantFirmsPicked.turnover)} of its {n(u1.picked)} picks were planted firms). Run 2's planter was told not to let planted firms stand
+        out by extra trade: the ratio fell to {u2.medianMoneyInRatio}, turnover's planted picks to {n(u2.plantFirmsPicked.turnover)}, and the
+        schemes it reaches to {n(u2.methods.turnover.schemes)}. It still reaches some of what the checks miss (money going round {tf.F5.schemes} of 10,
+        through a firm and out again {tf.F6.schemes} of 10), and picks lawful lookalikes about as often as schemes; an audit of one firm's own books
+        does not show the link it left off its return. Results: <span className="mono">results/blind-usualpick.json</span>,{" "}
+        <span className="mono">results/blind-2-usualpick.json</span>.
       </p>
     </section>
   );
 }
 
-/** The same nine checks on many bigger made-up economies: what they catch and what they leave alone. Numbers from results/sweep.json. */
+/** The same nine checks on many bigger made-up economies: what they catch and what they leave alone. Numbers from results/sweep-after-fixes.json (the checks in use). */
 function Payoff() {
   const s = sweep.summary;
   const firmsPerWorld = sweep.config.firms;
@@ -325,7 +379,7 @@ function Payoff() {
         </div>
         <div className="metric" role="listitem">
           <span className="metric-value">{n(s.lookalikesFlagged + s.otherFlags)}</span>
-          <span className="metric-label">lookalikes or ordinary firms flagged</span>
+          <span className="metric-label">lookalikes or ordinary firms flagged{s.otherFlags ? ` (${n(s.otherFlags)} ordinary: two different people whose names are one letter apart)` : ""}</span>
         </div>
         <div className="metric" role="listitem">
           <span className="metric-value">{ms(s.checksS.median)}</span>
@@ -336,19 +390,20 @@ function Payoff() {
         In each economy about {n(Math.round(s.firmsFlagged / s.worlds))} of {n(firmsPerWorld)} firms reach the worklist, and every case
         cites its records: {n(s.proofRecords)} in all. Each economy is about {n(Math.round(s.nodes.median))} nodes and{" "}
         {n(Math.round(s.links.median))} links; it loads into Relate in {Math.round(s.loadS.median)} s and the nine checks then take{" "}
-        {ms(s.checksS.median)} (median, on a Kaggle machine running four economies at once).
+        {ms(s.checksS.median)} (median, on a {sweep.env.cores}-core server running {sweep.config.workers} economies at once).
       </p>
       <p className="small muted">
-        What this shows: the checks run at this size and find what they were written for and do not misfire on ordinary, lawful records at this size. It is not a
-        measured accuracy on real data; the background economy is made up, and one known gap remains (ordinary customers of one supplier who
-        all use one customs agent at list price would be flagged). Run it yourself: <span className="mono">python -m world.sweep --seeds 1-3</span>.
+        What this shows: the checks run at this size and find what they were written for, and among {n(s.firmsScanned)} ordinary and lawful firms they question {s.otherFlags ? `only ${n(s.otherFlags)}` : "none"}. It is not a
+        measured accuracy on real data; the background economy is made up. One known gap remains: two ordinary customers of one supplier who
+        use one customs agent at its list price are flagged, unless a third importer pays the same price (see below). These are the checks
+        as changed after blind run 1. Run it yourself: <span className="mono">python -m world.sweep --seeds 1-3</span>.
       </p>
     </section>
   );
 }
 
 
-/** The usual ways of picking firms for audit, without linked records, given as many firms as the worklist. From results/sweep.json. */
+/** The usual ways of picking firms for audit, without linked records, given as many firms as the worklist. From results/sweep-after-fixes.json. */
 function UsualPick() {
   const s = sweep.summary;
   const perWorld = Math.round(s.firmsFlagged / s.worlds);
