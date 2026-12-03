@@ -85,7 +85,8 @@ for (const width of [1440, 390]) {
         inspector: !!document.querySelector(".rel-graph .rel-inspector"),
         table: document.querySelectorAll(".rel-table").length,
         gate: [...document.querySelectorAll("button")].some((x) => /Explore the drawing/.test(x.textContent ?? "")),
-        aboveBrief: (() => { const a = document.querySelector("section[aria-labelledby='gdraw-h']"), b = document.querySelector("#brief-h, [aria-labelledby='brief-h']"); return !a || !b ? null : !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })(),
+        // 4zq: the case brief now comes first, the drawing right after it.
+        belowBrief: (() => { const a = document.querySelector("section[aria-labelledby='gdraw-h']"), b = document.querySelector("section[aria-labelledby='brief-h']"); return !a || !b ? null : !!(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); })(),
       }));
       info.group = g;
       const want = name === "graph-group" ? 2 : name.split("+").length;
@@ -96,7 +97,7 @@ for (const width of [1440, 390]) {
       if (!g.inspector) errs.push("drawing: the side panel is not open by default");
       if (!g.table) errs.push("drawing: the links table is not shown by default");
       if (g.gate) errs.push("drawing: an 'Explore the drawing' gate is back");
-      if (name !== "graph-group" && g.aboveBrief === false) errs.push("group: the drawing is not above the case brief");
+      if (name !== "graph-group" && g.belowBrief === false) errs.push("group: the drawing is not right after the case brief");
     }
     // 4zn: a one-firm case's drawing opens the same way: side panel open, table shown, no gate.
     if (name === "NV-T-061") {
@@ -136,6 +137,39 @@ for (const width of [1440, 390]) {
       info.starter = await page.evaluate(() => /(\d+) rows?[:,]/.exec(document.querySelector(".rel-query")?.textContent ?? "")?.[1] ?? null);
       if (info.starter === null) errs.push(`${name}: no starter query was run on open`);
     }
+    // 4zq: on a case page the brief comes after "Why this case" and before the drawing (desktop) or Next step (phone);
+    // Next step nudges to the brief until one exists; the links table shows at most 8 rows, then "Show all N links".
+    if (hash.startsWith("#/case/")) {
+      await page.waitForSelector("section[aria-labelledby='brief-h']", { timeout: 20000 }).catch(() => {});
+      const o = await page.evaluate(() => {
+        const y = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top + scrollY) : null; };
+        return {
+          band: y("section[aria-labelledby='why-h']"), brief: y("section[aria-labelledby='brief-h']"), next: y("section[aria-labelledby='next-h']"),
+          drawing: y("section[aria-labelledby='rel-h'], section[aria-labelledby='gdraw-h']"),
+          nudge: [...document.querySelectorAll(".next-step a")].some((a) => a.textContent === "Read the case brief first"),
+          letterBtn: [...document.querySelectorAll(".next-step button")].some((b) => b.textContent === "Draft information request"),
+          rows: document.querySelectorAll(".rel-table tbody tr").length,
+          more: [...document.querySelectorAll(".rel-table-more button")].map((b) => b.textContent),
+        };
+      });
+      info.order = o;
+      if (o.brief != null && o.band != null && o.brief < o.band) errs.push("order: the brief is above 'Why this case'");
+      if (o.brief != null && o.drawing != null && o.drawing < o.brief) errs.push("order: the drawing is above the case brief");
+      if (width < 1001 && o.brief != null && o.next != null && o.next < o.brief) errs.push("order (phone): Next step is above the case brief");
+      if (o.letterBtn && o.brief != null && !o.nudge) errs.push("Next step: no 'Read the case brief first' before a brief exists");
+      if (o.rows > 8) errs.push(`links table: ${o.rows} rows shown by default (cap 8)`);
+      if (o.more.length && !/^Show all \d+ links$/.test(o.more[0] ?? "")) errs.push(`links table: odd button ${o.more[0]}`);
+      if (name === "NV-T-055+NV-T-056+NV-T-057") {
+        if (!o.more.length) errs.push("links table: the 13-dot circle shows no 'Show all N links'");
+        else {
+          const n = Number(/\d+/.exec(o.more[0])[0]);
+          await page.locator(".rel-table-more button").click();
+          const all = await page.evaluate(() => document.querySelectorAll(".rel-table tbody tr").length);
+          if (all !== n) errs.push(`links table: Show all ${n} links showed ${all}`);
+          await page.locator(".rel-table-more button", { hasText: "Show fewer" }).click();
+        }
+      }
+    }
     // 4h: open every "Show the Cypher" so axe and the screenshot see the query text and the Run link.
     info.showCypher = await page.evaluate(() => {
       const ds = [...document.querySelectorAll("details.hit-more")].filter((d) => d.querySelector("summary")?.textContent === "Show the Cypher");
@@ -171,6 +205,23 @@ for (const width of [1440, 390]) {
           || !chk.gone[0].includes("PAY-99999") || !chk.gone[1].includes("says "))
         errs.push(`sources: expected only the two demonstrations removed, got ${JSON.stringify(chk.gone)}`);
       if (!/claims? checked against the records/.test(chk.facts)) errs.push(`facts: no "claims checked" heading (${chk.facts})`);
+      // 4zq: with a brief out the nudge is gone and the letter offers the brief's questions, ticked; unticking one removes it.
+      const draftBtn = page.locator(".next-step button", { hasText: "Draft information request" });
+      if (await draftBtn.count()) {
+        if (await page.locator(".next-step a", { hasText: "Read the case brief first" }).count()) errs.push("Next step: the nudge stays after the brief");
+        if ((await draftBtn.getAttribute("aria-expanded")) !== "true") await draftBtn.click();
+        const asks = await page.locator(".letter-asks input[type=checkbox]").count();
+        info.letterAsks = asks;
+        if (asks !== (b.ask ?? []).filter((a) => a.refs?.length).length) errs.push(`letter: ${asks} brief questions offered, brief has ${b.ask?.length}`);
+        if (asks) {
+          const q0 = (b.ask ?? []).filter((a) => a.refs?.length)[0].question;
+          const has = async () => (await page.locator(".next-step .letter").textContent() ?? "").includes(q0);
+          if (!(await has())) errs.push("letter: a ticked brief question is not in the letter");
+          await page.locator(".letter-asks input[type=checkbox]").first().uncheck();
+          if (await has()) errs.push("letter: an unticked brief question is still in the letter");
+          await page.locator(".letter-asks input[type=checkbox]").first().check();
+        }
+      }
     }
     // 4zd: on two demo firms, ask the agent for suggested links; each shows what the checks would find with it.
     if (name === "NV-T-047" || name === "NV-T-043" || name === "NV-T-048") {

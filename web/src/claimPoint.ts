@@ -35,6 +35,8 @@ export function litFor(d: Drawing, refs: string[], records: Brief["records"]): L
 
 export interface ClaimPoint {
   brief: Brief | null; setBrief: (b: Brief | null) => void;
+  /** The last brief made by "Brief me" on this page (never an Ask answer): it feeds the letter and clears the nudge (4zq). */
+  briefed: Brief | null;
   pinned: Pointed | null; setPinned: (p: Pointed | null) => void;
   hover: Pointed | null; setHover: (p: Pointed | null) => void;
   /** The drawing sits beside the brief (wide screens); on narrow ones a pressed line opens its record list instead. */
@@ -48,6 +50,7 @@ export const useClaimPoint = () => useContext(ClaimPointCtx);
 /** The case page's state for pointing at brief lines; cleared when the firm changes. Esc anywhere clears a pressed line. */
 export function useClaimPointState(firm: string): ClaimPoint {
   const [brief, setBrief] = useState<Brief | null>(null);
+  const [briefed, setBriefed] = useState<Brief | null>(null);
   const [pinned, setPinned] = useState<Pointed | null>(null);
   const [hover, setHover] = useState<Pointed | null>(null);
   const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia(WIDE_MEDIA).matches);
@@ -58,13 +61,13 @@ export function useClaimPointState(firm: string): ClaimPoint {
     m.addEventListener("change", on);
     return () => m.removeEventListener("change", on);
   }, []);
-  useEffect(() => { setBrief(null); setPinned(null); setHover(null); }, [firm]);
-  useEffect(() => { setPinned(null); setHover(null); }, [brief]);
+  useEffect(() => { setBrief(null); setBriefed(null); setPinned(null); setHover(null); }, [firm]);
+  useEffect(() => { setPinned(null); setHover(null); if (brief && brief.question == null) setBriefed(brief); }, [brief]);
   useEffect(() => {
     if (!pinned && !hover) return;
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { setPinned(null); setHover(null); } };
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, [pinned, hover]);
-  return useMemo(() => ({ brief, setBrief, pinned, setPinned, hover, setHover, wide }), [brief, pinned, hover, wide]);
+  return useMemo(() => ({ brief, setBrief, briefed, pinned, setPinned, hover, setHover, wide }), [brief, briefed, pinned, hover, wide]);
 }

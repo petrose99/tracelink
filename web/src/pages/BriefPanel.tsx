@@ -78,15 +78,8 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
           <p className="small">
             {forGroup ? <>A brief on <a className="mono" href={`#/case/${firm}`}>{firm}</a>, the firm the request goes to: what</> : "What"} our records show, what the firm may say, and what to ask it, every line with the records it rests on.
           </p>
-          <details className="how">
-            <summary>How this works</summary>
-            <p className="small">
-              {how} Every line names the records it rests on and is checked against them: a line citing a record that is not in
-              the graph, or stating an amount, date, payer or register link its records do not show, is removed.
-            </p>
-          </details>
           <div className="row">
-            <button type="button" className="btn primary" onClick={() => run()} disabled={busy}>
+            <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy}>
               Brief me
             </button>
             {busy && (
@@ -96,6 +89,13 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               </>
             )}
           </div>
+          <details className="how">
+            <summary>How this works</summary>
+            <p className="small">
+              {how} Every line names the records it rests on and is checked against them: a line citing a record that is not in
+              the graph, or stating an amount, date, payer or register link its records do not show, is removed.
+            </p>
+          </details>
           {!isStaticSite && agent.live && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
             <label className="field">
               Ask the agent about this firm

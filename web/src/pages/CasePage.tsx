@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LANES, LEVERS, REL_ASK, REL_ORDER, type RelId } from "../checks";
 import { LeverBadge, Term } from "../components";
 import { FIRM_REF, loadCase, type CaseFile, type Hit, type HitCypher, type Meta, type ProofRef, type RelCheck } from "../data";
@@ -11,7 +11,8 @@ import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
 import { GuessesCard } from "./GuessesCard";
 import { ExplanationsCard } from "./ExplanationsCard";
-import { ClaimPointCtx, useClaimPointState } from "../claimPoint";
+import { ClaimPointCtx, useClaimPoint, useClaimPointState } from "../claimPoint";
+import { briefAsks, letterBody, type LetterAsk } from "../letter";
 import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
 
@@ -34,6 +35,8 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
     loadCase(refId).then(setC, () => setErr(refId));
   }, [refId]);
 
+  // The fired checks' proof records: their links lead the table under the drawing (4zq).
+  const proof = useMemo(() => new Set((c?.hits ?? []).flatMap((h) => h.refs.map((r) => r.rec).filter((x): x is string => !!x))), [c]);
   if (err)
     return (
       <div className="card stack-sm" role="alert">
@@ -91,16 +94,19 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
       </div>
       <div className="case-grid">
         <CaseBand c={c} ordered={ordered} relNames={relNames} />
+        {/* 4zq: the brief right under "Why this case", before the drawing; on phones it comes before Next step too. */}
+        <div className="case-brief">
+          <BriefPanel firm={briefFirm} forGroup={isGroup} />
+        </div>
         <aside className="rail" aria-label="Next step and decision">
           <NextStep c={c} />
           <BriefMap firm={briefFirm} />
           <CaseCopyCard firm={briefFirm} names={relNames} />
         </aside>
         <div className="stack case-main">
-          {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} />}
-          {!isGroup && <RelationshipsPanel refId={c.ref} />}
+          {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} proof={proof} />}
+          {!isGroup && <RelationshipsPanel refId={c.ref} proof={proof} />}
           {isGroup && <MembersCard c={c} />}
-          <BriefPanel firm={briefFirm} forGroup={isGroup} />
           <GuessesCard firm={briefFirm} />
           <ExplanationsCard firm={briefFirm} />
           {ordered.length > 0 && <h2>Checks that fired</h2>}
@@ -278,23 +284,11 @@ function ProofTable({ h }: { h: { id: string; refs: ProofRef[]; refsTotal: numbe
   );
 }
 
-function draft(c: CaseFile): { title: string; body: string } | null {
+function draft(c: CaseFile, asks: LetterAsk[] = []): { title: string; body: string } | null {
   if (c.lever === "no_action" || !c.hits.length) return null;
   const due = new Date(Date.now() + 30 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const facts = orderHits(c.hits).map((h, i) => `${i + 1}. ${h.claim}\n   ${h.calc}`).join("\n\n");
-  const items = REL_ASK.map((x) => `- ${x}`).join("\n");
-  return {
-    title: "Draft information request",
-    body:
-      `Norvale Revenue Office\nReference: ${c.ref}\nSubject: Request for information\n\nDear taxpayer,\n\n` +
-      "Records we hold raised the questions below. They are questions, not findings: there may be a lawful reason, and we would like to hear it. " +
-      "This is a request for facts and documents, before any audit.\n\n" +
-      facts +
-      `\n\nPlease send by ${due}:\n${items}` +
-      "\n\nIf the firms are not related, a short explanation with the documents closes the question.\n\nYours faithfully,\nTax officer",
-  };
+  return { title: "Draft information request", body: letterBody(c.ref, orderHits(c.hits), REL_ASK, due, asks) };
 }
-
 
 /** One line in words with firm references as links to their cases. */
 function LinkText({ text, me }: { text: string; me: string }) {
@@ -368,15 +362,33 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
   );
 }
 
+/** "Read the case brief first" (4zq): a nudge, not a lock. Takes the officer to the brief and its Brief me button. */
+function toBrief(e: React.MouseEvent) {
+  e.preventDefault();
+  const card = document.getElementById("brief-h")?.closest("section");
+  card?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  (document.getElementById("brief-me") as HTMLElement | null)?.focus({ preventScroll: true });
+}
+
 function NextStep({ c }: { c: CaseFile }) {
-  const d = c.kind !== "group" && c.lane === "group" && c.addressee == null ? null : draft(c);
+  const cp = useClaimPoint();
+  const briefed = cp?.briefed ?? null;
+  const asks = briefAsks(briefed);
+  const [off, setOff] = useState<Set<number>>(new Set());
+  useEffect(() => setOff(new Set()), [briefed]);
+  const ticked = asks.filter((_, i) => !off.has(i));
+  const d = c.kind !== "group" && c.lane === "group" && c.addressee == null ? null : draft(c, ticked);
   const [open, setOpen] = useState(false);
   const nothing = c.lever === "no_action";
+  const who = briefed?.mode === "agent" ? "drafted by an agent" : "written from the checks";
   return (
     <section className="card stack-sm next-step" aria-labelledby="next-h">
       <h2 id="next-h" style={{ fontSize: 20 }}>Next step</h2>
       <div className="row" title={`Why: ${c.why.replace(/\.$/, "")}.`}><LeverBadge lever={c.lever} /></div>
       <p className="small">{LEVERS[c.lever].what}</p>
+      {d && !cp?.brief && !briefed && (
+        <p className="small read-first"><a href={`#/case/${c.ref}`} onClick={toBrief}>Read the case brief first</a></p>
+      )}
       {!d && c.lane === "group" && c.kind !== "group" && (
         <p className="small">
           The request goes out through {(c.groups ?? []).length === 1 ? "the group case" : "the group cases"}{" "}
@@ -393,6 +405,17 @@ function NextStep({ c }: { c: CaseFile }) {
           {open && (
             <div className="stack-sm" id="draft-letter">
               <p className="row"><span className="badge outline">Made-up case: not for sending</span></p>
+              {asks.length > 0 && (
+                <fieldset className="letter-asks">
+                  <legend className="small"><strong>Questions from the case brief</strong> ({who}; check each before sending)</legend>
+                  {asks.map((a, i) => (
+                    <label key={i} className="letter-ask small">
+                      <input type="checkbox" checked={!off.has(i)} onChange={() => setOff((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
+                      <span>{a.question} <span className="muted mono">{a.refs.join(", ")}</span></span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
               <div className="letter" tabIndex={0} aria-label={`${d.title}, made-up case: not for sending`}>{`MADE-UP CASE: NOT FOR SENDING\n\n${d.body}`}</div>
             </div>
           )}

@@ -298,10 +298,11 @@ button.term { background: none; border: 0; padding: 0; font: inherit; color: inh
 .band-main { font-size: 15px; line-height: 1.5; }
 /* 4zl: the "Why this case" band spans the main column only; the side column starts level with it. */
 .case-grid > .case-band { grid-column: 1; grid-row: 1; }
-.case-grid > .case-main { grid-column: 1; grid-row: 2; }
-.case-grid > .rail { grid-column: 2; grid-row: 1 / span 2; }
+.case-grid > .case-brief { grid-column: 1; grid-row: 2; min-width: 0; }
+.case-grid > .case-main { grid-column: 1; grid-row: 3; }
+.case-grid > .rail { grid-column: 2; grid-row: 1 / span 3; }
 @media (max-width: 1000px) {
-  .case-grid > .case-band, .case-grid > .case-main, .case-grid > .rail { grid-column: auto; grid-row: auto; }
+  .case-grid > .case-band, .case-grid > .case-brief, .case-grid > .case-main, .case-grid > .rail { grid-column: auto; grid-row: auto; }
 }
 .hit-more { border-top: 1px solid var(--line); padding-top: 8px; }
 .hit-more[open] > summary { margin-bottom: 8px; }
@@ -686,3 +687,11 @@ details .blind-notes { margin-top: 6px; }
   .expl-table tr.expl-row > td { border-top: 0; padding-top: 2px; }
   .expl-table tr.expl-row > td::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 600; color: var(--ink-2); }
 }
+
+/* 4zq: the nudge to the brief, the brief's questions as an optional letter section, and the links table's cap. */
+.next-step .read-first a { font-weight: 500; }
+.letter-asks { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; display: grid; gap: 8px; }
+.letter-asks legend { padding: 0 4px; }
+.letter-ask { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 6px; align-items: start; overflow-wrap: anywhere; }
+.letter-ask input { width: 18px; height: 18px; margin: 2px 0 0; }
+.rel-table-more { justify-content: space-between; }

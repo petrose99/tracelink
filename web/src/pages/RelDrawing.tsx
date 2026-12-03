@@ -9,6 +9,7 @@ import {
 } from "../graphStyle";
 import { NeoGraphView, PERF, type LayoutMode } from "../graphView";
 import { lineSpan } from "../graphTools";
+import { TABLE_CAP, caseTableOrder } from "../tableOrder";
 
 /** A line with no date (no start month): the time strip never fades it (step 19 marks it "no date"). */
 const undated = (e: DrawEdge) => lineSpan(e).from === null;
@@ -779,24 +780,40 @@ const touches = (e: DrawEdge, sel: Sel) => {
 
 /** One row per line: From → Link → To · what shows it. `interactive` false = the screen-reader copy kept beside the
  * drawing (no buttons, so no focus can land on something unseen). */
-export function RelTable(props: { d: Drawing; part: Part; sel: Sel; onSelect: (s: Sel) => void; interactive: boolean }) {
+export function RelTable(props: { d: Drawing; part: Part; sel: Sel; onSelect: (s: Sel) => void; interactive: boolean; proof?: ReadonlySet<string> }) {
   // The hidden copy shows no selection, so it need not re-render when the selection changes (research 87).
-  return PERF.react && !props.interactive ? <HiddenTable d={props.d} part={props.part} /> : <RelTableBody {...props} />;
+  return PERF.react && !props.interactive ? <HiddenTable d={props.d} part={props.part} proof={props.proof} /> : <RelTableBody {...props} />;
 }
 const noSelect = () => {};
-const HiddenTable = memo(function HiddenTable({ d, part }: { d: Drawing; part: Part }) {
-  return <RelTableBody d={d} part={part} sel={null} onSelect={noSelect} interactive={false} />;
+const HiddenTable = memo(function HiddenTable({ d, part, proof }: { d: Drawing; part: Part; proof?: ReadonlySet<string> }) {
+  return <RelTableBody d={d} part={part} sel={null} onSelect={noSelect} interactive={false} proof={proof} />;
 });
 
-function RelTableBody({ d, part, sel, onSelect, interactive }: {
-  d: Drawing; part: Part; sel: Sel; onSelect: (s: Sel) => void; interactive: boolean;
+function RelTableBody({ d, part, sel, onSelect, interactive, proof }: {
+  d: Drawing; part: Part; sel: Sel; onSelect: (s: Sel) => void; interactive: boolean; proof?: ReadonlySet<string>;
 }) {
   const { nodes, edges } = part;
   const byKey = useMemo(() => new Map(nodes.map((n) => [n.key, n])), [nodes]);
-  const all = useMemo(() => lineOrder(nodes, edges, d.seed), [nodes, edges, d.seed]);
+  const all = useMemo(() => {
+    const o = lineOrder(nodes, edges, d.seed);
+    return proof ? caseTableOrder(o, proof) : o;
+  }, [nodes, edges, d.seed, proof]);
+  // Case pages: at most TABLE_CAP rows until "Show all N links" (4zq); a pick in the drawing of a row past the cap opens them all.
+  const [showAll, setShowAll] = useState(false);
+  const short = !!proof && interactive && all.length > TABLE_CAP;
+  const hiddenPick = short && !showAll && all.slice(TABLE_CAP).some((e) => touches(e, sel)) && !all.slice(0, TABLE_CAP).some((e) => touches(e, sel));
+  useEffect(() => { if (hiddenPick) setShowAll(true); }, [hiddenPick]);
+  const wrap = useRef<HTMLDivElement>(null);
+  // Bring the first picked row into the table's own view (never the page: the drawing stays where the officer is).
+  useEffect(() => {
+    const w = wrap.current;
+    const row = w?.querySelector<HTMLElement>("tr.is-sel");
+    if (!w || !row || w.scrollHeight <= w.clientHeight) return;
+    w.scrollTop = Math.max(0, row.offsetTop - 40);
+  }, [sel, showAll]);
   // The hidden copy of a big drawing is capped; the caption says so, and "Show as a table" has every row.
   const capped = PERF.react && !interactive && all.length > SR_ROWS;
-  const rows = capped ? all.slice(0, SR_ROWS) : all;
+  const rows = capped ? all.slice(0, SR_ROWS) : short && !showAll ? all.slice(0, TABLE_CAP) : all;
   const possible = all.filter((e) => e.status === "possible").length;
   const name = (k: string) => {
     const n = byKey.get(k);
@@ -813,9 +830,10 @@ function RelTableBody({ d, part, sel, onSelect, interactive }: {
   };
   const caption = `The same links as a table: ${nodes.length - 1 === 1 ? "1 party" : `${nodes.length - 1} parties`}, ${all.length === 1 ? "1 line" : `${all.length} lines`}${possible ? `, ${possible === 1 ? "1 possible link" : `${possible} possible links`}` : ""}.`;
   return (
-    <div className={interactive ? "table-wrap rel-table" : "sr-only"}>
+    <>
+    <div ref={wrap} className={interactive ? "table-wrap rel-table" : "sr-only"}>
       <table role="table">
-        <caption>{caption}{interactive ? " Pick a link or a name to see why it is here." : ""}{capped ? ` Showing the first ${SR_ROWS} of ${all.length.toLocaleString("en-GB")} lines. Show as a table lists them all.` : ""}</caption>
+        <caption>{caption}{proof && all.some((e) => e.records.some((r) => proof.has(r))) ? " The links the checks used come first." : ""}{interactive ? " Pick a link or a name to see why it is here." : ""}{capped ? ` Showing the first ${SR_ROWS} of ${all.length.toLocaleString("en-GB")} lines. Show as a table lists them all.` : ""}</caption>
         <thead role="rowgroup">
           <tr role="row">
             <th scope="col" role="columnheader">From</th>
@@ -848,5 +866,14 @@ function RelTableBody({ d, part, sel, onSelect, interactive }: {
         </tbody>
       </table>
     </div>
+    {short && (
+      <div className="row rel-table-more">
+        <span className="note-line">Showing {rows.length} of {all.length} links.</span>
+        <button type="button" className="btn ghost" aria-expanded={showAll} onClick={() => setShowAll((x) => !x)}>
+          {showAll ? "Show fewer" : `Show all ${all.length} links`}
+        </button>
+      </div>
+    )}
+    </>
   );
 }

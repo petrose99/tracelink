@@ -65,7 +65,7 @@ function missingSources(r: CaseRelationships): string[] {
   return [...seen.values()];
 }
 
-export function RelationshipsPanel({ refId }: { refId: string }) {
+export function RelationshipsPanel({ refId, proof }: { refId: string; proof?: ReadonlySet<string> }) {
   const [a, setA] = useState<GraphAnswer<CaseRelationships> | null>(null);
   useEffect(() => {
     setA(null);
@@ -86,13 +86,13 @@ export function RelationshipsPanel({ refId }: { refId: string }) {
       ) : a.state === "error" ? (
         <p className="muted">The relationship checks did not answer for this case ({a.message}).</p>
       ) : (
-        <RelBody r={a.data} />
+        <RelBody r={a.data} proof={proof} />
       )}
     </section>
   );
 }
 
-function RelBody({ r }: { r: CaseRelationships }) {
+function RelBody({ r, proof }: { r: CaseRelationships; proof?: ReadonlySet<string> }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   useEffect(() => {
     setD(null);
@@ -108,7 +108,7 @@ function RelBody({ r }: { r: CaseRelationships }) {
       {d === null ? (
         <p className="muted small" role="status">Drawing this firm's links…</p>
       ) : drawn ? (
-        <DrawingBlock d={(d as { data: Drawing }).data} />
+        <DrawingBlock d={(d as { data: Drawing }).data} proof={proof} />
       ) : d.state === "ok" ? (
         <p className="muted small">The records hold no shared bank account, address, director or trading partner for this firm yet, so there is nothing to draw.</p>
       ) : (
@@ -128,7 +128,7 @@ function RelBody({ r }: { r: CaseRelationships }) {
 
 /** A group case's one drawing (4zk), high on its page: every member firm as this case, the one asked marked, and the
  * parties and records that link them first. Side panel open and table shown by default, like the one-firm drawing (4zn). */
-export function GroupDrawingPanel({ groupKey }: { groupKey: string }) {
+export function GroupDrawingPanel({ groupKey, proof }: { groupKey: string; proof?: ReadonlySet<string> }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   useEffect(() => {
     setD(null);
@@ -155,7 +155,7 @@ export function GroupDrawingPanel({ groupKey }: { groupKey: string }) {
               : <>, and the lines between them</>}. The request goes to <span className="mono">{asked}</span>, marked “the one asked”. Every line carries its records; pick one to see them.{" "}
             <a href={graphHref(groupKey)}>See this in the graph</a>
           </p>
-          <DrawingBlock d={data} />
+          <DrawingBlock d={data} proof={proof} />
         </>
       )}
     </section>
@@ -249,8 +249,10 @@ async function firstPicture(): Promise<[GraphAnswer<Drawing>, string | null]> {
   return [{ state: "ok", data: { ...d, total: d.edges.length } }, words];
 }
 
-export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null }: {
+export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null, proof }: {
   d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
+  /** Case pages: the fired checks' proof record ids; the table lists their links first and shows 8 rows at a time (4zq). */
+  proof?: ReadonlySet<string>;
   /** One line saying what the opening drawing shows and why (the graph page's first picture). */
   caption?: string | null;
   /** Text to put in the Cypher box when the page opens (a finding's query from the case page). */
@@ -553,7 +555,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     </div>
   );
   // One table: shown, or kept as a visually hidden copy for screen readers when closed, so its rows are never read twice.
-  const table = <RelTable d={d} part={part} sel={sel} onSelect={setSel} interactive={showTable} />;
+  const table = <RelTable d={d} part={part} sel={sel} onSelect={setSel} interactive={showTable} proof={qbase ? undefined : proof} />;
   const offNote = showTable && off.length > 0 && (
     <p className="note-line">{off.length === 1 ? `The ${off[0]} lines are` : `Lines of ${off.length} link types are`} switched off in the side panel and left out of the table.</p>
   );
