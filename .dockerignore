@@ -1,0 +1,15 @@
+.git
+.venv
+.env
+.env.*
+**/__pycache__
+**/*.pyc
+node_modules
+web/node_modules
+cases
+site
+data/*.rl
+data/*.rl.*
+!data/demo.rl
+.devcontainer
+.pytest_cache

@@ -104,6 +104,20 @@ noted by both planters: plant firms are added after the ordinary economy (so the
 and some record kinds (e-invoices in run 1; holding-firm ownership and some payment notes in run 2) occur only in
 plants. No check reads either, but a learned model could.
 
+## Run it
+
+No model key is needed: without one, the case agent works offline from the checks. The front-end ships built
+(`web/dist`), so none of these needs Node.
+
+- **GitHub Codespaces:** Code → Codespaces → Create codespace. The dev container (`.devcontainer/`) installs the
+  Python packages and starts the server; port 8000 opens in the browser.
+- **Python 3.12:** `pip install -r requirements.txt && python server.py`, then open http://127.0.0.1:8000.
+- **Docker:** `docker build -t tracelink . && docker run --rm -p 127.0.0.1:8000:8000 tracelink`, then open
+  http://localhost:8000 (ready in about 2 seconds; case copies are gone when the container stops).
+
+The server answers only requests addressed to this machine. The Codespace start script also allows that Codespace's
+own forwarded name (`--allow-host`), and the Docker image listens on all addresses inside the container only.
+
 ## Check it works: `python -m tracelink.selfcheck`
 
 One command opens `data/demo.rl` read-only, tries a write (Relate refuses it), runs the nine checks and confirms

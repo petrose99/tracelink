@@ -64,6 +64,12 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
 addressed to this machine. It never reads data/planted.json.
+
+One-click runs (Dockerfile, .devcontainer/) widen this on purpose, and only as far as they name:
+
+  --bind 0.0.0.0                  listen on every address inside a container (publish it as 127.0.0.1:8000:8000)
+  --allow-host NAME               also answer requests (and accept page writes) addressed to NAME, on any port;
+                                  repeatable, or a comma list in $TRACELINK_ALLOW_HOSTS (a Codespace's forwarded name)
 """
 
 import argparse
@@ -437,9 +443,28 @@ class World:
         return None
 
 
-def host_ok(host, port):
-    """A request must name this machine at this port: a page elsewhere re-pointing its name here is refused."""
-    return (host or "").strip().lower() in {f"{n}:{port}" for n in LOOPBACK}
+def host_ok(host, port, allowed=()):
+    """A request must name this machine at this port, or a name the operator allowed (any port): a page elsewhere
+    re-pointing its name here is refused."""
+    h = (host or "").strip().lower()
+    if h in {f"{n}:{port}" for n in LOOPBACK}:
+        return True
+    return bool(allowed) and hostname(h) in allowed
+
+
+def hostname(host):
+    """'name:port' or '[::1]:port' -> the name alone, lower case."""
+    h = (host or "").strip().lower()
+    if h.startswith("["):
+        return h.split("]")[0] + "]"
+    return h.rsplit(":", 1)[0] if h.count(":") == 1 else h
+
+
+def allowed_hosts(names=(), env=None):
+    """The --allow-host names plus $TRACELINK_ALLOW_HOSTS (comma list), lower case, empties dropped."""
+    import os
+    raw = list(names) + (os.environ.get("TRACELINK_ALLOW_HOSTS", "") if env is None else env).split(",")
+    return frozenset(n.strip().lower() for n in raw if n and n.strip())
 
 
 def handler(world):
@@ -450,7 +475,7 @@ def handler(world):
         def parse_request(self):
             if not super().parse_request():
                 return False
-            if not host_ok(self.headers.get("Host"), self.server.server_address[1]):
+            if not host_ok(self.headers.get("Host"), self.server.server_address[1], self.server.allowed_hosts):
                 self.close_connection = True
                 self.json(421, {"error": "this server answers requests addressed to this machine only"})
                 return False
@@ -543,7 +568,8 @@ def handler(world):
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
-            if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost", "::1"):
+            if origin and urlsplit(origin).hostname not in ("127.0.0.1", "localhost", "::1") \
+                    and (urlsplit(origin).hostname or "") not in self.server.allowed_hosts:
                 return self.json(403, {"error": "this server answers this machine's pages only"})
             if (self.headers.get("Content-Type") or "").split(";")[0].strip().lower() != "application/json":
                 return self.json(415, {"error": "send JSON"})
@@ -589,9 +615,10 @@ def handler(world):
     return Handler
 
 
-def serve(store, port, quiet=False, office_uri=None, cases_dir=CASES):
+def serve(store, port, quiet=False, office_uri=None, cases_dir=CASES, bind="127.0.0.1", allow_hosts=()):
     world = World(store, office_uri, cases_dir)
-    srv = ThreadingHTTPServer(("127.0.0.1", port), handler(world))
+    srv = ThreadingHTTPServer((bind, port), handler(world))
+    srv.allowed_hosts = frozenset(allow_hosts)
     if quiet:
         srv.RequestHandlerClass.log_message = lambda *a: None
     return srv, world
@@ -604,12 +631,22 @@ def main(argv=None):
     ap.add_argument("--office", default=None, help="the office store's Bolt address, or 'off' to let the demo file "
                     f"play it (default $TRACELINK_OFFICE or {O.DEFAULT_URI})")
     ap.add_argument("--cases", default=str(CASES), help="the folder for case copies (default cases/)")
+    ap.add_argument("--bind", default="127.0.0.1", help="the address to listen on (default 127.0.0.1; 0.0.0.0 in a "
+                    "container only)")
+    ap.add_argument("--allow-host", action="append", default=[], metavar="NAME",
+                    help="also answer requests addressed to NAME (repeatable; or $TRACELINK_ALLOW_HOSTS, comma list)")
     a = ap.parse_args(argv)
     if not (DIST / "index.html").is_file():
         sys.exit("web/dist is missing: run `npm run build` in web/ first")
-    srv, world = serve(a.store, a.port, office_uri=a.office, cases_dir=pathlib.Path(a.cases))
+    srv, world = serve(a.store, a.port, office_uri=a.office, cases_dir=pathlib.Path(a.cases), bind=a.bind,
+                       allow_hosts=allowed_hosts(a.allow_host))
     print(f"Tracelink on Relate: http://127.0.0.1:{a.port}/ (store {a.store}, {len(world.cases.hits)} hits, "
           f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
+    import signal
+
+    def stop(*_):                    # `docker stop` sends SIGTERM to PID 1: stop at once, like Ctrl+C
+        raise KeyboardInterrupt
+    signal.signal(signal.SIGTERM, stop)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
