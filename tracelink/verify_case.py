@@ -14,7 +14,8 @@ exact records the officer saw and run the checks again:
 It checks, in order: the seal's own fingerprint (and the one you were given, with --expect); the Relate file's and
 the export's fingerprints; which version of the checks to run (checks/ here if its fingerprint matches, else the
 sealed commit from git); then it opens a copy of the Relate file with Relate and rebuilds the graph from the export
-in memory, runs the same nine checks on each and compares with the officer's result; and that each decision in
+in memory, runs the same nine checks on each and compares with the officer's result (checks/recheck.cypher,
+run on Relate); and that each decision in
 the seal is on the file's guess too. It prints "same result as the officer's" or exactly what differs. Nothing is
 written to the case file; exit code 0 = same, 1 = something differs.
 """
@@ -29,6 +30,7 @@ import tempfile
 
 import relate
 
+from checks import findings as F
 from checks import run as checks
 from tracelink import casecopy as C
 
@@ -54,31 +56,27 @@ def find_seal(path):
     raise SystemExit(f"no seal beside {p} (looked for {q.name})")
 
 
-def _key(h):
-    return (h["check"], tuple(h["members"]))
-
-
 def _name(h):
     return f"{h['check']} {h.get('title', '')} ({', '.join(h['members'])})"
 
 
 def compare(officer, now):
-    """[plain line] for each difference between the officer's result and this run's (empty = the same)."""
-    a, b = {_key(h): h for h in officer}, {_key(h): h for h in now}
+    """[plain line] for each difference between the officer's result and this run's (empty = the same). Which findings
+    differ, and how, is checks/recheck.cypher run on Relate (checks/findings.py recheck); this only words it."""
     out = []
-    for k in sorted(a.keys() - b.keys()):
-        out.append(f"in the officer's result, not found now: {_name(a[k])}")
-    for k in sorted(b.keys() - a.keys()):
-        out.append(f"found now, not in the officer's result: {_name(b[k])}")
-    for k in sorted(a.keys() & b.keys()):
-        x, y = a[k], b[k]
-        for f in ("value", "why"):
-            if x[f] != y[f]:
+    for d in F.recheck(officer, now):
+        if d["what"] == "gone":
+            out.append(f"in the officer's result, not found now: {_name(d['officer'])}")
+        elif d["what"] == "new":
+            out.append(f"found now, not in the officer's result: {_name(d['now'])}")
+        else:
+            x, y = d["officer"], d["now"]
+            for f in d["fields"]:
                 out.append(f"{_name(x)}: {f} was {x[f]!r}, now {y[f]!r}")
-        if sorted(x["refs"]) != sorted(y["refs"]):
-            gone, new = sorted(set(x["refs"]) - set(y["refs"])), sorted(set(y["refs"]) - set(x["refs"]))
-            out.append(f"{_name(x)}: records cited differ" + (f"; no longer cited: {', '.join(gone)}" if gone else "")
-                       + (f"; newly cited: {', '.join(new)}" if new else ""))
+            if d["uncited"] or d["cited"]:
+                out.append(f"{_name(x)}: records cited differ"
+                           + (f"; no longer cited: {', '.join(d['uncited'])}" if d["uncited"] else "")
+                           + (f"; newly cited: {', '.join(d['cited'])}" if d["cited"] else ""))
     return out
 
 
@@ -195,6 +193,8 @@ def verify(seal_path, expect=None):
         diff += [f"in the export, not in the Relate file: {x}" for x in sorted(in_export - in_file)]
         line(not diff, "records", "the Relate file and the export hold the same records and links" if not diff
              else "; ".join(diff[:10]) + (f"; and {len(diff) - 10} more" if len(diff) > 10 else ""))
+    if runs:
+        lines.append("the officer's result and each run are compared on Relate by checks/recheck.cypher")
     for what, hits in runs.items():
         diff = compare(officer, hits)
         line(not diff, f"nine checks again on the {what}",

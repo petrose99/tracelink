@@ -128,3 +128,62 @@ def test_a_damaged_seal_says_so_in_plain_words(tmp_path):
         bad.write_text(text)
         with pytest.raises(SystemExit, match="damaged or incomplete"):
             V.verify(bad)
+
+
+def _old_compare(officer, now):
+    """tracelink/verify_case.py compare before 4zt part 2c (1b4f11b), kept frozen to show Relate says the same."""
+    def k(h):
+        return (h["check"], tuple(h["members"]))
+    a, b = {k(h): h for h in officer}, {k(h): h for h in now}
+    out = []
+    for x in sorted(a.keys() - b.keys()):
+        out.append(f"in the officer's result, not found now: {V._name(a[x])}")
+    for x in sorted(b.keys() - a.keys()):
+        out.append(f"found now, not in the officer's result: {V._name(b[x])}")
+    for kk in sorted(a.keys() & b.keys()):
+        x, y = a[kk], b[kk]
+        for f in ("value", "why"):
+            if x[f] != y[f]:
+                out.append(f"{V._name(x)}: {f} was {x[f]!r}, now {y[f]!r}")
+        if sorted(x["refs"]) != sorted(y["refs"]):
+            gone, new = sorted(set(x["refs"]) - set(y["refs"])), sorted(set(y["refs"]) - set(x["refs"]))
+            out.append(f"{V._name(x)}: records cited differ" + (f"; no longer cited: {', '.join(gone)}" if gone else "")
+                       + (f"; newly cited: {', '.join(new)}" if new else ""))
+    return out
+
+
+def test_relate_rechecks_a_sealed_result_as_the_old_compare_did():
+    """checks/recheck.cypher on Relate gives the same lines as the old Python compare: on every case of the demo
+    world (each case's findings against themselves, against nothing, and against another case's), and on altered
+    copies (a value, a why, records cited, a firm, a check changed)."""
+    import copy
+    import random
+    db = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)
+    try:
+        hits = checks.run(db)
+    finally:
+        db.close()
+    refs = sorted({m for h in hits for m in h["members"]})
+    per = {r: C.case_hits(hits, r) for r in refs}
+    pairs = [(per[r], per[r]) for r in refs] + [(per[r], []) for r in refs] + [([], per[r]) for r in refs]
+    pairs += [(per[a], per[b]) for a, b in zip(refs, refs[1:])]
+    rnd = random.Random(7)
+    for r in refs:
+        for _ in range(3):
+            now = copy.deepcopy(per[r])
+            for h in now:
+                c = rnd.randrange(6)
+                if c == 0:
+                    h["value"] = h["value"] + 1
+                elif c == 1:
+                    h["why"] = (h.get("why") or "") + " (edited)"
+                elif c == 2 and h["refs"]:
+                    h["refs"] = h["refs"][1:] + ["X-NEW-1"]
+                elif c == 3:
+                    h["members"] = list(h["members"]) + ["NV-T-999"]
+                elif c == 4:
+                    h["check"] = "R0"
+            pairs.append((per[r], now))
+    assert any(V.compare(a, b) for a, b in pairs) and any(not V.compare(a, b) for a, b in pairs)
+    for a, b in pairs:
+        assert V.compare(a, b) == _old_compare(a, b)

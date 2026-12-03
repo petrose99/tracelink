@@ -116,3 +116,40 @@ def compare(db, before, after, ref=None):
     r = rows[0] if rows else {"added": [], "gone": [], "before": 0, "after": 0}
     return {"added": [hit[i] for i in r["added"]], "gone": [hit[i] for i in r["gone"]],
             "before": r["before"] if ref else None, "after": r["after"] if ref else None}
+
+
+RECHECK = HERE / "recheck.cypher"
+
+SEALED = """
+UNWIND $fs AS x
+CREATE (:Finding {id: x.id, check: x.check, key: x.key, members: x.members, value: x.value, why: x.why,
+                  refs: x.refs, side: x.side})
+"""
+
+
+def recheck(officer, now):
+    """What differs between the officer's sealed result and the findings now, worked out by checks/recheck.cypher in a
+    throwaway graph: [{what 'gone'|'new'|'changed', officer hit or None, now hit or None, fields, uncited, cited}]."""
+    fs, hit = [], {}
+    for side, hs in (("officer", officer), ("now", now)):
+        for h in {fid(h): h for h in hs}.values():   # one finding per check and firms; the last one wins
+            i = f"{side}:{fid(h)}"
+            hit[i] = h
+            fs.append({"id": i, "check": h["check"], "key": key(h["members"]), "members": list(h["members"]),
+                       "value": h.get("value"), "why": h.get("why"), "refs": list(h.get("refs") or []), "side": side})
+    db = relate.connect(":memory:")
+    try:
+        if fs:
+            db.execute(SEALED, {"fs": fs})
+        rows = [dict(r) for r in db.execute(text(RECHECK))]
+    finally:
+        db.close()
+    out = []
+    for r in rows:
+        a = hit[r["finding"]]
+        b = hit[r["now"]] if r["now"] else None
+        out.append({"what": r["what"], "officer": a if r["what"] != "new" else None,
+                    "now": b if r["what"] == "changed" else (a if r["what"] == "new" else None),
+                    "fields": list(r["fields"] or []), "uncited": sorted(set(r["uncited"] or [])),
+                    "cited": sorted(set(r["cited"] or []))})
+    return out

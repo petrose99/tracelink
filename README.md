@@ -519,7 +519,7 @@ Try it: open NV-T-047 and press "Test the explanations".
 - A closed case anyone can check again: `python -m tracelink.verify_case` reruns the same checks on the sealed file.
 - Throwaway in-memory Relate graphs (`:memory:`, and `new RelateDb()` in the browser) to test what an agent's guess would change.
 - Cypher for the nine checks (`checks/R*.cypher`), including `CALL {}` subqueries and `shortestPath`.
-- The checks' findings as `Finding` nodes linked to their firms and records; `checks/worklist.cypher` groups them into cases and sets the queue order.
+- The checks' findings as `Finding` nodes linked to their firms and records; `checks/worklist.cypher` groups them into cases and sets the queue order. `checks/recheck.cypher` compares a sealed case file's result with the checks run again.
 - A full-text index with fuzzy and prefix terms (`db.index.fulltext.queryNodes`) for names as each source writes them.
 - Relate's MCP server (`relate serve --mcp`) next to Tracelink's own.
 - Relate's WebAssembly build: the no-install demo runs the same checks, search and Cypher box in the browser.
