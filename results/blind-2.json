@@ -2412,7 +2412,7 @@
   "F8": "5 of 10 caught. In the five missed, the part paid over the customs value went to a different foreign party, or added up to less than the 100,000 XTS floor in the year. R9 compares payments to the same supplier only.",
   "F9": "4 of 10 caught, 2 more with one firm questioned. In the four missed, three or four importers share the price, so R3's new list-price rule (a third importer paying the same price) reads it as the supplier's list price. The fix that stopped R3 questioning lawful customers of one supplier also hides groups of three or more.",
   "F10": "No check is written for split invoices or payments; none was caught, as predicted.",
-  "lookalikes": "3 of 100 questioned, all F1 (declared foreign owners selling goods and services, raised by R9; see F1). In blind run 1 it was 9, all F9: the list-price rule removed those.",
+  "lookalikes": "3 of 100 questioned, all lookalikes of a foreign owner, undeclared: declared foreign owners selling goods and services, raised by R9 (see that row). In blind run 1 it was 9, all lookalikes of importers moving together: the list-price rule removed those.",
   "demo": "44 of 45. In economy 301 the demo pair raised by R3 was not raised: a lookalike firm from the blind plants also bought those goods from that supplier at that price, so the list-price rule read it as a list price. One small third buyer at the same price can hide a pair.",
   "ordinary": "1 ordinary flag: in economy 303, R4 joined two firms whose directors are different people with names one letter apart. The officer sees two tax numbers and two addresses and closes it."
  },

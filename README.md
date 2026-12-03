@@ -26,8 +26,8 @@ It ran twice:
 
 | | Blind run 1 (before fixes) | Blind run 2 (fresh plants, after fixes) | Run-1 checks on run 2's plants |
 |---|---|---|---|
-| schemes caught | 55 of 100 (predicted 40–75) | **58 of 100** (predicted 55–85; 2 more touched) | 41 of 100 (predicted 35–70) |
-| lawful lookalikes questioned | 9 of 100, all F9 (predicted 6–40) | **3 of 100**, all F1 (predicted 5–35) | 3 of 100 |
+| schemes caught | 55 of 100 (predicted 40–75) | **58 of 100** (predicted 55–85; 2 more with one firm questioned) | 41 of 100 (predicted 35–70) |
+| lawful lookalikes questioned | 9 of 100, all F9 (predicted 6–40) | **3 of 100**, all F1 (predicted 5–35) | 3 of 100 (predicted 5–40) |
 | ordinary firms questioned | 0 (predicted 0–5) | **1** (predicted 0–3) | 0 |
 | the demo's own nine cases, in each economy | 45 of 45 | **44 of 45** (predicted all) | 45 of 45 |
 

@@ -190,7 +190,7 @@ function Blind() {
   const so2 = blind2Old.summary.families;
   const pf = (f: keyof typeof p1, a: number, b: number) => ` (${range(p2[f], a, b)})`;
   const rows: { label: string; r1: string; r2: string; old: string; p1: string; p2: string }[] = [
-    { label: "Schemes caught", r1: `${s1.caught} of ${s1.schemes}`, r2: `${s2.caught} of ${s2.schemes}`, old: `${so.caught} of ${so.schemes} (${range(p2.run1Checks, 0, 1)})`, p1: range(p1.all, 0, 1), p2: `${range(p2.all, 0, 1)}; ${s2.touched} more touched` },
+    { label: "Schemes caught", r1: `${s1.caught} of ${s1.schemes}`, r2: `${s2.caught} of ${s2.schemes}`, old: `${so.caught} of ${so.schemes} (${range(p2.run1Checks, 0, 1)})`, p1: range(p1.all, 0, 1), p2: `${range(p2.all, 0, 1)}; ${s2.touched} more with one firm questioned` },
     { label: "Lawful lookalikes questioned", r1: `${s1.lookalikesFlagged} of ${s1.lookalikes}`, r2: `${s2.lookalikesFlagged} of ${s2.lookalikes}`, old: `${so.lookalikesFlagged} of ${so.lookalikes} (${range(p2.run1Checks, 2, 3)})`, p1: range(p1.all, 2, 3), p2: range(p2.all, 2, 3) },
     { label: "Ordinary firms questioned", r1: n(s1.ordinaryFlags), r2: n(s2.ordinaryFlags), old: n(so.ordinaryFlags), p1: range(p1.ordinary, 0, 1), p2: range(p2.ordinary, 0, 1) },
     { label: "The demo's own nine cases, in each economy", r1: `${s1.demoCaught} of ${s1.demoOf}`, r2: `${s2.demoCaught} of ${s2.demoOf}`, old: `${so.demoCaught} of ${so.demoOf}`, p1: "all", p2: "all" },
@@ -225,8 +225,8 @@ function Blind() {
             {rows.map((r) => (
               <tr key={r.label}>
                 <th scope="row">{r.label}</th>
-                <td className="num num-wrap">{r.r1} <span className="muted">({r.p1})</span></td>
-                <td className="num num-wrap"><strong>{r.r2}</strong> <span className="muted">({r.p2})</span></td>
+                <td className="num num-wrap"><span className="range">{r.r1}</span> <span className="muted range-wrap">({r.p1})</span></td>
+                <td className="num num-wrap"><strong className="range">{r.r2}</strong> <span className="muted range-wrap">({r.p2})</span></td>
                 <td className="num num-wrap">{r.old}</td>
               </tr>
             ))}
@@ -255,16 +255,19 @@ function Blind() {
             </tr>
           </thead>
           <tbody>
-            {fams.map(([f, x]) => (
-              <tr key={f}>
-                <th scope="row">{x.name}<span className="usual-how-inline">{blind2.explained[f]}</span></th>
+            {fams.map(([f, x]) => [
+              <tr key={f} className="fam-row">
+                <th scope="row">{x.name}</th>
                 <td className="usual-how">{blind2.explained[f]}</td>
                 <td className="num">{s1.families[f].caught}<span className="of-n"> of {s1.families[f].schemes}</span></td>
-                <td className="num num-wrap"><strong>{x.caught}</strong><span className="of-n"> of {x.schemes}</span> <span className="muted">{pf(f, 0, 1)}</span></td>
-                <td className="num num-wrap">{x.lookalikesFlagged}<span className="of-n"> of {x.lookalikes}</span> <span className="muted">{pf(f, 2, 3)}</span></td>
+                <td className="num num-wrap"><strong>{x.caught}</strong><span className="of-n"> of {x.schemes}</span> <span className="muted range">{pf(f, 0, 1)}</span></td>
+                <td className="num num-wrap">{x.lookalikesFlagged}<span className="of-n"> of {x.lookalikes}</span> <span className="muted range">{pf(f, 2, 3)}</span></td>
                 <td className="num">{turnover.families[f].schemes}<span className="of-n"> of {x.schemes}</span></td>
-              </tr>
-            ))}
+              </tr>,
+              <tr key={`${f}-why`} className="why-row">
+                <td colSpan={6}>{blind2.explained[f]}</td>
+              </tr>,
+            ])}
           </tbody>
         </table>
       </div>
