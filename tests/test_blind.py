@@ -67,3 +67,15 @@ def test_grade_flags_parse_seeds_and_planter():
     from world.blind.grade import parse_seeds, planter_of
     assert parse_seeds("301-305") == [301, 302, 303, 304, 305]
     assert callable(planter_of("world.blind.plants_a"))
+
+
+def test_blind_run_2_result_matches_its_sealed_key_and_both_check_sets():
+    """Run 2 (seeds 301-305, plants_b): graded by the checks in use and by the run-1 checks, same sealed key."""
+    now = json.loads((ROOT / "results" / "blind-2.json").read_text())
+    old = json.loads((ROOT / "results" / "blind-2-run1-checks.json").read_text())
+    sha = (ROOT / "results" / "blind2-key.sha256").read_text().split()[0]
+    assert now["keySha256"] == old["keySha256"] == sha
+    assert now["seeds"] == [301, 302, 303, 304, 305] and now["planter"] == "world/blind/plants_b.py"
+    assert now["checks"] == "checks" and old["checks"] == "checks/run1"
+    assert now["summary"]["schemes"] == old["summary"]["schemes"] == 100
+    assert (now["summary"]["caught"], old["summary"]["caught"]) == (58, 41)

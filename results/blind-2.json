@@ -1,0 +1,2404 @@
+{
+ "schema": "tracelink.blind/1",
+ "seeds": [
+  301,
+  302,
+  303,
+  304,
+  305
+ ],
+ "firms": 2000,
+ "keySha256": "24084b2518272803f5be6d4e5c63cae5e7b4c90a3197af787138d64b4a3a1633",
+ "planter": "world/blind/plants_b.py",
+ "checks": "checks",
+ "summary": {
+  "schemes": 100,
+  "caught": 58,
+  "touched": 2,
+  "missed": 40,
+  "lookalikes": 100,
+  "lookalikesFlagged": 3,
+  "lookalikesTouched": 0,
+  "ordinaryFlags": 1,
+  "demoCaught": 44,
+  "demoOf": 45,
+  "demoLookalikesFlagged": 0,
+  "families": {
+   "F1": {
+    "name": "Foreign owner, undeclared",
+    "schemes": 10,
+    "caught": 8,
+    "touched": 0,
+    "missed": 2,
+    "lookalikes": 10,
+    "lookalikesFlagged": 3,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R2",
+     "R9"
+    ],
+    "checksFlaggingLookalikes": [
+     "R9"
+    ]
+   },
+   "F2": {
+    "name": "Common control, undeclared",
+    "schemes": 10,
+    "caught": 9,
+    "touched": 0,
+    "missed": 1,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R4"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F3": {
+    "name": "Fees to a related party abroad",
+    "schemes": 10,
+    "caught": 9,
+    "touched": 0,
+    "missed": 1,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R1"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F4": {
+    "name": "Shared premises or bank account",
+    "schemes": 10,
+    "caught": 3,
+    "touched": 0,
+    "missed": 7,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R5"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F5": {
+    "name": "Money going round",
+    "schemes": 10,
+    "caught": 4,
+    "touched": 0,
+    "missed": 6,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R6"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F6": {
+    "name": "Through a firm and out again",
+    "schemes": 10,
+    "caught": 6,
+    "touched": 0,
+    "missed": 4,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R7"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F7": {
+    "name": "Successor firm",
+    "schemes": 10,
+    "caught": 10,
+    "touched": 0,
+    "missed": 0,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R8"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F8": {
+    "name": "Customs value below what was paid",
+    "schemes": 10,
+    "caught": 5,
+    "touched": 0,
+    "missed": 5,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R9"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F9": {
+    "name": "Importers moving together",
+    "schemes": 10,
+    "caught": 4,
+    "touched": 2,
+    "missed": 4,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [
+     "R3"
+    ],
+    "checksFlaggingLookalikes": []
+   },
+   "F10": {
+    "name": "Split invoices",
+    "schemes": 10,
+    "caught": 0,
+    "touched": 0,
+    "missed": 10,
+    "lookalikes": 10,
+    "lookalikesFlagged": 0,
+    "lookalikesTouched": 0,
+    "checksCatching": [],
+    "checksFlaggingLookalikes": []
+   }
+  },
+  "perCheck": {
+   "R1": {
+    "schemes": 9,
+    "lookalikes": 0
+   },
+   "R2": {
+    "schemes": 8,
+    "lookalikes": 0
+   },
+   "R3": {
+    "schemes": 4,
+    "lookalikes": 0
+   },
+   "R4": {
+    "schemes": 9,
+    "lookalikes": 0
+   },
+   "R5": {
+    "schemes": 3,
+    "lookalikes": 0
+   },
+   "R6": {
+    "schemes": 4,
+    "lookalikes": 0
+   },
+   "R7": {
+    "schemes": 6,
+    "lookalikes": 0
+   },
+   "R8": {
+    "schemes": 10,
+    "lookalikes": 0
+   },
+   "R9": {
+    "schemes": 6,
+    "lookalikes": 3
+   }
+  }
+ },
+ "worlds": [
+  {
+   "seed": 301,
+   "results": 25,
+   "checksMs": 797,
+   "demo": {
+    "caught": 8,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 302,
+   "results": 25,
+   "checksMs": 694,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 303,
+   "results": 31,
+   "checksMs": 783,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": [
+    {
+     "seed": 303,
+     "check": "R4",
+     "members": [
+      "NV-T-1522",
+      "NV-T-798"
+     ]
+    }
+   ]
+  },
+  {
+   "seed": 304,
+   "results": 24,
+   "checksMs": 704,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  },
+  {
+   "seed": 305,
+   "results": 26,
+   "checksMs": 846,
+   "demo": {
+    "caught": 9,
+    "of": 9,
+    "lookalikesFlagged": 0,
+    "lookalikes": 9
+   },
+   "ordinary": []
+  }
+ ],
+ "plants": [
+  {
+   "seed": 301,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Hollis Machinery GmbH owns 49% of Upland Twin Quarries Ltd and sells it services, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 301,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Everly Machinery GmbH owns 100% of Dune First Hotels Ltd through a local holding firm and sells it goods, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 301,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Wexford Foods GmbH owns 60% of Glen Royal Constr. Holdings and sells it goods and services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 301,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Stanmore Supply Group owns 30% of Fable Royal Minerals and sells it services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 301,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person directs (registered twice under one name) 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 301,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 301,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person owns 3 firms that trade with each other, and each return declares the other as related."
+  },
+  {
+   "seed": 301,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person directs 2 firms that never trade with each other; nothing needs declaring."
+  },
+  {
+   "seed": 301,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "4 firms pay software licence to Wexford Components Co, reported only as an ordinary payee, though Wexford Components Co owns one payer whose director runs all of them."
+  },
+  {
+   "seed": 301,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "5 firms pay royalty to Ollerton Textiles GmbH, reported only as an ordinary payee, though the firms share an owner and Ollerton Textiles GmbH sends much of the money back as a loan."
+  },
+  {
+   "seed": 301,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay technical services to Hollis Consulting GmbH; Hollis Consulting GmbH owns the payers and every CIT return declares it."
+  },
+  {
+   "seed": 301,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 firms pay management fee to Fenwick Chemicals Group; Fenwick Chemicals Group is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 301,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "3 firms that share one private address trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 301,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 firms that share one bank account trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 301,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated firms that are tenants of Norvale Business Park trade with each other in the ordinary way."
+  },
+  {
+   "seed": 301,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 unrelated firms that use their clearing agent's address trade with each other in the ordinary way."
+  },
+  {
+   "seed": 301,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "About 124,824 XTS goes round a ring of 4 firms 4 times and returns to where it started, coming back into a second account of the first firm."
+  },
+  {
+   "seed": 301,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "About 137,983 XTS goes round a ring of 5 firms 3 times and returns to where it started."
+  },
+  {
+   "seed": 301,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 4 firms and leave it (to an outside supplier); nothing comes back."
+  },
+  {
+   "seed": 301,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 3 firms and leave it (to a foreign supplier); nothing comes back."
+  },
+  {
+   "seed": 301,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "Money from Hollis Chemicals Ltd, Prescott Consulting Ltd leaves for Yardley Textiles Co within days through 1 local firm(s) that keep about 24,160 XTS and do little else."
+  },
+  {
+   "seed": 301,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Money from Aldren Industries GmbH leaves for Wexford Foods Ltd, Yardley Machinery Group within days through 1 local firm(s) that keep about 15,971 XTS and do little else."
+  },
+  {
+   "seed": 301,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A freight forwarder receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 301,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A buying agent receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 301,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Moss Blue Couriers & Sons stopped filing in 5/2025 owing tax, and Falcon Green Couriers, with the same director, carries on its business."
+  },
+  {
+   "seed": 301,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Nimbus New Lodge (Pty) Ltd stopped filing in 8/2025 owing tax, and Yarrow Golden Lodge & Sons, with the same bank account, carries on its business."
+  },
+  {
+   "seed": 301,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Grove First Hotels Holdings closed in 5/2025 with its tax paid, and Nectar Green Hotels Ltd, with the same director, started afterwards."
+  },
+  {
+   "seed": 301,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Pine Prime Foods Co closed in 8/2025 with its tax paid, and Lark Royal Foods, with a new owner at the same premises, started afterwards."
+  },
+  {
+   "seed": 301,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Grove First Stores & Sons declares imports from Calloway Consulting GmbH at about 66% of what it pays; the rest goes by a payment to Norcross Textiles Co."
+  },
+  {
+   "seed": 301,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "North Golden Lodge Ltd declares imports from Ingram Consulting Inc at about 52% of what it pays; the rest goes by one payment well above the entry value."
+  },
+  {
+   "seed": 301,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Juniper Twin Construction pays Baxter Industries SA a little above the customs values because of separately invoiced freight."
+  },
+  {
+   "seed": 301,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Oak Prime Textiles (Pty) Ltd pays Ollerton Software Inc a little above the customs values because of bank charges and exchange rates."
+  },
+  {
+   "seed": 301,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "2 importers share a director and split each consignment between them: same goods from Lockwood Textiles Inc, same agent, same price, same days."
+  },
+  {
+   "seed": 301,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "2 importers have their entries paid by one of them: same goods from Marsden Supply Inc, same agent, same price, same days."
+  },
+  {
+   "seed": 301,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 unrelated customers of Calloway Components Group import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 301,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated customers of Dorrance Supply Ltd import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 301,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 259,452 XTS is paid from a foreign buyer in many pieces under 20,000 XTS over 17 days."
+  },
+  {
+   "seed": 301,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 302,227 XTS is paid through several firms of one owner in many pieces under 25,000 XTS over 50 days."
+  },
+  {
+   "seed": 301,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays an ordinary bill of about 269,959 XTS in 7 monthly instalments."
+  },
+  {
+   "seed": 301,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays a project bill of about 223,189 XTS in 4 stage payments."
+  },
+  {
+   "seed": 302,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Everly Textiles Ltd owns 30% of Flint Hardwaree Co and sells it goods, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 302,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Everly Consulting Ltd owns 30% of Yarrow Royal Textiles (Pty) Ltd and sells it services, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 302,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Ollerton Components Group owns 100% of Peak New Farms (Pty) Ltd and sells it services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 302,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Calloway Supply Ltd owns 49% of Fable Prime Clinic Ltd and sells it goods and services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 302,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs (registered twice under one name) 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 302,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 302,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person owns 2 firms that never trade with each other; nothing needs declaring."
+  },
+  {
+   "seed": 302,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person directs 2 firms that trade with each other, and each return declares the other as related."
+  },
+  {
+   "seed": 302,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "3 firms pay management fee to Wexford Textiles SA, reported only as an ordinary payee, though the firms share an owner and Wexford Textiles SA sends much of the money back as a loan."
+  },
+  {
+   "seed": 302,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "4 firms pay management fee to Wexford Components Inc, reported only as an ordinary payee, though Wexford Components Inc holds registered stakes in each payer."
+  },
+  {
+   "seed": 302,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay technical services to Marsden Textiles GmbH; Marsden Textiles GmbH is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 302,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "4 firms pay technical services to Aldren Components GmbH; Aldren Components GmbH is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 302,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 firms that share one bank account trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 302,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 firms that share one address written different ways trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 302,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated firms that are tenants of Norvale Business Park trade with each other in the ordinary way."
+  },
+  {
+   "seed": 302,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated firms that use their clearing agent's address trade with each other in the ordinary way."
+  },
+  {
+   "seed": 302,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "About 60,804 XTS goes round a ring of 4 firms 7 times and returns to where it started."
+  },
+  {
+   "seed": 302,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "About 222,741 XTS goes round a ring of 3 firms 3 times and returns to where it started, each hop split into smaller payments days apart."
+  },
+  {
+   "seed": 302,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 3 firms and leave it (to an outside supplier); nothing comes back."
+  },
+  {
+   "seed": 302,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 5 firms and leave it (to a foreign supplier); nothing comes back."
+  },
+  {
+   "seed": 302,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Money from Dorrance Supply Ltd, Ingram Trading Inc leaves for Radley Textiles Group, Kerrigan Textiles Co within days through 1 local firm(s) that keep about 29,078 XTS and do little else."
+  },
+  {
+   "seed": 302,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "Money from Kerrigan Chemicals Co, Stanmore Software Co leaves for Aldren Supply GmbH within days through 2 local firm(s) that keep about 22,300 XTS and do little else."
+  },
+  {
+   "seed": 302,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A freight forwarder receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 302,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A buying agent receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 302,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "JADE TRADING & SONS stopped filing in 5/2025 owing tax, and Brook Prime Trading & Sons, with the same premises, carries on its business."
+  },
+  {
+   "seed": 302,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Delta Twin Foods Enterprises stopped filing in 6/2025 owing tax, and Olive United Foods, with the same bank account, carries on its business."
+  },
+  {
+   "seed": 302,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Upland Logistics & Sons closed in 4/2025 with its tax paid, and Harbor Golden Logistics Co, with a new owner at the same premises, started afterwards."
+  },
+  {
+   "seed": 302,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Larch Golden Logistics closed in 6/2025 with its tax paid, and Kudu Twin Logistics (Pty) Ltd, with the same director, started afterwards."
+  },
+  {
+   "seed": 302,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Quartz Royal Construction declares imports from Thorne Components Ltd at about 70% of what it pays; the rest goes by a payment to Garrick Textiles Ltd."
+  },
+  {
+   "seed": 302,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Peak New Timber declares imports from Hollis Trading GmbH at about 75% of what it pays; the rest goes by a separate payment to the supplier."
+  },
+  {
+   "seed": 302,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Heron United Minerals Holdings pays Yardley Chemicals GmbH a little above the customs values because of bank charges and exchange rates."
+  },
+  {
+   "seed": 302,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Alder Twin Bakery pays Marsden Foods Co a little above the customs values because of separately invoiced freight."
+  },
+  {
+   "seed": 302,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "4 importers share an undeclared owner: same goods from Norcross Foods Inc, same agent, same price, same days."
+  },
+  {
+   "seed": 302,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "2 importers share a director and split each consignment between them: same goods from Radley Consulting Inc, same agent, same price, same days."
+  },
+  {
+   "seed": 302,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "4 unrelated customers of Everly Trading SA import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 302,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 unrelated customers of Fenwick Consulting Inc import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 302,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 321,042 XTS is paid from a foreign buyer in many pieces under 10,000 XTS over 31 days."
+  },
+  {
+   "seed": 302,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 187,920 XTS is paid by one buyer in many pieces under 10,000 XTS over 29 days."
+  },
+  {
+   "seed": 302,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays an ordinary bill of about 223,769 XTS in 7 monthly instalments."
+  },
+  {
+   "seed": 302,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays a project bill of about 440,014 XTS in 3 stage payments."
+  },
+  {
+   "seed": 303,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Hollis Chemicals SA owns 100% of Saffron Green Plumbing & Sons and sells it goods, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 303,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Stanmore Machinery Co owns 20% of Nimbus Pharma and sells it services, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 303,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Radley Textiles Co owns 51% of Teak Royal Motors Holdings and sells it goods at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 303,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Marsden Industries Co owns 100% of Umber Farms through a local holding firm and sells it services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 303,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 303,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person owns 3 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 303,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person owns 2 firms that trade with each other, and each return declares the other as related."
+  },
+  {
+   "seed": 303,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person owns 2 firms that never trade with each other; nothing needs declaring."
+  },
+  {
+   "seed": 303,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "5 firms pay software licence to Wexford Trading SA, reported only as an ordinary payee, though Wexford Trading SA holds registered stakes in each payer."
+  },
+  {
+   "seed": 303,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "5 firms pay royalty to Radley Textiles Group, reported only as an ordinary payee, though Radley Textiles Group owns one payer whose director runs all of them."
+  },
+  {
+   "seed": 303,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay software licence to Hollis Components Ltd; Hollis Components Ltd is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 303,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay management fee to Wexford Machinery GmbH; Wexford Machinery GmbH is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 303,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "3 firms that share one private address trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 303,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 firms that share one address written different ways trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 303,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 unrelated firms that are tenants of Norvale Business Park trade with each other in the ordinary way."
+  },
+  {
+   "seed": 303,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated firms that use their clearing agent's address trade with each other in the ordinary way."
+  },
+  {
+   "seed": 303,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "About 234,212 XTS goes round a ring of 3 firms 4 times and returns to where it started."
+  },
+  {
+   "seed": 303,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "About 99,480 XTS goes round a ring of 4 firms 4 times and returns to where it started, each hop split into smaller payments days apart."
+  },
+  {
+   "seed": 303,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 3 firms and leave it (to an outside supplier); nothing comes back."
+  },
+  {
+   "seed": 303,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 3 firms and leave it (to a foreign supplier); nothing comes back."
+  },
+  {
+   "seed": 303,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "Money from Ingram Trading GmbH leaves for Kerrigan Supply Group within days through 2 local firm(s) that keep about 23,664 XTS and do little else."
+  },
+  {
+   "seed": 303,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "Money from Ollerton Chemicals SA leaves for Garrick Machinery GmbH within days through 1 local firm(s) that keep about 8,532 XTS and do little else."
+  },
+  {
+   "seed": 303,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A buying agent receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 303,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A freight forwarder receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 303,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Hollow Construction stopped filing in 5/2025 owing tax, and Basalt Prime Construction Ltd, with the same director, carries on its business."
+  },
+  {
+   "seed": 303,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Tamarind United Pharma stopped filing in 5/2025 owing tax, and Wren New Pharma (Pty) Ltd, with the same premises, carries on its business."
+  },
+  {
+   "seed": 303,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Elm Golden Agri closed in 7/2025 with its tax paid, and Brook Golden Agri & Sons, with the same director, started afterwards."
+  },
+  {
+   "seed": 303,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Juniper Trading closed in 8/2025 with its tax paid, and Juniper Blue Trading, with a new owner at the same premises, started afterwards."
+  },
+  {
+   "seed": 303,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Orchid Blue Bulders Ltd declares imports from Thorne Textiles Group at about 68% of what it pays; the rest goes by a separate payment from a second account."
+  },
+  {
+   "seed": 303,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Nimbus First Supplies declares imports from Radley Foods SA at about 68% of what it pays; the rest goes by a separate payment to the supplier."
+  },
+  {
+   "seed": 303,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Jasper Green Electrics pays Wexford Textiles Group a little above the customs values because of separately invoiced freight."
+  },
+  {
+   "seed": 303,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "CREST FIRST PACKAGING & SONS pays Garrick Software Ltd a little above the customs values because of bank charges and exchange rates."
+  },
+  {
+   "seed": 303,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 importers share an undeclared owner: same goods from Hollis Software Ltd, same agent, same price, same days."
+  },
+  {
+   "seed": 303,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 importers share a director and split each consignment between them: same goods from Fenwick Components SA, same agent, same price, same days."
+  },
+  {
+   "seed": 303,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "4 unrelated customers of Dorrance Supply Ltd import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 303,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 unrelated customers of Calloway Components SA import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 303,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 190,645 XTS is paid through several firms of one owner in many pieces under 20,000 XTS over 54 days."
+  },
+  {
+   "seed": 303,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 403,512 XTS is paid by one buyer in many pieces under 25,000 XTS over 11 days."
+  },
+  {
+   "seed": 303,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays a project bill of about 154,942 XTS in 3 stage payments."
+  },
+  {
+   "seed": 303,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays an ordinary bill of about 348,851 XTS in 7 monthly instalments."
+  },
+  {
+   "seed": 304,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Prescott Software Ltd owns 51% of Pebble Couriers through a local holding firm and sells it goods, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 304,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2",
+    "R9"
+   ],
+   "note": "Everly Textiles Group owns 75% of Upland Golden Stores Ltd and sells it goods and services, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 304,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Calloway Supply Inc owns 40% of Gale Golden Plumbing Ltd and sells it services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 304,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Ingram Foods Ltd owns 60% of Granite First Supplies Enterprises through a local holding firm and sells it goods at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 304,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs one and owns the other of 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 304,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 304,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person directs 2 firms that trade with each other, and each return declares the other as related."
+  },
+  {
+   "seed": 304,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person owns 2 firms that trade with each other, and each return declares the other as related."
+  },
+  {
+   "seed": 304,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "4 firms pay management fee to Marsden Machinery SA, reported only as an ordinary payee, though Marsden Machinery SA owns one payer whose director runs all of them."
+  },
+  {
+   "seed": 304,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "3 firms pay consulting to Kerrigan Machinery Inc, reported only as an ordinary payee, though the firms share an owner and Kerrigan Machinery Inc sends much of the money back as a loan."
+  },
+  {
+   "seed": 304,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay management fee to Hollis Textiles Inc; Hollis Textiles Inc owns the payers and every CIT return declares it."
+  },
+  {
+   "seed": 304,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay technical services to Calloway Components Co; Calloway Components Co is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 304,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R5"
+   ],
+   "note": "2 firms that share one private address trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 304,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 firms that share one address written different ways trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 304,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated firms that use their clearing agent's address trade with each other in the ordinary way."
+  },
+  {
+   "seed": 304,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 unrelated firms that are tenants of Norvale Business Park trade with each other in the ordinary way."
+  },
+  {
+   "seed": 304,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "About 142,773 XTS goes round a ring of 5 firms 7 times and returns to where it started, each hop split into smaller payments days apart."
+  },
+  {
+   "seed": 304,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "caught",
+   "checks": [
+    "R6"
+   ],
+   "note": "About 170,094 XTS goes round a ring of 3 firms 5 times and returns to where it started."
+  },
+  {
+   "seed": 304,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 4 firms and leave it (to a foreign supplier); nothing comes back."
+  },
+  {
+   "seed": 304,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 4 firms and leave it (to an outside supplier); nothing comes back."
+  },
+  {
+   "seed": 304,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "Money from Garrick Software Co leaves for Marsden Components SA, Calloway Foods Ltd within days through 1 local firm(s) that keep about 15,130 XTS and do little else."
+  },
+  {
+   "seed": 304,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Money from Norcross Foods Co, Everly Trading Co leaves for Hollis Trading Inc, Thorne Supply Ltd within days through 1 local firm(s) that keep about 21,909 XTS and do little else."
+  },
+  {
+   "seed": 304,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A freight forwarder receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 304,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A buying agent receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 304,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Kite Green Pharma stopped filing in 3/2025 owing tax, and Quartz Golden Pharma Enterprises, with the same director, carries on its business."
+  },
+  {
+   "seed": 304,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Jasper Blue Minerals & Sons stopped filing in 6/2025 owing tax, and Gale Blue Minerals (Pty) Ltd, with the same premises, carries on its business."
+  },
+  {
+   "seed": 304,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Jasper United Minerals closed in 7/2025 with its tax paid, and Marula Prime Minerals & Sons, with a new owner at the same premises, started afterwards."
+  },
+  {
+   "seed": 304,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Quartz First Logistics closed in 5/2025 with its tax paid, and Sable Logistics Ennterprises, with the same director, started afterwards."
+  },
+  {
+   "seed": 304,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Pioneer Green Quarries declares imports from Thorne Chemicals GmbH at about 66% of what it pays; the rest goes by one payment well above the entry value."
+  },
+  {
+   "seed": 304,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Nimbus New Plumbing declares imports from Garrick Components GmbH at about 62% of what it pays; the rest goes by a separate payment from a second account."
+  },
+  {
+   "seed": 304,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Fern Royal Pharmacy Ltd pays Calloway Foods SA a little above the customs values because of bank charges and exchange rates."
+  },
+  {
+   "seed": 304,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Brook Green Clinic Ltd pays Wexford Consulting Co a little above the customs values because of separately invoiced freight."
+  },
+  {
+   "seed": 304,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "touched",
+   "checks": [],
+   "note": "3 importers have their entries paid by one of them: same goods from Everly Machinery Group, same agent, same price, same days."
+  },
+  {
+   "seed": 304,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R3"
+   ],
+   "note": "2 importers share an undeclared owner: same goods from Norcross Machinery Group, same agent, same price, same days."
+  },
+  {
+   "seed": 304,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 unrelated customers of Dorrance Consulting Inc import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 304,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 unrelated customers of Thorne Foods GmbH import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 304,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 233,815 XTS is paid by one buyer in many pieces under 20,000 XTS over 43 days."
+  },
+  {
+   "seed": 304,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 259,893 XTS is paid from a foreign buyer in many pieces under 10,000 XTS over 34 days."
+  },
+  {
+   "seed": 304,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays a project bill of about 464,300 XTS in 4 stage payments."
+  },
+  {
+   "seed": 304,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays an ordinary bill of about 308,152 XTS in 9 monthly instalments."
+  },
+  {
+   "seed": 305,
+   "id": "F1-scheme-1",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Lockwood Industries Ltd owns 30% of Grove Golden Plumbing Ltd and sells it services, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 305,
+   "id": "F1-scheme-2",
+   "family": "F1",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R2"
+   ],
+   "note": "Norcross Textiles Co owns 40% of Maple Blue Construction Enterprises and sells it goods, but the CIT return names no foreign related party."
+  },
+  {
+   "seed": 305,
+   "id": "F1-lookalike-1",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Marsden Textiles Co owns 75% of Lagoon Prime Plumbing and sells it goods and services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 305,
+   "id": "F1-lookalike-2",
+   "family": "F1",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Ingram Machinery Inc owns 60% of Hazel Timber Enterprises through a local holding firm and sells it services at ordinary prices, declared as related on the CIT return."
+  },
+  {
+   "seed": 305,
+   "id": "F2-scheme-1",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person directs one and owns the other of 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 305,
+   "id": "F2-scheme-2",
+   "family": "F2",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R4"
+   ],
+   "note": "One person owns 2 firms that trade with each other, and no return declares the other firm as related."
+  },
+  {
+   "seed": 305,
+   "id": "F2-lookalike-1",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person owns 2 firms that never trade with each other; nothing needs declaring."
+  },
+  {
+   "seed": 305,
+   "id": "F2-lookalike-2",
+   "family": "F2",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "One person directs 2 firms that never trade with each other; nothing needs declaring."
+  },
+  {
+   "seed": 305,
+   "id": "F3-scheme-1",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 firms pay royalty to Baxter Consulting Group, reported only as an ordinary payee, though the firms share an owner and Baxter Consulting Group sends much of the money back as a loan."
+  },
+  {
+   "seed": 305,
+   "id": "F3-scheme-2",
+   "family": "F3",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "caught",
+   "checks": [
+    "R1"
+   ],
+   "note": "5 firms pay management fee to Yardley Components GmbH, reported only as an ordinary payee, though Yardley Components GmbH holds registered stakes in each payer."
+  },
+  {
+   "seed": 305,
+   "id": "F3-lookalike-1",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay consulting to Baxter Supply Ltd; Baxter Supply Ltd is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 305,
+   "id": "F3-lookalike-2",
+   "family": "F3",
+   "role": "lookalike",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "5 firms pay royalty to Norcross Textiles Inc; Norcross Textiles Inc is an unrelated foreign service provider paid at normal rates."
+  },
+  {
+   "seed": 305,
+   "id": "F4-scheme-1",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 firms that share one address written different ways trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 305,
+   "id": "F4-scheme-2",
+   "family": "F4",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 firms that share one bank account trade with each other, and none declares the connection."
+  },
+  {
+   "seed": 305,
+   "id": "F4-lookalike-1",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 unrelated firms that use their clearing agent's address trade with each other in the ordinary way."
+  },
+  {
+   "seed": 305,
+   "id": "F4-lookalike-2",
+   "family": "F4",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "2 unrelated firms that are tenants of Norvale Business Park trade with each other in the ordinary way."
+  },
+  {
+   "seed": 305,
+   "id": "F5-scheme-1",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 5,
+   "outcome": "missed",
+   "checks": [],
+   "note": "About 88,527 XTS goes round a ring of 5 firms 3 times and returns to where it started, each hop split into smaller payments days apart."
+  },
+  {
+   "seed": 305,
+   "id": "F5-scheme-2",
+   "family": "F5",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "About 84,982 XTS goes round a ring of 4 firms 3 times and returns to where it started, coming back into a second account of the first firm."
+  },
+  {
+   "seed": 305,
+   "id": "F5-lookalike-1",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 3 firms and leave it (to an outside supplier); nothing comes back."
+  },
+  {
+   "seed": 305,
+   "id": "F5-lookalike-2",
+   "family": "F5",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Payments pass along a supply chain of 4 firms and leave it (to a foreign supplier); nothing comes back."
+  },
+  {
+   "seed": 305,
+   "id": "F6-scheme-1",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Money from Hollis Components Inc, Everly Foods Inc leaves for Everly Textiles SA, Marsden Machinery SA within days through 1 local firm(s) that keep about 16,833 XTS and do little else."
+  },
+  {
+   "seed": 305,
+   "id": "F6-scheme-2",
+   "family": "F6",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R7"
+   ],
+   "note": "Money from Ollerton Textiles SA leaves for Baxter Trading Ltd, Prescott Foods Group within days through 1 local firm(s) that keep about 27,977 XTS and do little else."
+  },
+  {
+   "seed": 305,
+   "id": "F6-lookalike-1",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A freight forwarder receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 305,
+   "id": "F6-lookalike-2",
+   "family": "F6",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A buying agent receives customers' money from abroad and passes it on to suppliers abroad, keeping a normal commission and trading otherwise as usual."
+  },
+  {
+   "seed": 305,
+   "id": "F7-scheme-1",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "Pebble Packaging (Pty) Ltd stopped filing in 4/2025 owing tax, and Lagoon Twin Packaging Holdings, with the same premises, carries on its business."
+  },
+  {
+   "seed": 305,
+   "id": "F7-scheme-2",
+   "family": "F7",
+   "role": "scheme",
+   "firms": 2,
+   "outcome": "caught",
+   "checks": [
+    "R8"
+   ],
+   "note": "OAK TRANSPORT stopped filing in 3/2025 owing tax, and Grove First Transport Hodlings, with the same bank account, carries on its business."
+  },
+  {
+   "seed": 305,
+   "id": "F7-lookalike-1",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Harbor Blue Pharmacy Co closed in 6/2025 with its tax paid, and Saffron United Pharma, with a new owner at the same premises, started afterwards."
+  },
+  {
+   "seed": 305,
+   "id": "F7-lookalike-2",
+   "family": "F7",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Egret Royal Hotels Enterprises closed in 4/2025 with its tax paid, and Sable New Hotels, with the same director, started afterwards."
+  },
+  {
+   "seed": 305,
+   "id": "F8-scheme-1",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Nimbus Prime Fisheries Ltd declares imports from Prescott Textiles GmbH at about 57% of what it pays; the rest goes by a separate payment from a second account."
+  },
+  {
+   "seed": 305,
+   "id": "F8-scheme-2",
+   "family": "F8",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "caught",
+   "checks": [
+    "R9"
+   ],
+   "note": "Falcon Packaging Enterprises declares imports from Everly Trading Co at about 72% of what it pays; the rest goes by a separate payment to the supplier."
+  },
+  {
+   "seed": 305,
+   "id": "F8-lookalike-1",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Nectar Timber Ltd pays Norcross Software SA a little above the customs values because of separately invoiced freight."
+  },
+  {
+   "seed": 305,
+   "id": "F8-lookalike-2",
+   "family": "F8",
+   "role": "lookalike",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "Alder Royal Electrics (Pty) Ltd pays Garrick Components SA a little above the customs values because of bank charges and exchange rates."
+  },
+  {
+   "seed": 305,
+   "id": "F9-scheme-1",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 importers share a director and split each consignment between them: same goods from Everly Industries Group, same agent, same price, same days."
+  },
+  {
+   "seed": 305,
+   "id": "F9-scheme-2",
+   "family": "F9",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "touched",
+   "checks": [],
+   "note": "4 importers have their entries paid by one of them: same goods from Garrick Software Group, same agent, same price, same days."
+  },
+  {
+   "seed": 305,
+   "id": "F9-lookalike-1",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 3,
+   "outcome": "missed",
+   "checks": [],
+   "note": "3 unrelated customers of Dorrance Supply Group import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 305,
+   "id": "F9-lookalike-2",
+   "family": "F9",
+   "role": "lookalike",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "4 unrelated customers of Calloway Chemicals Group import the same goods through the same agent at its list price, each on its own dates."
+  },
+  {
+   "seed": 305,
+   "id": "F10-scheme-1",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 4,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 401,178 XTS is paid through several firms of one owner in many pieces under 10,000 XTS over 13 days."
+  },
+  {
+   "seed": 305,
+   "id": "F10-scheme-2",
+   "family": "F10",
+   "role": "scheme",
+   "firms": 1,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A sale of about 354,409 XTS is paid from a foreign buyer in many pieces under 10,000 XTS over 23 days."
+  },
+  {
+   "seed": 305,
+   "id": "F10-lookalike-1",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays an ordinary bill of about 399,388 XTS in 7 monthly instalments."
+  },
+  {
+   "seed": 305,
+   "id": "F10-lookalike-2",
+   "family": "F10",
+   "role": "lookalike",
+   "firms": 2,
+   "outcome": "missed",
+   "checks": [],
+   "note": "A customer pays a project bill of about 449,881 XTS in 3 stage payments."
+  }
+ ]
+}
