@@ -77,8 +77,9 @@ def tool_specs():
 
 
 def chat(messages, cfg, tools=None):
-    body = json.dumps({"model": cfg["model"], "messages": messages, "tools": tools or tool_specs(),
-                       "temperature": 0.1}).encode()
+    tools = tool_specs() if tools is None else tools     # [] = a plain answer, no tools offered
+    body = json.dumps({"model": cfg["model"], "messages": messages, "temperature": 0.1}
+                      | ({"tools": tools} if tools else {})).encode()
     req = urllib.request.Request(cfg["base"].rstrip("/") + "/chat/completions", data=body, method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['key']}"})
     with urllib.request.urlopen(req, timeout=CHAT_TIMEOUT_S) as r:
@@ -103,7 +104,7 @@ def ask_model(messages, cfg, tools=None):
     cfg['model'] always names the one that answered last, and cfg['tried'] lists the ones that did not."""
     while True:
         try:
-            return chat(messages, cfg, tools) if tools else chat(messages, cfg)
+            return chat(messages, cfg, tools) if tools is not None else chat(messages, cfg)
         except Exception as e:      # noqa: BLE001 - sorted by busy(): retry, or give up on this run
             why = busy(e)
             if why is None:

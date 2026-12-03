@@ -46,7 +46,15 @@ def checks_file(world):
     """The nine checks as written and the export's hits (members and value), for the page's own comparison."""
     files = [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]
     hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in world.cases.hits]
-    return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries(), "guess": guess_conf()}
+    return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries(), "guess": guess_conf(),
+            "explain": explain_conf()}
+
+
+def explain_conf():
+    """The explanations catalogue (tracelink/explanations.json: read queries, words, which apply) for the browser's
+    worker, so the static site tests the same explanations on its own in-memory copies (step 4zi)."""
+    from tracelink import explain as X
+    return {**X.CAT, "ratio": X.RATIO}
 
 
 def guess_conf():

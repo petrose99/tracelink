@@ -51,6 +51,12 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   to cases/ledger.jsonl and the guess is marked on the copy
   POST /api/case/<ref>/refresh {} "Get changes": the copy made again from the office store, its guesses kept
   GET /api/ledger                 the review ledger, every decision, oldest first
+  POST /api/case/<ref>/explanations {}
+                                  the agent names 3-5 lawful and unlawful explanations (agent/explain.py; scripted
+                                  with no model key); the server tests each on a throwaway in-memory copy of the case
+                                  copy (tracelink/explain.py): records for, records against, what is missing, what
+                                  the nine checks find there. No score, no ranking. The copies are gone afterwards
+  GET /api/case/<ref>/explanations   the last such run on this case (state "none" before one)
 
 Anything else under /api answers JSON (404, or 503 for saved views and export, which this server does not offer),
 and every other write is refused (405). The server listens on 127.0.0.1 only and answers only requests
@@ -83,6 +89,8 @@ from tracelink import office as O  # noqa: E402
 from tracelink.casecopy import CASES, Desk  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
+from tracelink import dump as Dump  # noqa: E402
+from agent import explain as EX  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
 DIST = ROOT / "web" / "dist"
@@ -130,6 +138,7 @@ class World:
         # Each case is worked in its own Relate file under cases/, copied out of the office store when the case opens.
         self.office_uri = office_uri
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits)
+        self.explained = {}
         self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
 
     def _read_office(self, fn):
@@ -240,6 +249,31 @@ class World:
         finally:
             self.agent_busy.release()
         return 200, {**self.guesses(ref)[1], "run": res}
+
+    def explanations(self, ref):
+        """GET /api/case/<ref>/explanations: the last run of the explanations on this case, if any."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        got = self.explained.get(ref)
+        return 200, got or {"ref": ref, "state": "none", "agent": A.describe()}
+
+    def explain(self, ref):
+        """POST /api/case/<ref>/explanations {}: name the explanations (agent or script) and test each one on its own
+        throwaway copy of the case copy (made now if there is none). Shares the agent's lock."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        if not self.agent_busy.acquire(timeout=1):
+            return 429, {"error": "The agent is working on another case. Try again in a moment."}
+        try:
+            self.copies.open(ref)
+            script = self.copies.run(ref, Dump.dump)
+            res = EX.run(script, ref)
+        finally:
+            self.agent_busy.release()
+        self.explained[ref] = {"ref": ref, "state": "done", **res}
+        return 200, self.explained[ref]
 
     def stamp(self):
         return {"mode": "demo", "world": WORLD}
@@ -460,6 +494,7 @@ def handler(world):
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
                             (r"/api/case/([^/]+)/copy", world.copy_status),
                             (r"/api/case/([^/]+)/guesses", world.guesses),
+                            (r"/api/case/([^/]+)/explanations", world.explanations),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
                             (r"/api/group/([^/]+)", world.group),
@@ -486,7 +521,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh|explanations)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -511,7 +546,7 @@ def handler(world):
                     return self.json(*world.decide(cm.group(1), body))
                 if cm:
                     fn = {"copy": world.copy_open, "seal": world.copy_seal, "guesses": world.propose,
-                          "refresh": world.refresh}[cm.group(2)]
+                          "refresh": world.refresh, "explanations": world.explain}[cm.group(2)]
                     return self.json(*fn(cm.group(1)))
                 if m:
                     q = body.get("question")

@@ -1,0 +1,361 @@
+{
+ "about": "Explanations of what the records show between a case firm ($x) and the other party ($o), lawful and unlawful, and the records that bear on each. Every evidence query only reads; each returns one row per record (id, and amount where there is one). The server (tracelink/explain.py) and the browser (web/src/relate/explain.ts) run the same queries on a throwaway copy per explanation. No explanation is scored or ranked: the page lists what supports, what contradicts and what is missing, and the officer weighs it. For a finding whose checks are about a party abroad (foreignFirst), the explanations are about that party.",
+ "evidence": {
+  "pay_xo": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})-[:HOLDS]->(:BankAccount)<-[:PAID_FROM]-(p:Payment)-[:PAID_TO]->(:BankAccount)<-[:HOLDS]-(o {id: $o}) RETURN DISTINCT p.id AS id, p.amount AS amount, p.remittanceInfo AS note"
+   ],
+   "say": "{n} {payments} from {x} to {o}, {amount} in all"
+  },
+  "pay_ox": {
+   "q": [
+    "MATCH (o {id: $o})-[:HOLDS]->(:BankAccount)<-[:PAID_FROM]-(p:Payment)-[:PAID_TO]->(:BankAccount)<-[:HOLDS]-(x:Taxpayer {id: $x}) RETURN DISTINCT p.id AS id, p.amount AS amount, p.remittanceInfo AS note"
+   ],
+   "say": "{n} {payments} from {o} to {x}, {amount} in all"
+  },
+  "shared_person": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})<-[r1:DIRECTS|OWNS]-(p:Person)-[r2:DIRECTS|OWNS]->(o {id: $o}) UNWIND [r1.sourcePk, r2.sourcePk] AS id RETURN DISTINCT id"
+   ],
+   "say": "The company register names one person at both {x} and {o}"
+  },
+  "name_slip": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})<-[r1:DIRECTS|OWNS]-(:Person)-[:SAME_NAME]-(:Person)-[r2:DIRECTS|OWNS]->(o {id: $o}) UNWIND [r1.sourcePk, r2.sourcePk] AS id RETURN DISTINCT id"
+   ],
+   "say": "The register names people at {x} and {o} whose names are one letter apart (one person entered twice, or namesakes)"
+  },
+  "shared_place": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})-[r1:LOCATED_AT|HOLDS]->(z)<-[r2:LOCATED_AT|HOLDS]-(o {id: $o}) WHERE z.knownShared IS NULL OR z.knownShared = false UNWIND [r1.sourcePk, r2.sourcePk] AS id RETURN DISTINCT id"
+   ],
+   "say": "{x} and {o} share an address or a bank account on the registers"
+  },
+  "own_place": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})-[r:LOCATED_AT|HOLDS]->(z) OPTIONAL MATCH (o:Taxpayer {id: $o})-[s:LOCATED_AT|HOLDS]->(z) WITH r, s WHERE s IS NULL RETURN DISTINCT r.sourcePk AS id",
+    "MATCH (o:Taxpayer {id: $o})-[r:LOCATED_AT|HOLDS]->(z) OPTIONAL MATCH (x:Taxpayer {id: $x})-[s:LOCATED_AT|HOLDS]->(z) WITH r, s WHERE s IS NULL RETURN DISTINCT r.sourcePk AS id"
+   ],
+   "say": "{x} and {o} each have an address or a bank account of their own"
+  },
+  "other_people": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})<-[r:DIRECTS|OWNS]-(p:Person) OPTIONAL MATCH (p)-[s:DIRECTS|OWNS]->(o:Taxpayer {id: $o}) WITH r, s WHERE s IS NULL RETURN DISTINCT r.sourcePk AS id",
+    "MATCH (o:Taxpayer {id: $o})<-[r:DIRECTS|OWNS]-(p:Person) OPTIONAL MATCH (p)-[s:DIRECTS|OWNS]->(x:Taxpayer {id: $x}) WITH r, s WHERE s IS NULL RETURN DISTINCT r.sourcePk AS id"
+   ],
+   "say": "{x} and {o} each have people on the company register the other does not"
+  },
+  "owner_row": {
+   "q": [
+    "MATCH (o {id: $o})-[r:OWNS]->(x:Taxpayer {id: $x}) RETURN DISTINCT r.sourcePk AS id"
+   ],
+   "say": "The company register records {o} as an owner of {x}"
+  },
+  "disclosed": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})-[:FILED]->(t:CitReturn)-[:DISCLOSES_RELATED]->(o {id: $o}) RETURN DISTINCT t.id AS id",
+    "MATCH (o:Taxpayer {id: $o})-[:FILED]->(t:CitReturn)-[:DISCLOSES_RELATED]->(x:Taxpayer {id: $x}) RETURN DISTINCT t.id AS id"
+   ],
+   "say": "{n} income tax {returns} {name} the two as related parties"
+  },
+  "cit_returns": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})-[:FILED]->(t:CitReturn) RETURN DISTINCT t.id AS id"
+   ],
+   "say": "{n} income tax {returns} of {x} on file"
+  },
+  "goods_ox": {
+   "q": [
+    "MATCH (d:Declaration)-[:SUPPLIED_BY]->(o {id: $o}), (d)-[:IMPORTED_BY]->(x:Taxpayer {id: $x}) RETURN DISTINCT d.id AS id, d.customsValue AS amount, d.hsCode AS hs, d.unitValue AS unit"
+   ],
+   "say": "{n} customs {entries} of goods from {o} to {x}, {amount} customs value"
+  },
+  "invoices_ox": {
+   "q": [
+    "MATCH (i:Invoice)-[:SUPPLIED_BY]->(o {id: $o}), (i)-[:BILLED_TO]->(x:Taxpayer {id: $x}) RETURN DISTINCT i.id AS id, i.amount AS amount"
+   ],
+   "say": "{n} {invoices} from {o} to {x}, {amount} in all"
+  },
+  "wht": {
+   "q": [
+    "MATCH (x:Taxpayer {id: $x})-[:FILED]->(t:WhtReturn)-[r:REPORTS_PAYEE]->(o {id: $o}) RETURN DISTINCT t.id AS id, r.amount AS amount"
+   ],
+   "say": "{x} reports {o} as a payee on {n} withholding {returns}"
+  },
+  "same_price_others": {
+   "q": [
+    "MATCH (d:Declaration)-[:SUPPLIED_BY]->(o {id: $o}), (d)-[:IMPORTED_BY]->(:Taxpayer {id: $x}), (d)-[:DECLARED_BY]->(ag) WITH collect(DISTINCT ag.id) AS ags, collect(DISTINCT {hs: d.hsCode, u: d.unitValue}) AS mine UNWIND mine AS m MATCH (e:Declaration)-[:SUPPLIED_BY]->(s {id: $o}), (e)-[:IMPORTED_BY]->(z:Taxpayer), (e)-[:DECLARED_BY]->(eg) WHERE e.hsCode = m.hs AND z.id <> $x AND NOT eg.id IN ags AND abs(e.unitValue - m.u) <= 0.05 * m.u RETURN DISTINCT e.id AS id"
+   ],
+   "say": "{n} customs {entries} of other importers, through other clearing agents, bring the same goods from {o} at the same unit value (within 5%): a price the supplier charges everyone"
+  },
+  "unpaid": {
+   "q": [
+    "MATCH (l:LedgerEntry)-[:CHARGED_TO]->(t:Taxpayer) WHERE (t.id = $x OR t.id = $o) AND l.assessed > coalesce(l.paid, 0) RETURN DISTINCT l.id AS id, l.assessed - coalesce(l.paid, 0) AS amount"
+   ],
+   "say": "{n} ledger {lines} of {x} or {o} with tax unpaid, {amount} in all"
+  },
+  "ledger_paid": {
+   "q": [
+    "MATCH (l:LedgerEntry)-[:CHARGED_TO]->(t:Taxpayer) WHERE (t.id = $x OR t.id = $o) AND l.assessed > 0 AND coalesce(l.paid, 0) >= l.assessed RETURN DISTINCT l.id AS id"
+   ],
+   "say": "{n} ledger {lines} of {x} or {o} paid in full"
+  }
+ },
+ "derived": {
+  "cit_silent": "cit_returns, when no return names the two as related (disclosed finds nothing)",
+  "loan_note": "the payments either way marked as a loan or finance",
+  "two_way": "payments both ways (pay_xo and pay_ox both found)",
+  "one_way": "payments one way only; its payments",
+  "overpaid": "pay_xo more than 1.2 x goods_ox (goods found); the payments and the customs entries",
+  "paid_matches": "pay_xo at most 1.2 x goods_ox and at least 0.8 x (goods found); the payments and the customs entries",
+  "paid_no_goods": "pay_xo found, goods_ox and invoices_ox not; the payments",
+  "wht_silent": "pay_xo found, wht not; the payments"
+ },
+ "say": {
+  "loan_note": "{n} {payments} between them marked as a loan or finance",
+  "two_way": "Money went both ways: {n} {payments} between them",
+  "one_way": "Money went one way only: {n} {payments}, none back in the window",
+  "overpaid": "{x} paid {o} {pay} for goods declared at {goods} at customs: {gap} more",
+  "paid_matches": "{x} paid {o} {pay} for goods declared at {goods} at customs, within a fifth",
+  "paid_no_goods": "{x} paid {o} {amount} and no customs entry or invoice shows goods from {o}",
+  "wht_silent": "{x} paid {o} {amount} and no withholding return of {x} reports {o} as a payee",
+  "cit_silent": "{n} income tax {returns} of {x} that {do} not name {o} as a related party"
+ },
+ "explanations": {
+  "same_owner": {
+   "for": "firm",
+   "lawful": false,
+   "title": "One owner behind both firms, not declared",
+   "guess": {
+    "kind": "link",
+    "type": "DIRECTS",
+    "a": "xPerson",
+    "b": "o",
+    "unless": "shared_person"
+   },
+   "supports": [
+    "shared_person",
+    "name_slip",
+    "shared_place",
+    "pay_xo",
+    "pay_ox"
+   ],
+   "contradicts": [
+    "disclosed"
+   ],
+   "missing": [
+    {
+     "text": "A register row naming one person at both firms",
+     "unless": [
+      "shared_person"
+     ]
+    }
+   ]
+  },
+  "declared": {
+   "for": "any",
+   "lawful": true,
+   "title": "Related, and declared on the income tax return",
+   "supports": [
+    "disclosed"
+   ],
+   "contradicts": [
+    "cit_silent"
+   ],
+   "missing": [
+    {
+     "text": "An income tax return of {x} for the window",
+     "unless": [
+      "cit_returns"
+     ]
+    }
+   ]
+  },
+  "arms_length": {
+   "for": "firm",
+   "lawful": true,
+   "title": "Ordinary trade between two unrelated firms",
+   "supports": [
+    "own_place",
+    "other_people"
+   ],
+   "contradicts": [
+    "shared_person",
+    "name_slip",
+    "shared_place"
+   ],
+   "missing": [
+    {
+     "text": "Invoices for the payments between the two firms (no record Tracelink holds)",
+     "unless": []
+    }
+   ]
+  },
+  "one_business": {
+   "for": "firm",
+   "lawful": false,
+   "title": "One business under two names",
+   "when": [
+    "shared_place",
+    "shared_person",
+    "name_slip"
+   ],
+   "guess": {
+    "kind": "same",
+    "a": "x",
+    "b": "o"
+   },
+   "supports": [
+    "shared_place",
+    "shared_person",
+    "name_slip"
+   ],
+   "contradicts": [
+    "own_place",
+    "other_people"
+   ],
+   "missing": []
+  },
+  "takeover": {
+   "for": "firm",
+   "lawful": false,
+   "title": "A new firm takes over and leaves the old one's tax unpaid",
+   "when": [
+    "unpaid"
+   ],
+   "supports": [
+    "unpaid",
+    "shared_person",
+    "shared_place"
+   ],
+   "contradicts": [],
+   "missing": [
+    {
+     "text": "Which firm the unpaid tax belongs to, and whether it was later paid or written off",
+     "unless": []
+    }
+   ]
+  },
+  "loan": {
+   "for": "firm",
+   "lawful": true,
+   "title": "A loan between the firms, and its repayment",
+   "when": [
+    "pay_xo",
+    "pay_ox"
+   ],
+   "supports": [
+    "loan_note",
+    "two_way"
+   ],
+   "contradicts": [
+    "one_way"
+   ],
+   "missing": [
+    {
+     "text": "A loan agreement (no record Tracelink holds)",
+     "unless": []
+    }
+   ]
+  },
+  "foreign_owner": {
+   "for": "foreign",
+   "lawful": false,
+   "title": "Owned from abroad, dealings not declared",
+   "guess": {
+    "kind": "link",
+    "type": "OWNS",
+    "a": "o",
+    "b": "x",
+    "unless": "owner_row"
+   },
+   "supports": [
+    "owner_row",
+    "pay_xo",
+    "goods_ox"
+   ],
+   "contradicts": [
+    "disclosed"
+   ],
+   "missing": [
+    {
+     "text": "A register row showing {o} owns part of {x}",
+     "unless": [
+      "owner_row"
+     ]
+    }
+   ]
+  },
+  "money_out": {
+   "for": "foreign",
+   "lawful": false,
+   "title": "Money moved abroad beyond what the goods were worth",
+   "supports": [
+    "overpaid",
+    "paid_no_goods"
+   ],
+   "contradicts": [
+    "paid_matches",
+    "wht"
+   ],
+   "missing": []
+  },
+  "market_purchase": {
+   "for": "foreign",
+   "lawful": true,
+   "title": "Ordinary purchases at the supplier's price",
+   "supports": [
+    "paid_matches",
+    "same_price_others",
+    "invoices_ox"
+   ],
+   "contradicts": [
+    "overpaid",
+    "owner_row"
+   ],
+   "missing": []
+  },
+  "service_fees": {
+   "for": "foreign",
+   "lawful": true,
+   "title": "Fees for services, with tax withheld",
+   "supports": [
+    "wht"
+   ],
+   "contradicts": [
+    "wht_silent"
+   ],
+   "missing": [
+    {
+     "text": "A contract or invoices for the services (no record Tracelink holds)",
+     "unless": []
+    }
+   ]
+  }
+ },
+ "order": {
+  "firm": [
+   "same_owner",
+   "declared",
+   "arms_length",
+   "one_business",
+   "takeover",
+   "loan"
+  ],
+  "foreign": [
+   "foreign_owner",
+   "money_out",
+   "declared",
+   "market_purchase",
+   "service_fees"
+  ]
+ },
+ "most": 5,
+ "foreignFirst": [
+  "R1",
+  "R2",
+  "R3",
+  "R7",
+  "R9"
+ ]
+}
