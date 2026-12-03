@@ -20,6 +20,8 @@ export interface GuessConf {
   script: { by: string; cases: Record<string, ScriptStep[]> };
   whatIf: string;                                     // checks/whatif.cypher: which findings a guess adds and takes away
   whatIfWrite: string;                                // checks/findings.py SIDES: both sides as Finding nodes
+  ruledOut: string;                                   // review/ruled-out.cypher: has an officer ruled this guess out?
+  carry: string;                                      // review/carry.cypher: rejections into the copy, as links
 }
 export interface Finding { check: string; title: string; members: string[]; names: string[] }
 export interface WhatIf { added: Finding[]; gone: Finding[]; caseFirm: { before: number; after: number }; ms: number }
@@ -30,7 +32,7 @@ export interface Guess {
 }
 
 export class Refused extends Error {}
-/** The review ledger's rule (relate/review.ts): the officer's refusal text when this guess was ruled out, else null. */
+/** The rejection rule (relate/review.ts ruledOut on the copy): the officer's refusal text when this guess was ruled out, else null. */
 export type RuledOut = ((kind: string, type: string | null, a: string, b: string) => string | null) | null;
 
 const TYPE = /^[A-Z][A-Z_]{0,40}$/;

@@ -7,7 +7,8 @@
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
  *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh"|
  *                     "explanations"|"explain"|"writing", args, base}
- * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in.
+ * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in,
+ * and they are carried into the case copy as NOT_SAME / NOT_LINKED links before the agent proposes.
  *
  * A case copy (casecopy.ts) is an in-memory Relate graph of its own in this worker, kept until the page is closed.
  * Messages out: {id, status, body}
@@ -122,8 +123,8 @@ function guessList(r: Ready, ref: string, run?: Record<string, unknown>): X.Answ
   return [200, { ref, copy: state, guesses, records, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
 }
 
-const ruledOut = (rejected: RV.LedgerEntry[]): GS.RuledOut => (kind, type, a, b) => {
-  const e = RV.rejection(rejected, kind, type, a, b);
+const ruledOut = (exec: X.Exec, conf: GS.GuessConf): GS.RuledOut => (kind, type, a, b) => {
+  const e = RV.ruledOut(exec, conf.ruledOut, kind, type, a, b);
   return e ? RV.refusal(e) : null;
 };
 
@@ -143,6 +144,7 @@ function decide(r: Ready, ref: string, body: Record<string, unknown>): X.Answer 
   if (changed.length) return [409, { error: "records changed since the copy", changed, note: "The decision waits. Get changes, look at the records again, then decide." }];
   const e = RV.entry(ref, g, body.decision as "accept" | "reject", ok.reason, ok.officer, office);
   RV.mark(copyExec(c), g.guessId, e.decision, e.reason, e.officer, e.at);
+  if (r.guessConf) RV.carry(copyExec(c), r.guessConf.carry, [e]);    // a rejection is also a link in this copy
   const [, list] = guessList(r, ref);
   return [200, { ...list, decided: e, ruling: e.decision === "reject" ? RV.ruling(e) : null }];
 }
@@ -169,10 +171,11 @@ function propose(r: Ready, ref: string, rejected: RV.LedgerEntry[] = []): X.Answ
   if (!r.copies.has(ref)) { const [st, body] = copyOpen(r, ref); if (st !== 200) return [st, body]; }
   const c = r.copies.get(ref)!;
   const t0 = performance.now();
+  RV.carry(copyExec(c), r.guessConf.carry, rejected);     // the officers' rejections become links in the copy
   const plan = r.guessConf.script.cases[ref] ?? [];
   const made: string[] = [], refused: Record<string, unknown>[] = [];
   for (const step of plan) {
-    try { made.push(GS.propose(copyExec(c), c.part, r.files, r.guessConf, ref, r.guessConf.script.by, step, scratch, ruledOut(rejected)).guessId); }
+    try { made.push(GS.propose(copyExec(c), c.part, r.files, r.guessConf, ref, r.guessConf.script.by, step, scratch, ruledOut(copyExec(c), r.guessConf)).guessId); }
     catch (e) {
       if (!(e instanceof GS.Refused)) throw e;
       refused.push({ kind: step.tool === "propose_link" ? "link" : "same", type: step.args.type ?? null, a: step.args.a, b: step.args.b, error: e.message });

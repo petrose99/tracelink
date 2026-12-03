@@ -8,8 +8,11 @@ Decisions go to an append-only review ledger, `cases/ledger.jsonl`, one JSON lin
 guess, the records it rests on with their versions, the decision and the reason. Lines are only ever added.
 
 A rejection is a fact about two records ("NV-T-047 is not NV-T-048", "NV-P-047 does not direct NV-T-052"), never a
-flag on a person. It carries to every later case: `rejection()` finds it by the two records' lasting keys and
-`guesses.check_guess` refuses the guess in code with the officer's own reason. No prompt line does this.
+flag on a person, and it is kept in Relate as a link between them: (a)-[:NOT_SAME]->(b) or (a)-[:NOT_LINKED {type}]->(b),
+with who, when, the case and the reason on the link (step 4zt part 3). The office's review file, cases/review.rl, holds
+every rejection (`ReviewGraph`, one thread owns it); `carry()` copies them into a case copy, and
+`guesses.check_guess` asks the copy with review/ruled-out.cypher before a guess is stored: a row means the guess is
+refused in code with the officer's own reason. No prompt line does this. cases/ledger.jsonl stays as the audit log.
 
 Before a decision is written, the cited records are read again from the office store. If one changed or is gone
 since the copy was made, the decision waits: the page says "records changed since the copy" and offers "Get changes"
@@ -21,6 +24,11 @@ import hashlib
 import json
 import pathlib
 import threading
+from concurrent.futures import ThreadPoolExecutor
+
+import relate
+
+from checks.findings import text as cypher_text
 
 from world.generate import DERIVE
 
@@ -202,13 +210,89 @@ class Ledger:
         return entry
 
 
-def rejection(rejected, kind, type_, a, b):
-    """The officer's rejection of this same guess (on any case), or None."""
-    k = pair(kind, type_, a, b)
-    for e in reversed(list(rejected or [])):
-        if e.get("decision") == "reject" and pair(e["kind"], e.get("type"), e["a"], e["b"]) == k:
-            return e
-    return None
+# ---------- rejections as links in Relate (step 4zt part 3) ----------
+
+HERE = pathlib.Path(__file__).resolve().parent.parent / "review"
+RULED_OUT = HERE / "ruled-out.cypher"      # the propose tools' block, run on the case copy
+CARRY = HERE / "carry.cypher"              # rejections into a case copy, between its own records
+RULE_OUT = HERE / "rule-out.cypher"        # a rejection into the office's review file
+REJECTIONS = HERE / "rejections.cypher"    # every rejection in the review file, oldest first
+
+
+def carry_rows(rejected):
+    """The rejections among ledger lines (or review-file rows) as the rows the write queries take, in their order."""
+    out = []
+    for e in rejected or []:
+        if e.get("decision", "reject") != "reject":
+            continue
+        out.append({"kind": e["kind"], "type": e.get("type") if e["kind"] == "link" else None, "a": e["a"],
+                    "b": e["b"], "case": e.get("case"), "at": e.get("at") or "", "reason": e.get("reason"),
+                    "officer": e.get("officer"), "guessId": e.get("guessId") or f"{e.get('case')}:{e['a']}:{e['b']}",
+                    "seq": e.get("seq", len(out))})
+    return out
+
+
+def carry(db, rejected):
+    """Copy the rejections into a case copy, as links between its records (both ends must be in the copy)."""
+    rows = carry_rows(rejected)
+    if rows:
+        db.execute(cypher_text(CARRY), {"rows": rows})
+        db.flush()
+    return len(rows)
+
+
+def ruled_out(db, kind, type_, a, b):
+    """The officer's rejection of this same guess, read from the links in the case copy, or None."""
+    got = _rows(db, cypher_text(RULED_OUT), {"kind": kind, "type": type_ if kind == "link" else None, "a": a, "b": b})
+    return got[0] if got else None
+
+
+class ReviewGraph:
+    """cases/review.rl: every officer rejection, on any case, as a NOT_SAME or NOT_LINKED link between two records
+    kept by id. One thread owns the file (Relate allows one writer). It is made again from the ledger when the two
+    disagree (the ledger is the audit log; a missing or older review file is rebuilt when first opened). Opened on
+    first use, so a server that never decides or proposes (the static-site build) leaves the file alone."""
+
+    def __init__(self, path, ledger):
+        self.path, self.ledger = pathlib.Path(path), ledger
+        self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-review")
+        self._db = None
+
+    @property
+    def db(self):       # only ever called on the review thread
+        if self._db is None:
+            self._db = self._open()
+        return self._db
+
+    def _open(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        db = relate.connect(str(self.path))
+        want = carry_rows(self.ledger.rejections())
+        have = _rows(db, "MATCH ()-[r:NOT_SAME|NOT_LINKED]->() RETURN count(r) AS n")[0]["n"]
+        if have != len(want):
+            db.execute("MATCH (n) DETACH DELETE n")
+            if want:
+                db.execute(cypher_text(RULE_OUT), {"rows": want})
+            db.flush()
+        return db
+
+    def add(self, entry):
+        """Write one rejection (a ledger line) into the review file."""
+        def go():
+            n = _rows(self.db, "MATCH ()-[r:NOT_SAME|NOT_LINKED]->() RETURN count(r) AS n")[0]["n"]
+            self.db.execute(cypher_text(RULE_OUT), {"rows": [{**carry_rows([entry])[0], "seq": n}]})
+            self.db.flush()
+        if entry.get("decision") == "reject":
+            self.pool.submit(go).result()
+
+    def rejections(self):
+        return self.pool.submit(lambda: _rows(self.db, cypher_text(REJECTIONS))).result()
+
+    def close(self):
+        if self._db is not None:
+            self.pool.submit(self._db.close).result()
+            self._db = None
+        self.pool.shutdown()
 
 
 def refusal(e):

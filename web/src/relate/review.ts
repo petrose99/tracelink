@@ -1,7 +1,8 @@
 /**
  * The officer decides on the agent's guesses, in the browser: the same rules and words as tracelink/review.py.
  * "Why not" lines (what in the copy argues against a guess), the record cards the officer opens, record versions,
- * and the rejection rule: a guess an officer ruled out, on any case, is refused with the officer's reason.
+ * and the rejection rule: a guess an officer ruled out, on any case, is refused with the officer's reason. Rejections are
+ * NOT_SAME / NOT_LINKED links carried into the case copy; review/ruled-out.cypher finds them (same files as the server).
  * On the static site the review ledger lives in this browser's local storage (data.ts), not in cases/ledger.jsonl.
  *
  * No imports on purpose (types only): Node runs it with --experimental-strip-types for the parity test.
@@ -128,9 +129,6 @@ export function versions(exec: Exec, refs: string[], derived: string[]): Record<
   return Object.fromEntries(ids.map((i) => [i, got[i] ? fnv(canon(got[i])) : null]));
 }
 
-const pairKey = (kind: string, type: string | null, a: string, b: string) =>
-  kind === "same" ? ["same", "", ...[a, b].sort()].join("|") : ["link", type ?? "", a, b].join("|");
-
 /** A rejection in words, as a fact about two records. */
 export function ruling(e: Pick<LedgerEntry, "kind" | "type" | "a" | "b">): string {
   if (e.kind === "same") return `${e.a} is not ${e.b}`;
@@ -138,13 +136,35 @@ export function ruling(e: Pick<LedgerEntry, "kind" | "type" | "a" | "b">): strin
   return `${e.a} ${verb} ${e.b}`;
 }
 
-export function rejection(rejected: LedgerEntry[], kind: string, type: string | null, a: string, b: string): LedgerEntry | null {
-  const k = pairKey(kind, type, a, b);
-  for (const e of [...(rejected ?? [])].reverse()) if (e.decision === "reject" && pairKey(e.kind, e.type, e.a, e.b) === k) return e;
-  return null;
+/** A rejection as the copy holds it: a NOT_SAME / NOT_LINKED link between two records (step 4zt part 3). */
+export type Rejection = Pick<LedgerEntry, "case" | "at" | "reason" | "kind" | "type" | "a" | "b">;
+
+/** The rejections among ledger lines as the rows review/carry.cypher takes (tracelink/review.py carry_rows). */
+export function carryRows(rejected: Partial<LedgerEntry>[]): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  for (const e of rejected ?? []) {
+    if ((e.decision ?? "reject") !== "reject" || !e.kind || !e.a || !e.b) continue;
+    out.push({ kind: e.kind, type: e.kind === "link" ? e.type ?? null : null, a: e.a, b: e.b, case: e.case ?? null,
+               at: e.at ?? "", reason: e.reason ?? null, officer: e.officer ?? null,
+               guessId: e.guessId || `${e.case}:${e.a}:${e.b}`, seq: out.length });
+  }
+  return out;
 }
 
-export function refusal(e: LedgerEntry): string {
+/** Carry the officers' rejections into a case copy as links between its records (review/carry.cypher). */
+export function carry(exec: Exec, query: string, rejected: Partial<LedgerEntry>[]): number {
+  const r = carryRows(rejected);
+  if (r.length) rows(exec, query, { rows: r });
+  return r.length;
+}
+
+/** The officer's rejection of this same guess, read from the links in the copy (review/ruled-out.cypher), or null. */
+export function ruledOut(exec: Exec, query: string, kind: string, type: string | null, a: string, b: string): Rejection | null {
+  const got = rows(exec, query, { kind, type: kind === "link" ? type : null, a, b });
+  return got.length ? (got[0] as unknown as Rejection) : null;
+}
+
+export function refusal(e: Rejection): string {
   return `an officer ruled this out on case ${e.case} (${e.at.slice(0, 10)}): ${ruling(e)}. Their reason: ${e.reason}`;
 }
 

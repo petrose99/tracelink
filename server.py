@@ -46,7 +46,9 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   would find if it were true, worked out by this server, never by the agent
   POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
                                   there is no model key); a sealed copy takes none (409); a guess an officer
-                                  rejected (on any case) is refused in code with the officer's reason
+                                  rejected (on any case) is refused in code with the officer's reason: rejections
+                                  are NOT_SAME / NOT_LINKED links in cases/review.rl, carried into the copy, and
+                                  review/ruled-out.cypher finds them
   POST /api/case/<ref>/decide {guessId, decision: accept|reject, reason, seen: [ids], officer?}
                                   the officer's decision (tracelink/review.py): accept needs every cited record
                                   opened; the cited records are read again from the office store first, and if one
@@ -150,6 +152,8 @@ class World:
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits)
         self.explained = {}
         self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
+        # Every rejection, on any case, as a NOT_SAME / NOT_LINKED link in the office's review file (one writer thread).
+        self.review = Review.ReviewGraph(pathlib.Path(cases_dir) / "review.rl", self.ledger)
 
     def _read_office(self, fn):
         """fn(db, name) where the worklist came from: the office graph server over Bolt, else data/demo.rl."""
@@ -166,7 +170,19 @@ class World:
         return self._firm(ref) or (200, self.copies.status(ref))
 
     def copy_open(self, ref):
-        return self._firm(ref) or (200, self.copies.open(ref))
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        st = self.copies.open(ref)
+        self._carry(ref, st)
+        return 200, st
+
+    def _carry(self, ref, st):
+        """The officers' rejections go into the case copy with the case, as links between its records."""
+        if st and st.get("state") == "open":
+            rows = self.review.rejections()
+            if rows:
+                self.copies.run(ref, lambda db: Review.carry(db, rows))
 
     def copy_seal(self, ref):
         bad = self._firm(ref)
@@ -223,7 +239,12 @@ class World:
             return 409, {"error": "records changed since the copy", "changed": changed,
                          "note": "The decision waits. Get changes, look at the records again, then decide."}
         e = self.ledger.append(Review.entry(ref, g, body["decision"], reason, officer, office))
-        self.copies.run(ref, lambda db: Review.mark(db, gid, e["decision"], reason, officer, e["at"]))
+        self.review.add(e)
+
+        def mark(db):
+            Review.mark(db, gid, e["decision"], reason, officer, e["at"])
+            Review.carry(db, [e])      # a rejection is also a link in this copy (accept carries nothing)
+        self.copies.run(ref, mark)
         return 200, {**self.guesses(ref)[1], "decided": e, "ruling": Review.ruling(e) if e["decision"] == "reject"
                      else None}
 
@@ -236,6 +257,7 @@ class World:
             st = self.copies.refresh(ref)
         except ValueError as e:
             return 409, {"error": str(e)}
+        self._carry(ref, st)
         return (409, {"error": "this case has no copy yet"}) if st is None else (200, st)
 
     def ledger_all(self):
@@ -254,7 +276,7 @@ class World:
         try:
             self.copies.open(ref)
             t0 = time.perf_counter()
-            res = P.investigate(lambda fn: self.copies.run(ref, fn), ref, rejected=self.ledger.rejections())
+            res = P.investigate(lambda fn: self.copies.run(ref, fn), ref, rejected=self.review.rejections())
             res["seconds"] = round(time.perf_counter() - t0, 1)
         finally:
             self.agent_busy.release()

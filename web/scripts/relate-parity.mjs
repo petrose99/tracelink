@@ -60,9 +60,9 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       X.load(cx, part);
       const scratch = () => { const s = new RelateDb(); return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => s.free() }; };
       const made = [], refused = [];
+      RV.carry(cx, checks.guess.carry, args[2] ?? []);     // rejections as links in the copy (worker.ts propose)
+      const ruledOut = (k, t, a, b) => { const e = RV.ruledOut(cx, checks.guess.ruledOut, k, t, a, b); return e ? RV.refusal(e) : null; };
       for (const step of [...(checks.guess.script.cases[ref] ?? []), ...(args[1] ?? [])]) {
-        const rejected = args[2] ?? [];
-        const ruledOut = (k, t, a, b) => { const e = RV.rejection(rejected, k, t, a, b); return e ? RV.refusal(e) : null; };
         try { made.push(GS.propose(cx, part, checks.files, checks.guess, ref, checks.guess.script.by, step, scratch, ruledOut)); }
         catch (e) { if (e instanceof GS.Refused) refused.push(e.message); else throw e; }
       }

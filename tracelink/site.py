@@ -63,12 +63,14 @@ def guess_conf():
     so the browser stores and tests a guess the same way the server does."""
     from checks import findings as F
     from tracelink import guesses as GS
+    from tracelink import review as RV
     from world.generate import DERIVE
     script = json.loads((ROOT / "agent" / "offline_guesses.json").read_text())
     return {"derive": list(DERIVE.values()), "derivedTypes": list(DERIVE), "same": sorted(GS.SAME),
             "links": {t: [sorted(a), sorted(b)] for t, (a, b) in GS.LINKS.items()}, "reasonMax": GS.REASON_MAX,
             "script": {"by": script["by"], "cases": script["cases"]},
-            "whatIf": F.text(F.WHATIF), "whatIfWrite": F.SIDES.strip()}
+            "whatIf": F.text(F.WHATIF), "whatIfWrite": F.SIDES.strip(),
+            "ruledOut": F.text(RV.RULED_OUT), "carry": F.text(RV.CARRY)}
 
 
 def copy_queries():
