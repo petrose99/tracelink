@@ -21,7 +21,7 @@ const meta = await (await fetch(`${base}/data/meta.json`)).json();
 const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
-const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["graph-group", "#/graph?case=NV-T-043+NV-T-044&check=R3"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
 // 4ze: NV-T-048 after NV-T-047, so the officer's rejection on 047 is in the ledger when the agent is asked on 048.
 screens.sort((x, y) => (x[0] === "NV-T-048" ? 1 : 0) - (y[0] === "NV-T-048" ? 1 : 0));
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
@@ -71,6 +71,25 @@ for (const width of [1440, 390]) {
     if (hash.startsWith("#/case/") && info.proof > 0) {
       info.linked = await page.evaluate(() => document.querySelectorAll(".why-linked-list li").length);
       if (!info.linked) errs.push("case: no 'Why these firms are linked' lines");
+    }
+    // 4zk: a group case page (2 or more firms) has one drawing high on the page, with every member as this case; and the
+    // Graph page opened with a raw "+" in ?case= draws that group, not a default firm.
+    if ((hash.startsWith("#/case/") && name.includes("+")) || name === "graph-group") {
+      await page.waitForFunction(() => document.querySelectorAll("canvas").length > 0 && /This case/.test(document.body.textContent ?? ""), null, { timeout: 20000 }).catch(() => {});
+      const g = await page.evaluate(() => ({
+        sec: !!document.querySelector("section[aria-labelledby='gdraw-h']"),
+        canvas: document.querySelectorAll(".rel-graph canvas").length,
+        seeds: [...new Set((document.body.textContent ?? "").match(/This case(?:, the one asked)?: [^,.·]{1,40}/g) ?? [])].length,
+        asked: /the one asked/.test(document.body.textContent ?? ""),
+        aboveBrief: (() => { const a = document.querySelector("section[aria-labelledby='gdraw-h']"), b = document.querySelector("#brief-h, [aria-labelledby='brief-h']"); return !a || !b ? null : !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); })(),
+      }));
+      info.group = g;
+      const want = name === "graph-group" ? 2 : name.split("+").length;
+      if (name !== "graph-group" && !g.sec) errs.push("group: no 'The links as a drawing' card");
+      if (!g.canvas) errs.push("group: nothing drawn");
+      if (g.seeds < want) errs.push(`group: ${g.seeds} of ${want} member firms marked as this case`);
+      if (!g.asked) errs.push("group: the one asked is not named");
+      if (name !== "graph-group" && g.aboveBrief === false) errs.push("group: the drawing is not above the case brief");
     }
     // 4u: a bare #/graph opens on the worklist's top case two steps out, with a caption; pick a party in the table and
     // ask who else it deals with.
@@ -218,7 +237,7 @@ for (const width of [1440, 390]) {
       if (info.cypherStatus !== 200 || ans.rows?.length !== 1) errs.push(`graph-finding: answer ${info.cypherStatus}, ${ans.rows?.length} rows`);
       await page.waitForTimeout(1500);
     }
-    if (["worklist", "checks", "graph", "graph-starter", "graph-finding", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047", "NV-T-043"].includes(name))
+    if (["worklist", "checks", "graph", "graph-starter", "graph-finding", "graph-group", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047", "NV-T-043"].includes(name))
       await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
     const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
     bad += problems.length;

@@ -396,3 +396,58 @@ def release(seed, nodes, edges, units):
     out_edges.sort(key=lambda e: (FAMILY_POS[e["family"]], e["status"] != "record", e["key"]))
     return {"seed": seed, "nodes": out_nodes, "edges": out_edges, "steps": steps, "total": len(nodes) - 1,
             "capped": capped or len(nodes) > len(step_of)}
+
+
+def group_drawing(db, members, rels, fired_of, proof_ids=(), addressee=None):
+    """GET /api/case/<group key>/drawing: one drawing seeded on every member firm at once.
+
+    Each member's own drawing (`rels[tin]` its relationships answer), merged by dot key; every member is marked as this
+    case (`seed`), the addressee as the one asked (`asked`). Step 0 holds the members, the dots that link two or more of
+    them (a shared clearing agent, supplier, account, director; a member on another member's line) and the dots the
+    finding's proof records name; the rest of each member's neighbourhood follows one source family a step."""
+    parts = [(m, drawing(db, m, rels[m], fired_of)) for m in members]
+    parts = [(m, d) for m, d in parts if d]
+    if not parts:
+        return None
+    mkeys = {f"firm:{m}" for m, _ in parts}
+    nodes, edges, pair_lines = {}, {}, set()
+    for m, d in parts:
+        for n in d["nodes"]:
+            k = n["key"]
+            if k == f"firm:{m}" or k not in nodes:
+                nodes[k] = {x: v for x, v in n.items() if x != "step"}
+        for e in d["edges"]:
+            if e["key"] in edges:
+                continue
+            if e["from"] in mkeys and e["to"] in mkeys:     # a check's own line, drawn once per pair, not both ways
+                pair = (frozenset((e["from"], e["to"])), e["label"])
+                if pair in pair_lines:
+                    continue
+                pair_lines.add(pair)
+            edges[e["key"]] = {x: v for x, v in e.items() if x != "step"}
+    asked = f"firm:{addressee}" if f"firm:{addressee}" in mkeys else f"firm:{parts[0][0]}"
+    for k in mkeys:
+        nodes[k].update(seed=True, asked=k == asked, group=[], fired=False)
+
+    touch = {}
+    for e in edges.values():
+        for a, b in ((e["from"], e["to"]), (e["to"], e["from"])):
+            if a in mkeys:
+                touch.setdefault(b, set()).add(a)
+    proof = set(proof_ids)
+    near = {k for k, ms in touch.items() if k not in mkeys and len(ms) >= 2}
+    near |= {k for k in nodes if k.split(":", 1)[-1] in proof and k not in mkeys}
+    for e in edges.values():
+        if proof.intersection(e["records"]):
+            near |= {e["from"], e["to"]} - mkeys
+    # Proof records on the members' own lines (the declarations behind a shared clearing agent) come first in the list.
+    units = [(-1, 0, FAMILY_POS.get(nodes[k]["family"], 0), k, [k]) for k in sorted(mkeys - {asked})]
+    for k in sorted(near):
+        units.append((0, 0, FAMILY_POS.get(nodes[k]["family"] or "register", 0), k, [k]))
+    for k in sorted(set(nodes) - mkeys - near):
+        strength = sum(e["total"] or 0 for e in edges.values() if k in (e["from"], e["to"]))
+        units.append((1, -float(strength), FAMILY_POS.get(nodes[k]["family"] or "register", 0), k, [k]))
+    out = release(asked, nodes, edges, units)
+    out["members"] = sorted(mkeys, key=lambda k: (k != asked, k))
+    out["linking"] = sorted(near)
+    return out

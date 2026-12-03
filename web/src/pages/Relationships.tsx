@@ -12,6 +12,7 @@ import { CLOSED, expandNode, fromCypher, graphId, keyOfId, localNeighbours, open
 import { STARTERS, queryForExpand, queryForPath, queryForPick } from "../cypherTeach";
 import { lastingKey, outsideAt, PATH_MAX, shortestPath, timeline } from "../graphTools";
 import { nodeName } from "../relLayout";
+import { graphHref } from "../caseKey";
 import { GraphSearch } from "./GraphSearch";
 import { CypherTable, GraphCypher, type CypherHow } from "./GraphCypher";
 import { TimeStrip } from "./GraphTools";
@@ -125,6 +126,42 @@ function RelBody({ r }: { r: CaseRelationships }) {
   );
 }
 
+/** A group case's one drawing (4zk), high on its page: every member firm as this case, the one asked marked, and the
+ * parties and records that link them first. Compact; the side panel and the table wait behind "Explore the drawing". */
+export function GroupDrawingPanel({ groupKey }: { groupKey: string }) {
+  const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
+  useEffect(() => {
+    setD(null);
+    let live = true;
+    loadDrawing(groupKey).then((x) => live && setD(x));
+    return () => { live = false; };
+  }, [groupKey]);
+  const data = d?.state === "ok" ? d.data : null;
+  const linking = (data?.linking ?? []).map((k) => data!.nodes.find((n) => n.key === k)).filter((n): n is DrawNode => !!n);
+  const n = (data?.members ?? []).length;
+  const asked = data?.nodes.find((x) => x.asked)?.ref ?? "";
+  return (
+    <section className="card stack-sm" aria-labelledby="gdraw-h" aria-busy={d === null}>
+      <h2 id="gdraw-h">The links as a drawing</h2>
+      {d === null ? (
+        <p className="muted small" role="status">Drawing the firms of this case…</p>
+      ) : !data || data.nodes.length < 2 ? (
+        <p className="muted small">The drawing did not answer for this case{d.state === "error" ? ` (${d.message})` : ""}. The records are listed under each check below.</p>
+      ) : (
+        <>
+          <p className="small">
+            The {n} firms of this case{linking.length
+              ? <> and what links them: {linking.map((x, i) => <span key={x.key}>{i ? (i === linking.length - 1 ? " and " : ", ") : ""}<strong>{nodeName(x)}</strong></span>)}</>
+              : <>, and the lines between them</>}. The request goes to <span className="mono">{asked}</span>, marked “the one asked”. Every line carries its records; pick one to see them.{" "}
+            <a href={graphHref(groupKey)}>See this in the graph</a>
+          </p>
+          <DrawingBlock d={data} compact />
+        </>
+      )}
+    </section>
+  );
+}
+
 const PHONE = PHONE_MEDIA;
 
 /** keys: added to `extra` (or hidden); nodes: drawn from the API (default: keys); edges: lines from the API; unhid:
@@ -212,8 +249,11 @@ async function firstPicture(): Promise<[GraphAnswer<Drawing>, string | null]> {
   return [{ state: "ok", data: { ...d, total: d.edges.length } }, words];
 }
 
-function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null }: {
+export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null, compact = false }: {
   d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
+  /** A short drawing high on the case page (4zk): ~360 px, full width; the side panel and the table wait behind one
+   * "Explore the drawing" button (picking a dot opens the side panel by itself). */
+  compact?: boolean;
   /** One line saying what the opening drawing shows and why (the graph page's first picture). */
   caption?: string | null;
   /** Text to put in the Cypher box when the page opens (a finding's query from the case page). */
@@ -256,7 +296,8 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
   const loneId = useId();
   const [phone, setPhone] = useState(() => typeof matchMedia === "function" && matchMedia(PHONE).matches);
   // The table of the drawing's links under it, open by default (owner, 1 Dec): drawing first, then the table, on every width.
-  const [tableOpen, setTableOpen] = useState(true);
+  const [tableOpen, setTableOpen] = useState(!compact);
+  const [explore, setExplore] = useState(!compact);
   const [off, setOff] = useState<string[]>([]);   // link types switched off in the side panel (step 15)
   // Step 11 (research 86): the time strip, saved views, export and shortest path.
   const [replay, setReplay] = useState<Replay[]>([]);
@@ -468,7 +509,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
   const findPath = () => {
     if (!two) return;
     const [a, b] = two;
-    const words = (k: string) => { const n = byKey.get(k); return n ? (n.seed ? `${d.ref} (this case)` : nodeName(n)) : "?"; };
+    const words = (k: string) => { const n = byKey.get(k); return n ? (n.seed ? `${n.ref ?? d.ref} (this case)` : nodeName(n)) : "?"; };
     const p = shortestPath(nodes.filter((n) => !outSet.has(n.key)), edges, a, b, outSet);
     if (!p) { setNote(`No path within ${PATH_MAX} steps between ${words(a)} and ${words(b)} among the dots drawn${outside ? " in this time window" : ""}. A path never runs through a hub.`); return; }
     const byE = new Map(edges.map((e) => [e.key, e]));
@@ -494,14 +535,15 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
   );
   // The side panel's sources act on the one selected dot, or on the case's firm.
   const target = sel?.t === "node" ? byKey.get(sel.key) : d.nodes.find((n) => n.seed);
+  const side = explore || sel !== null;
   const drawing = showDrawing && (
-    <div className="rel-graph">
+    <div className={compact ? `rel-graph compact${side ? "" : " no-side"}` : "rel-graph"}>
       <div className="rel-scene">
         <RelDrawing d={d} part={part} sel={sel} onSelect={setSel} onExpand={expand} label={label} narrow={phone} styles={styles} mode={mode} grewFrom={grewFrom} out={outSet} handle={engine} place={place} />
         {!withCypher && <GraphSearch mode={d.mode} onPick={pick} />}
       </div>
       {phone && strip}
-      <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
+      {side && <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
         {sel ? (
           <SelDetail d={d} sel={sel} onSelect={setSel} me={d.ref} styles={styles} actions={{ expand, hide, canExpand: expandable, expandBy: expandWith, drawDealings }} />
         ) : (
@@ -512,7 +554,7 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
           </>
         )}
         <GraphPanel target={target} part={part} styles={styles} expandBy={expandWith} />
-      </aside>
+      </aside>}
     </div>
   );
   // One table: shown, or kept as a visually hidden copy for screen readers when closed, so its rows are never read twice.
@@ -520,7 +562,11 @@ function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0
   const offNote = showTable && off.length > 0 && (
     <p className="note-line">{off.length === 1 ? `The ${off[0]} lines are` : `Lines of ${off.length} link types are`} switched off in the side panel and left out of the table.</p>
   );
-  const toggle = (
+  const toggle = compact ? (
+    <button type="button" className="btn" aria-expanded={explore} onClick={() => { setExplore(!explore); setTableOpen(!explore); if (explore) setSel(null); }}>
+      {explore ? "Close the side panel and table" : "Explore the drawing"}
+    </button>
+  ) : (
     <button type="button" className="btn" aria-expanded={tableOpen} onClick={() => setTableOpen((o) => !o)}>
       {tableOpen ? "Hide the table" : "Show as a table"}
     </button>

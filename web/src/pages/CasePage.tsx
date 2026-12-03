@@ -5,7 +5,7 @@ import { FIRM_REF, loadCase, type CaseFile, type Hit, type HitCypher, type Meta,
 import { REL_STATUS, relNamesOf } from "./Worklist";
 import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
-import { RelationshipsPanel } from "./Relationships";
+import { GroupDrawingPanel, RelationshipsPanel } from "./Relationships";
 import { BriefPanel } from "./BriefPanel";
 import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
@@ -13,6 +13,7 @@ import { GuessesCard } from "./GuessesCard";
 import { ExplanationsCard } from "./ExplanationsCard";
 import { ClaimPointCtx, useClaimPointState } from "../claimPoint";
 import { linkLines, recordName } from "../linkLines";
+import { graphHref } from "../caseKey";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -106,6 +107,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           <CaseCopyCard firm={briefFirm} names={relNames} />
         </aside>
         <div className="stack case-main">
+          {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} />}
           {isGroup && <MembersCard c={c} />}
           <BriefPanel firm={briefFirm} forGroup={isGroup} />
           <GuessesCard firm={briefFirm} />
@@ -164,7 +166,7 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
 function ShowCypher({ id, cy, caseRef }: { id: string; cy: HitCypher; caseRef: string }) {
   const params = Object.entries(cy.params)
     .map(([k, v]) => "$" + k + " = " + (typeof v === "string" ? `'${v}'` : v.toLocaleString("en"))).join(" · ");
-  const href = `#/graph?from=${encodeURIComponent(caseRef.split("+")[0])}&case=${encodeURIComponent(caseRef)}&check=${id}`;
+  const href = graphHref(caseRef, id);
   return (
     <details className="hit-more">
       <summary>Show the Cypher</summary>

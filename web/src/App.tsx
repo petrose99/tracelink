@@ -7,6 +7,7 @@ import { CasePage } from "./pages/CasePage";
 import { ChecksPage } from "./pages/ChecksPage";
 import { AboutPage } from "./pages/AboutPage";
 import { GraphExplorer } from "./pages/Relationships";
+import { CASE_KEY, caseQ } from "./caseKey";
 
 export type Route = { page: "worklist" | "case" | "checks" | "graph" | "about"; arg?: string; query: URLSearchParams };
 
@@ -120,10 +121,11 @@ export function App() {
                 double-click to open its links. {isStaticSite ? "Relate runs in your browser on a copy; nothing shared can change." : "Read-only: nothing here can change the store."}
               </p>
             </div>
-            <GraphExplorer seed={/^NV-T-\d+$/.test(route.query.get("from") ?? "") ? route.query.get("from")!
+            <GraphExplorer seed={CASE_KEY.test(caseQ(route.query, "from")) ? caseQ(route.query, "from")
+              : CASE_KEY.test(caseQ(route.query, "case")) ? caseQ(route.query, "case")
               : route.query.get("q") || route.query.get("case") ? "NV-T-047" : null}
-              finding={/^NV-T-\d+(\+NV-T-\d+)*$/.test(route.query.get("case") ?? "") && /^R[1-9]$/.test(route.query.get("check") ?? "")
-                ? { caseRef: route.query.get("case")!, check: route.query.get("check")! } : null}
+              finding={CASE_KEY.test(caseQ(route.query, "case")) && /^R[1-9]$/.test(route.query.get("check") ?? "")
+                ? { caseRef: caseQ(route.query, "case"), check: route.query.get("check")! } : null}
               starter={route.query.get("q") ? starterOf(route.query.get("q")) : null} />
           </section>
         ) : route.page === "about" ? (

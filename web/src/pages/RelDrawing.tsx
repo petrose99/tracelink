@@ -40,7 +40,7 @@ export const selEdges = (s: Sel): string[] => (!s ? [] : s.t === "edge" ? [s.key
 export function nodeText(n: DrawNode): string {
   const name = nodeName(n);
   const hub = hubCount(n);
-  if (n.seed) return `This case: ${name}`;
+  if (n.seed) return n.asked ? `This case, the one asked: ${name}` : `This case: ${name}`;
   if (n.kind === "firm" && n.ref && n.label) return `${n.ref} ${n.label}`;
   return hub ? `${name} · ${hub}` : name;
 }
@@ -52,7 +52,7 @@ const kindOfNode = (n: DrawNode) => (n.glabel ? kindWordOf(kindKey(n)) : kindWor
 function captionFor(n: DrawNode, by: CaptionKey): string {
   if (by === "kind") return n.seed ? "This case" : kindOfNode(n);
   if (by === "ref") return n.ref ?? nodeName(n);
-  return n.seed ? nodeName(n) : nodeText(n);
+  return n.seed ? (n.asked ? `${nodeName(n)} · the one asked` : nodeName(n)) : nodeText(n);
 }
 
 /** "Same bank account, from a record: Firm D" — what a line says in words (keyboard, screen readers, the detail). */
@@ -645,7 +645,7 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
       <section className="rel-detail stack-sm" aria-labelledby="rd-h" aria-live="polite">
         <Chip sw={swatchOf(styles, kindKey(n))}>{kindWordOf(kindKey(n))}</Chip>
         <h3 id="rd-h" className="h-small">
-          {n.seed ? <>{nodeName(n)} (this case)</> : n.kind === "firm" && isFirmRef(n.ref) && n.ref !== me
+          {n.seed ? <>{nodeName(n)} ({n.asked ? "this case, the one asked" : "this case"})</> : n.kind === "firm" && isFirmRef(n.ref) && n.ref !== me
             ? <><a href={`#/case/${n.ref}`}>{nodeName(n)}</a>{n.label && <> · <span className="mono">{n.ref}</span></>}</>
             : nodeName(n)}
         </h3>
@@ -801,7 +801,7 @@ function RelTableBody({ d, part, sel, onSelect, interactive }: {
   const name = (k: string) => {
     const n = byKey.get(k);
     if (!n) return "?";
-    if (n.seed) return "This case";
+    if (n.seed) return d.members?.length ? nodeText(n) : "This case";
     const about = n.kind === "firm" ? "" : n.hub ? "" : n.count === 0 ? ALONE[n.kind] ?? "" : "";
     return `${nodeText(n)}${about}`;
   };

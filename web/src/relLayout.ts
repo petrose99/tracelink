@@ -70,6 +70,9 @@ export function ringLayout(d: Drawing, shown: DrawNode[], edges: DrawEdge[]): Ma
   const pos = new Map<string, Placed>();
   const put = (k: string, r: number, a: number) => pos.set(k, { x: r * Math.cos(a), y: r * Math.sin(a), angle: a });
   pos.set(d.seed, { x: 0, y: 0, angle: 0 });
+  // A group case (4zk): the other members of the case sit close round the one asked, so what links them sits between.
+  const seeds = shown.filter((n) => n.seed && n.key !== d.seed);
+  seeds.forEach((n, i) => put(n.key, 0.7, (2 * Math.PI * (i + 0.5)) / seeds.length));
   const things = shown.filter((n) => !n.seed && n.kind !== "firm");
   const firms = shown.filter((n) => !n.seed && n.kind === "firm");
   const start = -Math.PI / 2;   // the first family at the top, clockwise on screen

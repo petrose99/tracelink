@@ -167,6 +167,8 @@ def test_site_builder_writes_everything_the_page_reads(tmp_path):
         assert (data / "cases" / f"{S.fname(r['ref'])}.json").exists()
     groups = json.loads((data / "api" / "groups.json").read_text())["groups"]
     assert groups and all((data / "api" / "group" / f"{S.fname(g['key'])}.json").exists() for g in groups)
+    multi = [g for g in groups if g["nMembers"] > 1]      # 4zk: a group case's one drawing, as the page asks for it
+    assert multi and all((data / "api" / "case" / S.fname(g["key"]) / "drawing.json").exists() for g in multi)
     brief = json.loads((data / "api" / "brief" / "NV-T-047.json").read_text())
     assert brief["mode"] == "offline" and brief["findings"] and brief["records"] and not brief.get("note")
     assert all(r in brief["records"] for f in brief["findings"] for r in f["refs"])

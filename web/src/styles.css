@@ -359,9 +359,14 @@ button.chip[aria-pressed="true"] { box-shadow: 0 0 0 3px rgba(253, 204, 89, .6);
 .swatches { display: grid; grid-template-columns: repeat(6, 28px); gap: 6px; }
 .swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid; cursor: pointer; padding: 0; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px #fff, 0 0 0 5px #2870c2; }
+/* 4zk: the short drawing high on a group case page; the side panel waits behind "Explore the drawing". */
+.rel-graph.compact .rel-canvas { height: 360px; }
+.rel-graph.compact .rel-inspector { max-height: 360px; }
+.rel-graph.no-side { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 760px) {
   .rel-graph { grid-template-columns: minmax(0, 1fr); }
-  .rel-canvas { height: min(70vh, 380px); }
+  .rel-canvas, .rel-graph.compact .rel-canvas { height: min(70vh, 340px); }
+  .rel-graph.compact .rel-inspector { max-height: none; }
   .rel-inspector { border-left: 0; border-top: 1px solid var(--line); max-height: none; }
 }
 .rel-detail { border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 12px; }

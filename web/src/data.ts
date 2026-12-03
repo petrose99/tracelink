@@ -115,7 +115,8 @@ export const CASE_REF = /^NV-T-\d+(?:\+NV-T-\d+)*$/;
 /** One firm's reference. */
 export const FIRM_REF = /^NV-T-\d+$/;
 /** What the case API takes. */
-const API_REF = /^NV-[A-Za-z0-9_.:-]{1,80}$/;
+/** A firm or record reference, or a group case key (member refs joined by +). */
+const API_REF = /^NV-[A-Za-z0-9_.:+-]{1,800}$/;
 
 /** Thrown when the export is not there: the app then says how to load it. */
 export class NoData extends Error {}
@@ -414,6 +415,8 @@ export interface DrawNode {
   count: number | null;
   group: string[];
   fired: boolean;
+  /** A group case's drawing: the member the information request goes to (4zk). */
+  asked?: boolean;
   country?: string;
   /** A graph node whose label the drawing has no kind for ("VatReturn"): drawn as its own kind, with its own colour. */
   glabel?: string;
@@ -459,6 +462,9 @@ export interface Drawing {
   steps: { step: number; family: string | null; label: string; nodes: number }[];
   total: number;
   capped: boolean;
+  /** A group case's drawing (4zk): every member's dot key (the one asked first) and the dots that link two or more. */
+  members?: string[];
+  linking?: string[];
   /** The graph's build stamp. */
   dataAsAt?: string | null;
   period?: string | null;

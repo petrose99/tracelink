@@ -118,6 +118,10 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
         code, body = world.group(g["key"])
         if code == 200:
             put(f"api/group/{fname(g['key'])}.json", {**world.stamp(), **body})
+        if len(g["members"]) > 1:      # a group case's one drawing (4zk); a one-firm case uses the firm's own
+            code, body = world.drawing(g["key"])
+            if code == 200:
+                put(f"api/case/{fname(g['key'])}/drawing.json", {**world.stamp(), **body})
 
     def offline(ref):
         b = A.offline(world.agent_graph, ref)

@@ -13,7 +13,8 @@ The case API answers in demo mode (one synthetic world, "norvale"):
   /api/health                     mode, the store's build stamp, its node and link counts, and how long the checks took
   /api/case/<ref>                 one firm: records by kind, checks that fired, direct neighbours
   /api/case/<ref>/relationships   its group cases with each check's proof records, and the data-gap list
-  /api/case/<ref>/drawing         the Relationships drawing: dots, lines with their records, steps of 25
+  /api/case/<ref>/drawing         the Relationships drawing: dots, lines with their records, steps of 25; for a
+                                  group key (refs joined by +) one drawing seeded on every member
   /api/case/<ref>/outcomes        always empty: this server keeps no outcomes ledger
   /api/groups                     every case in queue order, without proofs
   /api/group/<key>                one case (key = member refs joined by +) with proofs
@@ -312,11 +313,26 @@ class World:
         return self._firm(ref) or (200, self.cases.relationships(ref))
 
     def drawing(self, ref):
+        if "+" in ref:
+            return self.group_drawing(ref)
         bad = self._firm(ref)
         if bad:
             return bad
         d = self._memo(("drawing", ref), lambda: D.drawing(self.db, ref, self.cases.relationships(ref), self.fired_of))
         return 200, {"ref": ref, **d, "dataAsAt": self.loaded, "period": None}
+
+    def group_drawing(self, key):
+        """A group case's one drawing: every member firm as this case, what links them first (4zk)."""
+        if not CASE_REF.match(key):
+            return 400, {"error": "not a group key"}
+        g = self.cases.by_key.get(key)
+        if g is None:
+            return 404, {"error": "no such group case"}
+        proof = [x for h in g["hits"] for x in h["refs"]]
+        rels = {m: self.cases.relationships(m) for m in g["members"]}
+        d = self._memo(("drawing", key), lambda: D.group_drawing(self.db, g["members"], rels, self.fired_of, proof,
+                                                                  g["addressee"]))
+        return 200, {"ref": key, **d, "dataAsAt": self.loaded, "period": None}
 
     def outcomes(self, ref):
         if not CASE_REF.match(ref):
