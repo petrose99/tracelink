@@ -603,6 +603,16 @@ details .blind-notes { margin-top: 6px; }
 }
 
 /* 4y: point at a brief line, see its records. The line is the control; the drawing sits in the rail on wide screens. */
+.agent-steps { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.agent-step { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.agent-step-n { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 11.5px; display: grid; place-items: center; margin-top: 3px; color: var(--ink-2); }
+.agent-step-label { font-weight: 500; }
+.agent-step-meta { color: var(--muted); }
+.agent-step-said { display: block; color: var(--ink-2); }
+.agent-step .claim-point { margin-left: 0; }
+.agent-step.off { color: var(--faint); }
+.agent-step.off .agent-step-n { border-style: dashed; color: var(--faint); }
+.agent-step.off .agent-step-label { font-weight: 400; }
 .claim-point { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-left: 3px solid var(--line-strong); border-radius: 4px; padding: 2px 8px; margin-left: -11px; cursor: pointer; }
 .claim-point:hover, .claim-lit > .claim-point { background: var(--blue-wash); }
 .claim-point.on { border-left-color: var(--blue); background: var(--blue-wash); }

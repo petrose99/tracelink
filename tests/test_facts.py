@@ -170,10 +170,10 @@ def test_live_brief_drops_wrong_facts(g, monkeypatch):
         "may_say": [{"text": "A refund on 2024-01-01.", "refs": [P77]}],
         "ask": [{"question": "What did the 59,643 XTS payment buy?", "documents": ["invoice"], "refs": [P78]}]}
     monkeypatch.setattr(B, "config", lambda: {"key": "k", "base": "b", "model": "m", "queue": [], "tried": []})
-    monkeypatch.setattr(B, "chat", lambda messages, cfg: {"role": "assistant", "content": json.dumps(answer)})
+    monkeypatch.setattr(B, "chat", lambda messages, cfg, tools=None: {"role": "assistant", "content": json.dumps(answer)})
     b = B.brief(g, "NV-T-047")
     assert b["mode"] == "agent" and len(b["findings"]) == 1 and len(b["ask"]) == 1 and not b["may_say"]
-    assert b["checked"] == {"claims": 5, "facts": 7, "kept": 2}
+    assert b["checked"] == {"claims": 5, "facts": 7, "kept": 2, "fixed": 0}     # the one fix rewrote no line
     reasons = sorted(d["reason"] for d in b["dropped"])
     assert reasons == ["says 2024-01-01; the cited records are dated 2025-02-02",
                        "says 900,000 XTS; the records show 59,643 XTS",

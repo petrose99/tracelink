@@ -92,8 +92,8 @@ def test_firms_and_records_are_refused_with_a_reason(ex):
 
 
 @pytest.fixture(scope="module")
-def site():
-    srv, world = server.serve(STORE, 0, quiet=True)
+def site(tmp_path_factory):
+    srv, world = server.serve(STORE, 0, quiet=True, cases_dir=tmp_path_factory.mktemp("cases"))
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"

@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from agent.graph import TOOLS, Graph, call  # noqa: E402
 from agent.facts import check_lines, demonstration  # noqa: E402
 from agent.request import parts  # noqa: E402
+from agent import runtime as R  # noqa: E402
 
 MAX_TURNS = 14
 CHAT_TIMEOUT_S = 60
@@ -255,17 +256,220 @@ def offline(g, tin):
             "raisesQuestion": n > 0, "mode": "offline", "model": None, "tried": [], "steps": []}
 
 
-def brief(g, tin, question=None, log=None):
-    """The briefing on one taxpayer (and the officer's question, if any). It never raises for a model problem: a model
-    that is down, busy on every fallback, or answers something that is not the JSON asked for gives the offline
-    briefing with a `note` saying why."""
+# ---------- Brief me as a procedure (step 4zo): agent/procedures/brief.yaml walked by agent/runtime.py ----------
+
+DRAFT_SYSTEM = """You are a case agent at the Norvale Revenue Office. You write the case brief on one taxpayer for a tax
+officer, from the facts given below ONLY. They were read from the Relate graph by fixed queries: the firm's register
+entry, the relationship checks that fired on it (each with the records it rests on), the firms and people it is linked
+to, its money in and out, and a card for each record. You have no tools and must not ask for more.
+
+Rules:
+- Use only these facts. Never guess a number, a name or a link. Cite only record ids that appear in the facts.
+- A check hit is a reason to look, not proof of wrongdoing. Plain words for a busy officer. Amounts in XTS, rounded.
+- Each line lists its `facts` in structured form, so they can be checked against the records it cites:
+  {"kind": "amount", "xts": 278721} (a single record's amount, or the total of the cited records),
+  {"kind": "date", "date": "2025-06-10"}, {"kind": "paid", "from": "<payer id>", "to": "<payee id>"},
+  {"kind": "directs" or "owns", "who": "<person or party id>", "firm": "<taxpayer id>"},
+  {"kind": "count", "n": 6, "of": "payments"}. A line whose facts do not match its records is removed.
+
+Reply with JSON only, no prose around it. Three parts, and every line cites records:
+{"summary": "two sentences at most",
+ "raises_question": true or false,
+ "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."], "facts": [{"kind": "..."}]}],
+ "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"],
+              "facts": []}],
+ "ask": [{"question": "a question to put to the firm", "documents": ["a document to request"], "refs": ["id"],
+          "facts": []}]}
+`may_say` lines are possibilities, not findings. `raises_question` is true only when the records leave something the
+firm must explain; false when every link is declared or ordinary trade, and then `ask` may be empty."""
+
+FIX_SYSTEM = """You are a case agent at the Norvale Revenue Office. Some lines of your case brief failed the check
+against the records: each comes with the reason it failed. Rewrite each failed line so that it says only what its
+records show, citing only record ids that appear in the facts, with its structured `facts` corrected. If a line cannot
+be made true from these records, leave it out. Reply with JSON only:
+{"lines": [{"was": <number of the failed line>, "section": "findings" | "may_say" | "ask",
+            "text": "...", "question": "... (ask lines only)", "documents": ["... (ask lines only)"],
+            "refs": ["id"], "facts": [{"kind": "..."}]}]}"""
+
+FACTS_MAX = 14000          # characters of gathered facts the model sees
+GATHER_READS = [{"tool": "taxpayer"}, {"tool": "run_checks"}, {"tool": "money"}]   # what gather runs, for the page
+NO_MODEL = "no language model is set up"
+
+
+def gather(g, tin):
+    """The case's facts by fixed read-only queries, no model: register entry, checks that fired, links, money, and a
+    card per record. Returns (facts, ids read)."""
+    t = g.taxpayer(tin)
+    if "error" in t:
+        return {"firm": {"id": tin, "error": t["error"]}}, []
+    hits = g.run_checks(tin)
+    money = g.money(tin)
+    links = [{k: lk.get(k) for k in ("link", "other", "name", "via", "knownShared", "refs")} for lk in t["links"]]
+    hit_refs = [r for h in hits for r in h["refs"]]
+    other = [r for lk in t["links"] for r in lk.get("refs") or []] + [r["ref"] for r in t["roles"] if r.get("ref")] \
+        + [p for m in money for p in m.get("payments") or []]
+    ids = list(dict.fromkeys([*hit_refs, *other]))
+    cards = g.cards(ids)
+    tp = t["taxpayer"]
+    facts = {"firm": {"id": tin, "name": tp.get("label"), "sector": tp.get("sector"), "status": tp.get("status"),
+                      "addresses": t["addresses"], "accounts": t["accounts"], "counts": t["counts"]},
+             "checks": [{k: h.get(k) for k in ("check", "title", "why", "members", "value", "refs")} for h in hits],
+             "people": t["roles"], "links": links, "money": money, "records": cards}
+    return facts, [i for i in ids if i in cards] + [tin]
+
+
+def facts_text(facts):
+    """The gathered facts as the model sees them, cut to FACTS_MAX (record cards of the checks' records first)."""
+    text = json.dumps(facts, separators=(",", ":"), default=str)
+    if len(text) <= FACTS_MAX:
+        return text
+    keep = {r for h in facts.get("checks") or [] for r in h.get("refs") or []}
+    cut = {**facts, "records": {k: v for k, v in (facts.get("records") or {}).items() if k in keep}}
+    return json.dumps(cut, separators=(",", ":"), default=str)[:FACTS_MAX]
+
+
+def model_json(cfg, system, user):
+    """One model call, no tools. Any failure (down, busy on every fallback, refused, timed out, empty, not JSON) is a
+    StepFailed, so the procedure takes its way out."""
+    if not cfg:
+        raise R.StepFailed(NO_MODEL)
+    cfg["calls"] = cfg.get("calls", 0) + 1
+    try:
+        msg = ask_model([{"role": "system", "content": system}, {"role": "user", "content": user}], cfg, tools=[])
+    except ModelDown as e:
+        raise R.StepFailed(f"no model answered: {e}") from e
+    except urllib.error.HTTPError as e:
+        raise R.StepFailed(f"{cfg['model']} refused the request (HTTP {e.code})") from e
+    except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+        raise R.StepFailed(f"{cfg['model']} did not answer in time") from e
+    text = (msg or {}).get("content") or ""
+    if not text.strip():
+        raise R.StepFailed(f"{cfg['model']} gave an empty answer")
+    try:
+        out = parse_final(text)
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise R.StepFailed(f"{cfg['model']} did not answer in the form asked") from e
+    if not isinstance(out, dict):
+        raise R.StepFailed(f"{cfg['model']} did not answer in the form asked")
+    return out
+
+
+def cited(out):
+    return [str(r) for k in SECTIONS for x in out.get(k) or [] if isinstance(x, dict) for r in x.get("refs") or []]
+
+
+def handlers(g, tin, cfg):
+    """The procedure's steps for one firm. Each sees only the values the procedure file gives it."""
+    def gather_step(i):
+        facts, read = gather(g, i["firm"])
+        n = len(facts.get("checks") or [])
+        return {"facts": facts, "_read": read,
+                "_summary": f"{len(read)} records read; {n} check{'s' * (n != 1)} fired"}
+
+    def draft(i):
+        out = model_json(cfg, DRAFT_SYSTEM, f"Brief me on taxpayer {i['firm']}. The facts:\n{facts_text(i['facts'])}")
+        n = sum(len([x for x in out.get(k) or [] if isinstance(x, dict)]) for k in SECTIONS)
+        if not n:
+            raise R.StepFailed(f"{cfg['model']} wrote no lines")
+        return {"draft": out, "_read": cited(out), "_summary": f"{n} line{'s' * (n != 1)} drafted"}
+
+    def guard(i):
+        v = verify(g, i["draft"])
+        failed = v["dropped"]
+        if not v["findings"]:
+            verdict, why = "stop", "no line of the draft held up against its records"
+        else:
+            verdict, why = ("fix", None) if failed else ("passed", None)
+        c = v["checked"]
+        return {"checked": v, "failed": failed, "verdict": verdict, "failure": why,
+                "_read": [r for k in SECTIONS for x in v[k] for r in x["refs"]],
+                "_summary": f"{c['claims']} lines checked ({c['facts']} facts); {c['kept']} kept, "
+                            f"{len(failed)} failed"}
+
+    def fix(i):
+        bad = [{"was": n, "section": d["section"], **{k: d[k] for k in ("text", "question", "documents", "refs",
+                                                                         "facts") if k in d},
+                "failed because": d["reason"]} for n, d in enumerate(i["failed"], 1)]
+        out = model_json(cfg, FIX_SYSTEM, f"The facts:\n{facts_text(i['facts'])}\n\nThe failed lines:\n"
+                                          f"{json.dumps(bad, default=str)}")
+        lines = [x for x in out.get("lines") or [] if isinstance(x, dict) and x.get("section") in SECTIONS]
+        return {"fixed": lines, "_read": [str(r) for x in lines for r in x.get("refs") or []],
+                "_summary": f"{len(lines)} of {len(bad)} failed lines rewritten"}
+
+    def reguard(i):
+        lines = i["fixed"]
+        v = verify(g, {k: [x for x in lines if x["section"] == k] for k in SECTIONS})
+        kept = {k: v[k] for k in SECTIONS}
+        n_kept = sum(len(x) for x in kept.values())
+        was = {x.get("was") for k in SECTIONS for x in kept[k]}
+        checked = dict(i["checked"])
+        for k in SECTIONS:
+            checked[k] = [*checked[k], *[{kk: vv for kk, vv in x.items() if kk not in ("was", "section")}
+                                         for x in kept[k]]]
+        # a failed line that its fix replaced is no longer "removed"; one the fix left out or failed again stays
+        checked["dropped"] = [d for n, d in enumerate(i["failed"], 1) if n not in was] + v["dropped"]
+        c = i["checked"]["checked"]
+        checked["checked"] = {"claims": c["claims"] + len(lines), "facts": c["facts"] + v["checked"]["facts"],
+                              "kept": c["kept"] + n_kept, "fixed": n_kept}
+        passed = not v["dropped"]
+        return {"checked": checked, "verdict": "passed" if passed else "failed",
+                "failure": None if passed else "some lines still did not match their records after one fix",
+                "_read": [r for k in SECTIONS for x in kept[k] for r in x["refs"]],
+                "_summary": f"{len(lines)} fixed lines checked; {n_kept} kept, {len(v['dropped'])} failed again"}
+
+    def deliver(i):
+        out = i["checked"]
+        rq = out.get("raises_question")
+        b = {"summary": str(out.get("summary") or ""), "raisesQuestion": rq if isinstance(rq, bool) else None,
+             "findings": out["findings"], "may_say": out["may_say"], "ask": out["ask"], "dropped": out["dropped"],
+             "checked": out["checked"], "demo": out["demo"],
+             "next_steps": [str(x) for x in out.get("next_steps") or []],
+             "mode": "agent", "model": cfg["model"], "tried": cfg.get("tried", []), "steps": GATHER_READS}
+        return {"brief": b, "_read": cited(b), "_summary": f"{out['checked']['kept']} lines to the officer"}
+
+    def offline_step(i):
+        b = offline(g, i["firm"])
+        why = i["failure"]
+        if cfg and why and why != NO_MODEL:
+            b["note"] = f"The model's brief did not hold up ({why}), so this is the brief written from the nine checks."
+            b["tried"] = cfg.get("tried", [])
+        return {"brief": b, "_read": cited(b),
+                "_summary": "written from the checks" + (f": {why}" if why and why != NO_MODEL else "")}
+
+    return {"gather": gather_step, "draft": draft, "guard": guard, "fix": fix, "reguard": reguard,
+            "deliver": deliver, "offline": offline_step}
+
+
+def walk_brief(g, tin, cfg):
+    """Brief me as the procedure: returns the brief with `run` (this run's trace) and `procedure` (its outline)."""
+    proc = R.load("brief")
+    if cfg:
+        cfg.setdefault("calls", 0)
+    state, run = R.walk(proc, handlers(g, tin, cfg), {"firm": tin, "failure": None},
+                        model=lambda: cfg["model"] if cfg and cfg.get("calls") else None)
+    run["modelCalls"] = cfg.get("calls", 0) if cfg else 0
+    return {**state["brief"], "run": run, "procedure": R.outline(proc)}
+
+
+def brief(g, tin, question=None, log=None, keep=None):
+    """The briefing on one taxpayer (and the officer's question, if any). It never raises for a model problem.
+
+    Brief me (no question) walks the procedure agent/procedures/brief.yaml: fixed reads, one model call to draft, the
+    facts check, at most one fix, and the offline brief when the model fails (step 4zo); `keep(proc, run)` is called
+    with the run's trace so the server can keep it in the case copy. A question goes to the free tool-using agent
+    ("Ask the agent"); a model that is down, busy on every fallback, or answers something that is not the JSON asked
+    for gives the offline briefing with a `note` saying why."""
     cfg = config()
+    if not question:
+        b = walk_brief(g, tin, cfg)
+        if keep:
+            keep(R.load("brief"), b["run"])
+        return b
     if not cfg:
         b = offline(g, tin)
-        if question:
-            b["note"] = "Questions need a language model (set LLM_API_KEY, see README). This is the offline briefing."
+        b["note"] = "Questions need a language model (set LLM_API_KEY, see README). This is the offline briefing."
         return b
-    user = f"Brief me on taxpayer {tin}." + (f" The officer asks: {question}" if question else "")
+    user = f"Brief me on taxpayer {tin}. The officer asks: {question}"
     try:
         return llm_run(g, user, cfg, log)
     except ModelDown as e:

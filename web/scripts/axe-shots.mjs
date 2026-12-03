@@ -205,6 +205,32 @@ for (const width of [1440, 390]) {
           || !chk.gone[0].includes("PAY-99999") || !chk.gone[1].includes("says "))
         errs.push(`sources: expected only the two demonstrations removed, got ${JSON.stringify(chk.gone)}`);
       if (!/claims? checked against the records/.test(chk.facts)) errs.push(`facts: no "claims checked" heading (${chk.facts})`);
+      // 4zo: "How the agent worked" is closed at first, lists the steps this run took (the rest greyed), and picking a
+      // step lights the records it read in the drawing (at 390: lists them). Left open for axe and the screenshot.
+      const box = page.locator("details.agent-steps-box");
+      if (!(await box.count())) errs.push("agent steps: no 'How the agent worked'");
+      else {
+        if (await box.evaluate((d) => d.open)) errs.push("agent steps: open before it was asked for");
+        await box.locator("summary").click();
+        const steps = await page.evaluate(() => ({
+          taken: document.querySelectorAll(".agent-step:not(.off)").length, off: document.querySelectorAll(".agent-step.off").length,
+          words: document.querySelector("details.agent-steps-box")?.textContent ?? "",
+        }));
+        info.agentSteps = { taken: steps.taken, notTaken: steps.off, runs: b.run?.steps?.map((s) => s.step) };
+        if (!b.run || steps.taken < 2 || steps.taken + steps.off !== (b.procedure?.steps ?? []).filter((s) => s.kind !== "router").length)
+          errs.push(`agent steps: ${steps.taken} taken + ${steps.off} not taken`);
+        if (/procedure|cursor|StepRun|router/i.test(steps.words)) errs.push("agent steps: jargon on screen");
+        const first = box.locator(".agent-step .claim-point").first();
+        if (await first.count()) {
+          await first.click();
+          const lit = await page.evaluate(() => ({
+            dots: document.querySelectorAll(".brief-map [role=option][aria-selected=true]").length,
+            list: document.querySelectorAll(".agent-step .claim-recs").length,
+          }));
+          info.agentSteps.lit = lit;
+          if (!lit.dots && !lit.list) errs.push("agent steps: picking a step lit nothing");
+        } else errs.push("agent steps: no step to pick");
+      }
       // 4zq: with a brief out the nudge is gone and the letter offers the brief's questions, ticked; unticking one removes it.
       const draftBtn = page.locator(".next-step button", { hasText: "Draft information request" });
       if (await draftBtn.count()) {

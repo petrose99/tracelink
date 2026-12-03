@@ -43,6 +43,7 @@ import relate
 from checks import run as checks
 from tracelink import dump as D
 from tracelink import office as O
+from agent import trace as T
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CASES = ROOT / "cases"
@@ -337,6 +338,7 @@ class Desk:
                 raise ValueError("this case copy is sealed")
             kept = pool.submit(lambda: [dict(r["g"]) for r in cc.open().execute(
                 "MATCH (g:Guess) RETURN properties(g) AS g")]).result()
+            runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
             script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
             pool.submit(cc.write, script, info).result()
 
@@ -344,6 +346,8 @@ class Desk:
                 db = cc.open()
                 for g in kept:
                     db.execute("CREATE (x:Guess) SET x = $g", {"g": g})
+                for r in runs:
+                    T.write_run(db, T.R.load(r["procedure"]), r, case=r.get("case"))
                 db.flush()
             pool.submit(put_back).result()
             chk = pool.submit(cc.check, self.hits).result()

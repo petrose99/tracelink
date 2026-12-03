@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
 import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord,
-  type BriefSection, type SourceCheck } from "../data";
+  type BriefRunStep, type BriefSection, type SourceCheck } from "../data";
 
 const TOOL_WORDS: Record<string, string> = {
   schema: "what is in the graph", taxpayer: "the firm's register entry", money: "its bank payments",
@@ -181,6 +181,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       )}
 
       <FactCheck b={b} />
+      <AgentSteps b={b} />
       {b.next_steps.length > 0 && (
         <>
           <h3 className="h-small">Also worth checking</h3>
@@ -189,6 +190,104 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       )}
       <SourcesCheck b={b} />
     </div>
+  );
+}
+
+/** What a router's answer means, in plain words (agent/procedures/brief.yaml routes). */
+const ROUTE_WORDS: Record<string, string> = {
+  passed: "every line matched its records", fix: "some lines did not match their records, so they go back once to be fixed",
+  stop: "no line held up against its records", else: "some fixed lines still did not match their records",
+  "model failed": "the model gave no usable answer",
+};
+
+function took(ms: number): string {
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0)} s`;
+}
+
+/** The step's own one-line result, without the step name a failure moved on to. */
+function said(s: BriefRunStep): string {
+  if (s.summary.includes("no language model is set up")) return "No language model is set up here, so the model did not write a draft.";
+  const m = s.summary.match(/^no usable answer \((.*)\)/);
+  if (m) return `No usable answer: ${m[1]}.`;
+  return s.summary.charAt(0).toUpperCase() + s.summary.slice(1) + ".";
+}
+
+/** "How the agent worked" (4zo): Brief me walks the same short list of steps on every case. The list shows which steps
+ * this run took (with their time and how many records each read), greys the ones it did not need, and a step can be
+ * picked to light up the records it read in the case drawing (on a phone: to list them). */
+function AgentSteps({ b }: { b: Brief }) {
+  const cp = useClaimPoint();
+  if (!b.run || !b.procedure) return null;
+  const run = b.run;
+  const byStep = new Map(run.steps.map((s) => [s.step, s]));
+  const shown = b.procedure.steps.filter((s) => s.kind !== "router");
+  const order = b.procedure.steps.map((s) => s.name);
+  /** The router right after a step, if this run went through it: its decision in words. */
+  const then = (name: string, s: BriefRunStep): string | null => {
+    if (s.route) return ROUTE_WORDS[s.route.when] ?? null;
+    const nxt = order[order.indexOf(name) + 1];
+    const r = nxt ? byStep.get(nxt) : undefined;
+    return r?.route && b.procedure!.steps.find((x) => x.name === nxt)?.kind === "router" ? ROUTE_WORDS[r.route.when] ?? null : null;
+  };
+  const calls = run.modelCalls;
+  return (
+    <details className="how agent-steps-box">
+      <summary>How the agent worked <span className="muted">· {calls === 0 ? "no model call" : `${calls} model call${calls === 1 ? "" : "s"}`} · {took(run.ms)}</span></summary>
+      <p className="small">
+        Brief me runs the same steps on every case, and the model only writes from the records the first step read. Steps in
+        grey were not needed this time. This run is kept with the case{b.trace?.kept && b.trace.file ? <> (<span className="mono">{b.trace.file}</span>)</> : null}.
+        {cp ? (cp.wide ? " Pick a step to light up the records it read in the drawing." : " Pick a step to list the records it read.") : null}
+      </p>
+      {b.trace && !b.trace.kept && b.trace.why && <p className="small muted">Not kept: {b.trace.why}.</p>}
+      <ol className="agent-steps">
+        {shown.map((p, i) => {
+          const s = byStep.get(p.name);
+          const label = p.label ?? p.name;
+          if (s && s.summary.includes("no language model is set up")) {
+            return (
+              <li key={p.name} className="agent-step off">
+                <span className="agent-step-n" aria-hidden="true">{i + 1}</span>
+                <span><span className="agent-step-label">{label}</span> <span className="small"> · skipped: no language model here</span></span>
+              </li>
+            );
+          }
+          if (!s) {
+            return (
+              <li key={p.name} className="agent-step off">
+                <span className="agent-step-n" aria-hidden="true">{i + 1}</span>
+                <span><span className="agent-step-label">{label}</span> <span className="small"> · not needed this run</span></span>
+              </li>
+            );
+          }
+          const key = `step:${p.name}`;
+          const pressed = cp?.pinned?.key === key;
+          const reads = s.read.length;
+          const after = s.summary.includes("no language model is set up") ? null : then(p.name, s);
+          const body = (
+            <>
+              <span className="agent-step-label">{label}</span>
+              <span className="small agent-step-meta"> · {took(s.ms)}{reads ? ` · ${reads} record${reads === 1 ? "" : "s"}` : ""}</span>
+              <span className="small agent-step-said">{said(s)}{after ? ` Then: ${after}.` : ""}</span>
+            </>
+          );
+          return (
+            <li key={p.name} className={`agent-step${pressed ? " claim-lit" : ""}`}>
+              <span className="agent-step-n" aria-hidden="true">{i + 1}</span>
+              <div className="stack-sm">
+                {cp && reads > 0 ? (
+                  <button type="button" className={`claim-point${pressed ? " on" : ""}`} aria-pressed={pressed}
+                    title={cp.wide ? "Light up the records this step read in the drawing" : "List the records this step read"}
+                    onClick={() => { cp.setPinned(pressed ? null : { key, text: label, refs: s.read }); if (pressed) cp.setHover(null); }}>
+                    {body}
+                  </button>
+                ) : <div>{body}</div>}
+                {pressed && !cp?.wide && <ClaimRecords refs={s.read} records={b.records} step />}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </details>
   );
 }
 
@@ -382,10 +481,10 @@ function Finding({ pkey, text, refs, records, children }: { pkey: string; text: 
 }
 
 /** On a phone the drawing is small, so a pressed line lists the records it cites, in words. */
-function ClaimRecords({ refs, records }: { refs: string[]; records: Brief["records"] }) {
+function ClaimRecords({ refs, records, step }: { refs: string[]; records: Brief["records"]; step?: boolean }) {
   return (
-    <div className="claim-recs small" role="region" aria-label="The records this line cites">
-      <p className="muted">This line rests on {countKinds(refs.map((r) => records[r]?.kind).filter((k): k is string => !!k)) || `${refs.length} records`}:</p>
+    <div className="claim-recs small" role="region" aria-label={step ? "The records this step read" : "The records this line cites"}>
+      <p className="muted">{step ? "This step read" : "This line rests on"} {countKinds(refs.map((r) => records[r]?.kind).filter((k): k is string => !!k)) || `${refs.length} records`}:</p>
       <ul>
         {refs.map((r) => {
           const c = records[r];

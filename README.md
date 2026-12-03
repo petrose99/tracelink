@@ -214,12 +214,45 @@ worked examples where the checks are wrong.
    trade at market prices), labelled as possibilities, each citing the records that would bear it out or rule it out.
 3. **What to ask the firm**: the questions and the documents to request, ready to copy into an information request.
 
-With a model key, the live agent writes all three from its own Relate reads; without one, they come from the checks.
-Either way every line must cite records, and every cited id is looked up in Relate before the line is shown: a line
+With a model key, the agent writes all three; without one, they come from the checks. Either way every line must cite records, and every cited id is looked up in Relate before the line is shown: a line
 that cites no record, or any record that is not in the store, is removed with the reason (`agent/brief.py`, `verify`).
 "Check the brief's sources" on the page opens every cited record again (`GET /api/sources`, or Relate in the browser
 on the static site) and runs one labelled made-up claim, citing `PAY-99999`, through the same check, so the officer
 sees it removed: nothing reaches the request without a record.
+
+### Brief me follows the same steps every time, and each run is kept in the case's graph
+
+Brief me is not a free agent loop. It walks a short, fixed list of steps written down in
+[`agent/procedures/brief.yaml`](agent/procedures/brief.yaml), and a small runtime (`agent/runtime.py`) refuses any
+other move:
+
+1. **Read the case's records** with fixed read-only Cypher (no model): the register entry, the checks that fired and
+   their records, the linked parties, the money in and out.
+2. **Write the draft**: one model call, no tools, that sees only those records and must cite them.
+3. **Check every line against its records** (`verify` and `agent/facts.py`, as above).
+4. Every line held up → **hand the brief to the officer**. Some failed → **fix those lines once** (one more model call
+   on the failed lines only, with the reason each failed) and check them again; still failing → the brief written from
+   the checks. Nothing held up, or the model errored, timed out or answered empty → **the brief written from the
+   checks**, labelled as such.
+
+Each step gets only the values the file names for it, no step runs twice, so a brief costs one or two model calls.
+Every run is written into the case's own Relate copy (`cases/<ref>.rl`, never the office store) as a small graph:
+`(:AgentRun)-[:FIRST]->(:StepRun)-[:THEN]->(:StepRun)…`, each `(:StepRun)-[:OF_STEP]->(:Step)` of the
+`(:Procedure)`, and `(:StepRun)-[:READ]->(record)` for every record the step read or cited. No prompts, model text or
+keys are stored. Two plain Cypher files ask the trace questions: which run took which path
+([`run-path.cypher`](agent/procedures/run-path.cypher)) and which moves the steps allow that no run has taken yet
+([`untaken.cypher`](agent/procedures/untaken.cypher)); `python -m agent.trace cases/NV-T-047.rl` prints both. The
+seal of a case copy covers its runs too. On the case page, "How the agent worked" under the brief shows this run's
+steps with their time and how many records each read (steps not needed are greyed); pick a step and the records it
+read light up in the drawing. "Ask the agent" is still the free tool-using agent, for open questions.
+
+Measured with the live key on the demo world, one firm per check (`python -m agent.measure_procedure`,
+[results/brief-procedure.json](results/brief-procedure.json), 3 Dec): Gemma (`gemma-4-31b-it`) did not answer at all
+that day, so every brief came from the backup `gemini-3.5-flash-lite`. The steps: 9 of 9 briefs from the model, 2.2
+model calls per brief (one of them the refused Gemma try), median 30 s, 2 briefs needed their one fix and both fixes
+held up, 41 lines kept and none removed in the end. The old free loop on 7 of the same firms (the call budget ran out
+before the last 2): 5.0 calls per brief, median 27 s, one brief with no finding at all, 22 lines kept and 3 removed. Nine
+firms are a small sample; the times depend mostly on the model service.
 
 Point at a line of the brief (hover, tap, or Tab and Enter) and the records it cites light up in the case drawing beside
 the brief; everything else fades. A line about the payments between two firms lights those two firms and the payment

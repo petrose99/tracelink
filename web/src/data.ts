@@ -198,6 +198,14 @@ export interface Brief {
   mode: "agent" | "offline"; model: string | null; tried: { model: string; error: string }[];
   steps: { tool: string; args: Record<string, unknown> }[];
   note?: string; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
+  /** Brief me walks a fixed list of steps (agent/procedures/brief.yaml); `run` is this run, `procedure` the steps. */
+  run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string };
+}
+export interface BriefRunStep { step: string; kind: string; ms: number; read: string[]; summary: string; route?: { when: string; to: string } }
+export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; steps: BriefRunStep[] }
+export interface BriefProcedure {
+  name: string; version: number;
+  steps: { name: string; kind: "script" | "model" | "router" | "end"; label: string | null; does: string | null }[];
 }
 export type BriefResult = { ok: true; data: Brief } | { ok: false; message: string };
 

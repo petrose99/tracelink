@@ -1,0 +1,396 @@
+{
+ "what": "Brief me with the live model on the demo world: the procedure (agent/procedures/brief.yaml) vs the old free tool-using loop, one firm per check that fired",
+ "model": "gemma-4-31b-it",
+ "fallbacks": [
+  "gemini-3.5-flash-lite"
+ ],
+ "budget": 60,
+ "callsUsed": 55,
+ "at": "2026-12-03T17:58:00Z",
+ "procedure": {
+  "runs": 9,
+  "modelCalls": 20,
+  "callsPerBrief": 2.2,
+  "medianSeconds": 29.9,
+  "maxSeconds": 90.7,
+  "agentBriefs": 9,
+  "offlineOrError": 0,
+  "empty": 0,
+  "linesKept": 41,
+  "linesRemoved": 0
+ },
+ "oldLoop": {
+  "runs": 7,
+  "modelCalls": 35,
+  "callsPerBrief": 5.0,
+  "medianSeconds": 26.9,
+  "maxSeconds": 90.8,
+  "agentBriefs": 7,
+  "offlineOrError": 0,
+  "empty": 1,
+  "linesKept": 22,
+  "linesRemoved": 3
+ },
+ "skipped": [
+  {
+   "firm": "NV-T-063",
+   "how": "old loop"
+  },
+  {
+   "firm": "NV-T-067",
+   "how": "old loop"
+  }
+ ],
+ "runs": [
+  {
+   "firm": "NV-T-037",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 7.4,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R1"
+  },
+  {
+   "firm": "NV-T-041",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 24.9,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R2"
+  },
+  {
+   "firm": "NV-T-043",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 14.7,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R3"
+  },
+  {
+   "firm": "NV-T-047",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 8.6,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 5,
+   "empty": false,
+   "checked": 5,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R4"
+  },
+  {
+   "firm": "NV-T-051",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 30.5,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 5,
+   "empty": false,
+   "checked": 5,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R5"
+  },
+  {
+   "firm": "NV-T-055",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 68.9,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 5,
+   "empty": false,
+   "checked": 5,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R6"
+  },
+  {
+   "firm": "NV-T-061",
+   "how": "procedure",
+   "modelCalls": 3,
+   "seconds": 47.5,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 5,
+   "empty": false,
+   "checked": 6,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "fix",
+    "reguard",
+    "after_reguard",
+    "deliver"
+   ],
+   "fixed": 1,
+   "why": null,
+   "check": "R7"
+  },
+  {
+   "firm": "NV-T-063",
+   "how": "procedure",
+   "modelCalls": 2,
+   "seconds": 29.9,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "deliver"
+   ],
+   "fixed": 0,
+   "why": null,
+   "check": "R8"
+  },
+  {
+   "firm": "NV-T-067",
+   "how": "procedure",
+   "modelCalls": 3,
+   "seconds": 90.7,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 5,
+   "empty": false,
+   "checked": 6,
+   "removed": 0,
+   "path": [
+    "gather",
+    "draft",
+    "guard",
+    "after_guard",
+    "fix",
+    "reguard",
+    "after_reguard",
+    "deliver"
+   ],
+   "fixed": 1,
+   "why": null,
+   "check": "R9"
+  },
+  {
+   "firm": "NV-T-037",
+   "how": "old loop",
+   "modelCalls": 7,
+   "seconds": 82.0,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "toolCalls": 7,
+   "check": "R1"
+  },
+  {
+   "firm": "NV-T-041",
+   "how": "old loop",
+   "modelCalls": 4,
+   "seconds": 17.0,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "toolCalls": 4,
+   "check": "R2"
+  },
+  {
+   "firm": "NV-T-043",
+   "how": "old loop",
+   "modelCalls": 6,
+   "seconds": 90.8,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 1,
+   "empty": true,
+   "checked": 4,
+   "removed": 3,
+   "toolCalls": 7,
+   "check": "R3"
+  },
+  {
+   "firm": "NV-T-047",
+   "how": "old loop",
+   "modelCalls": 4,
+   "seconds": 11.0,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 3,
+   "empty": false,
+   "checked": 3,
+   "removed": 0,
+   "toolCalls": 3,
+   "check": "R4"
+  },
+  {
+   "firm": "NV-T-051",
+   "how": "old loop",
+   "modelCalls": 5,
+   "seconds": 25.4,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 2,
+   "empty": false,
+   "checked": 2,
+   "removed": 0,
+   "toolCalls": 8,
+   "check": "R5"
+  },
+  {
+   "firm": "NV-T-055",
+   "how": "old loop",
+   "modelCalls": 4,
+   "seconds": 26.9,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "toolCalls": 6,
+   "check": "R6"
+  },
+  {
+   "firm": "NV-T-061",
+   "how": "old loop",
+   "modelCalls": 5,
+   "seconds": 28.4,
+   "outcome": "agent",
+   "model": "gemini-3.5-flash-lite",
+   "notAnswering": [
+    "gemma-4-31b-it"
+   ],
+   "lines": 4,
+   "empty": false,
+   "checked": 4,
+   "removed": 0,
+   "toolCalls": 8,
+   "check": "R7"
+  }
+ ]
+}

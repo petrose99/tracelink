@@ -23,7 +23,7 @@ from world.generate import build, write  # noqa: E402
 def site(tmp_path_factory):
     d = tmp_path_factory.mktemp("brief")
     write(build(7), d / "w.rl").close()
-    srv, world = server.serve(d / "w.rl", 0, quiet=True)
+    srv, world = server.serve(d / "w.rl", 0, quiet=True, cases_dir=d / "cases")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", world
     srv.shutdown()
@@ -61,7 +61,7 @@ def live(monkeypatch, models, answer):
     monkeypatch.setattr(B, "config", lambda: {"key": "k", "base": "b", "model": names[0], "queue": names[1:],
                                               "tried": []})
 
-    def fake_chat(messages, cfg):
+    def fake_chat(messages, cfg, tools=None):
         how = models[cfg["model"]]
         if how is not True:
             raise http_error(how)
@@ -128,7 +128,7 @@ def test_answer_that_is_not_json_gives_the_offline_brief(site, monkeypatch):
 def test_other_model_errors_are_not_retried(monkeypatch):
     calls = []
 
-    def fake_chat(messages, cfg):
+    def fake_chat(messages, cfg, tools=None):
         calls.append(cfg["model"])
         raise http_error(401)
     monkeypatch.setattr(B, "chat", fake_chat)

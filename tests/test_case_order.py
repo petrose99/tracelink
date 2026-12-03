@@ -81,8 +81,8 @@ def test_links_table_puts_the_checks_links_first_then_by_type():
 
 
 @pytest.fixture(scope="module")
-def site():
-    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True)
+def site(tmp_path_factory):
+    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True, cases_dir=tmp_path_factory.mktemp("cases"))
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"

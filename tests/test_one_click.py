@@ -30,8 +30,8 @@ def test_host_rules():
 
 
 @pytest.fixture(scope="module")
-def site():
-    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True, office_uri="off", allow_hosts={CS})
+def site(tmp_path_factory):
+    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True, cases_dir=tmp_path_factory.mktemp("cases"), office_uri="off", allow_hosts={CS})
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield srv.server_address[1]
     srv.shutdown()

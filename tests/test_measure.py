@@ -46,11 +46,13 @@ def test_pick_refuses_another_seed(g):
 
 
 def answer(question, wrong=False):
-    amount = "900,000" if wrong else "59,643"
+    # Brief me sends a draft with no line that holds up to the brief written from the checks (4zo), so every draft
+    # here keeps one right line; `wrong` adds a line with the wrong amount.
     return {"summary": "s", "raises_question": question, "findings": [
-        {"text": f"Elm Minerals paid Zephyr Pharma {amount} XTS.", "refs": [P78]},
+        {"text": "Elm Minerals paid Zephyr Pharma 59,643 XTS.", "refs": [P78]},
         {"text": "A payment that is not there.", "refs": ["PAY-99999"]},
-        {"text": "No record cited."}],
+        {"text": "No record cited."}] + ([{"text": "Elm Minerals paid Zephyr Pharma 900,000 XTS.", "refs": [P78]}]
+                                         if wrong else []),
         "may_say": [], "ask": []}
 
 
@@ -59,19 +61,22 @@ def test_counts_and_wrong_questions(g, monkeypatch):
     and one brief gives a wrong amount."""
     calls = {"n": 0}
 
-    def chat(messages, cfg):
+    def chat(messages, cfg, tools=None):
         calls["n"] += 1
+        if messages[0]["content"] == B.FIX_SYSTEM:      # Brief me's one fix (4zo): the model leaves the lines out
+            return {"role": "assistant", "content": json.dumps({"lines": []})}
         tin = messages[1]["content"].split("taxpayer ")[1].split(".")[0]
         a = answer(question=tin in ("NV-T-047", "NV-T-049"), wrong=tin == "NV-T-047")
         return {"role": "assistant", "content": json.dumps(a)}
 
     monkeypatch.setattr(B, "chat", chat)
+    monkeypatch.setattr(M.time, "sleep", lambda s: None)
     monkeypatch.setattr(M, "pick", lambda g, seed, n: [("NV-T-047", "case", "R4"), ("NV-T-049", "lookalike", "R4"),
                                                        ("NV-T-004", "ordinary", None)])
     res = M.measure(ROOT / "data" / "demo.rl", pause_s=0, log=lambda *a: None)
     s = res["summary"]
-    assert calls["n"] == 3 and s["answered"] == 3 and s["models"] == ["m1"]
-    assert s["claims"] == 9 and s["kept"] == 2
+    assert calls["n"] == 6 and s["answered"] == 3      # each brief: one draft, one fix of its failed lines and s["models"] == ["m1"]
+    assert s["claims"] == 10 and s["kept"] == 3
     assert s["dropped"] == {"unknownRecord": 3, "noRecord": 3, "wrongFact": 1}
     assert s["casesQuestioned"] == 1 and s["wronglyQuestioned"] == 1
     assert s["lookalike"]["raisedQuestion"] == 1 and s["ordinary"]["raisedQuestion"] == 0
@@ -81,7 +86,7 @@ def test_counts_and_wrong_questions(g, monkeypatch):
 
 
 def test_offline_fallback_is_retried_then_not_counted(g, monkeypatch):
-    def down(messages, cfg):
+    def down(messages, cfg, tools=None):
         raise B.ModelDown("m1: HTTP 503")
 
     monkeypatch.setattr(B, "chat", down)

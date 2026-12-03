@@ -124,8 +124,9 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
                 put(f"api/case/{fname(g['key'])}/drawing.json", {**world.stamp(), **body})
 
     def offline(ref):
-        b = A.offline(world.agent_graph, ref)
+        b = A.walk_brief(world.agent_graph, ref, None)     # the procedure with no model: its offline route (4zo)
         refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
+        refs += [r for s in b["run"]["steps"] for r in s["read"]]
         return {"ref": ref, "name": world.cases.taxpayers[ref]["name"], "question": None, **b,
                 "records": world.agent_graph.cards(refs), "seconds": 0, "kept": False}
     for ref in firms:

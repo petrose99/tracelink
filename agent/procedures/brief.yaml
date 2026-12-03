@@ -1,0 +1,89 @@
+# Brief me, as a fixed list of steps the agent walks (step 4zo).
+#
+# The runtime (agent/runtime.py) reads this file and walks it from the first step, in file order. A router picks the
+# next step from one value the step before it set; nothing else can jump. A step runs at most once per run, so there
+# is at most one fix. Each step gets only the values it lists under `inputs` and may set only those under `outputs`.
+# Kinds: script (no model), model (one model call; an error, a timeout or an empty answer goes to `on_error`),
+# router (picks the next step), end (the run's answer).
+#
+# Every run is kept in the case's own copy (cases/<ref>.rl) as a small graph: which steps it took, how long each one
+# took, and which records each step read. See agent/trace.py and agent/procedures/*.cypher.
+#
+# This file is read by a small loader (agent/runtime.py load()): mappings, lists, [a, b] lists and plain words only.
+
+procedure: brief
+version: 1
+title: Brief me
+says: Read the case's records with fixed queries, have the model draft the brief from them, check every line against its records, fix the failed lines once, and fall back to the brief written from the checks when the model fails.
+
+steps:
+  - name: gather
+    kind: script
+    label: Read the case's records
+    does: Fixed read-only queries, no model - the firm's register entry, the checks that fired and their records, the linked parties, the money in and out.
+    inputs: [firm]
+    outputs: [facts]
+
+  - name: draft
+    kind: model
+    label: Write the draft
+    does: One model call. The model sees only the gathered facts and writes the three parts, every line citing records.
+    inputs: [firm, facts]
+    outputs: [draft]
+    on_error: offline
+
+  - name: guard
+    kind: script
+    label: Check every line against its records
+    does: Every cited record must be in the store, and every amount, date, payer and register link must match it (agent/facts.py).
+    inputs: [draft]
+    outputs: [checked, failed, verdict, failure]
+
+  - name: after_guard
+    kind: router
+    on: verdict
+    routes:
+      - when: passed
+        to: deliver
+      - when: fix
+        to: fix
+      - when: stop
+        to: offline
+
+  - name: fix
+    kind: model
+    label: Fix the lines that failed
+    does: One model call on the failed lines only, with the reason each one failed and the gathered facts.
+    inputs: [facts, failed]
+    outputs: [fixed]
+    on_error: offline
+
+  - name: reguard
+    kind: script
+    label: Check the fixed lines
+    does: The same check as before, on the fixed lines.
+    inputs: [checked, failed, fixed]
+    outputs: [checked, verdict, failure]
+
+  - name: after_reguard
+    kind: router
+    on: verdict
+    routes:
+      - when: passed
+        to: deliver
+      - when: else
+        to: offline
+
+  - name: deliver
+    kind: end
+    label: Hand the brief to the officer
+    does: The checked brief, with the lines the check removed listed and why.
+    inputs: [firm, checked]
+    outputs: [brief]
+
+  - name: offline
+    kind: end
+    label: Use the brief written from the checks
+    does: When the model fails or its lines do not hold up, the brief written from the nine checks, labelled as such.
+    inputs: [firm, failure]
+    outputs: [brief]

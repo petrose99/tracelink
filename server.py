@@ -89,6 +89,7 @@ sys.path.insert(0, str(ROOT))
 import relate  # noqa: E402
 
 from agent import brief as A  # noqa: E402
+from agent import trace as T  # noqa: E402
 from agent import propose as P  # noqa: E402
 from agent.graph import SOURCES_MAX, Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
@@ -412,15 +413,30 @@ class World:
                 t0 = time.perf_counter()
                 b = A.brief(self.agent_graph, ref, question)
                 refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
+                refs += [r for s in (b.get("run") or {}).get("steps", []) for r in s["read"]]
                 return {"ref": ref, "name": self.cases.taxpayers[ref]["name"], "question": question, **b,
                         "records": self.agent_graph.cards(refs),
                         "seconds": round(time.perf_counter() - t0, 1)}
             out = self.agent_pool.submit(run).result()
         finally:
             self.agent_busy.release()
+        if out.get("run"):
+            out["trace"] = self.keep_run(ref, out["run"])
         if not question and not out.get("note"):
             self.briefs[key] = out
         return 200, {**out, "kept": False}
+
+    def keep_run(self, ref, run):
+        """Keep a Brief me run's trace in the case copy (made now if there is none), never in the office store.
+        Says where it went, or why it was not kept (a sealed copy takes nothing more)."""
+        try:
+            if self.copies.status(ref)["state"] == "sealed":
+                return {"kept": False, "why": "the case copy is sealed, so this run was not added to it"}
+            self.copies.open(ref)
+            links = self.copies.run(ref, lambda db: T.write_run(db, T.R.load("brief"), run, case=ref))
+        except Exception as e:      # noqa: BLE001 - the brief stands even if its trace could not be kept
+            return {"kept": False, "why": f"the run could not be kept ({type(e).__name__})"}
+        return {"kept": True, "file": self.copies.shown(ref), "readLinks": links}
 
     def sources(self, qs):
         """GET /api/sources?ids=a,b,c: each id opened in the store (found or not, and what it is), with the time taken."""

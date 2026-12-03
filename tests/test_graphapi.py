@@ -26,7 +26,7 @@ def site(tmp_path_factory):
     d = tmp_path_factory.mktemp("graph")
     w = build(7)
     write(w, d / "w.rl").close()
-    srv, world = server.serve(d / "w.rl", 0, quiet=True)
+    srv, world = server.serve(d / "w.rl", 0, quiet=True, cases_dir=d / "cases")
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", w.planted, d / "w.rl"
     srv.shutdown()

@@ -88,7 +88,7 @@ def test_verify_is_strict_in_every_part(g):
 def test_live_answer_in_three_parts_is_checked(g, monkeypatch):
     real = next(h for h in g.run_checks("NV-T-047"))["refs"]
     monkeypatch.setattr(B, "config", lambda: {"key": "k", "base": "b", "model": "m", "queue": [], "tried": []})
-    monkeypatch.setattr(B, "chat", lambda messages, cfg: {"role": "assistant", "content": json.dumps({
+    monkeypatch.setattr(B, "chat", lambda messages, cfg, tools=None: {"role": "assistant", "content": json.dumps({
         "summary": "s", "findings": [{"text": "f", "refs": real}],
         "may_say": [{"text": "a declared group", "refs": real[:2]}, {"text": "a loan", "refs": ["LOAN-1"]}],
         "ask": [{"question": "why?", "documents": ["contracts"], "refs": real[2:]}]})})
@@ -107,8 +107,8 @@ def test_request_text(g):
 
 
 @pytest.fixture(scope="module")
-def site():
-    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True)
+def site(tmp_path_factory):
+    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True, cases_dir=tmp_path_factory.mktemp("cases"))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}", world
     srv.shutdown()

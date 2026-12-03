@@ -28,7 +28,7 @@ def test_scripted_agent(g, monkeypatch):
     tin = next(h for h in g.hits() if h["check"] == "R4")["members"][0]
     seen = []
 
-    def fake_chat(messages, cfg):
+    def fake_chat(messages, cfg, tools=None):
         n = sum(m["role"] == "assistant" for m in messages)
         if n == 0:
             return {"role": "assistant", "content": None,
