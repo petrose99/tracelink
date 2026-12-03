@@ -895,3 +895,43 @@ export async function refreshCopy(ref: string): Promise<{ ok: true } | { ok: fal
   const b = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
   return res?.ok ? { ok: true } : { ok: false, message: b?.error ?? "The server did not answer." };
 }
+
+// ---------- several explanations, each tested on its own throwaway copy (tracelink/explain.py; relate/explain.ts) ----------
+
+export interface ExplLine { text: string; refs: string[]; evidence: string }
+export interface Explanation {
+  key: string; title: string; lawful: boolean; why?: string;
+  supports: ExplLine[]; contradicts: ExplLine[]; missing: string[]; dropped: { text: string; why: string }[];
+  facts: number | null;
+  guess: { guessId: string; kind: "link" | "same"; type: string | null; a: string; b: string } | null; inCopy: string[];
+  checks: { added: { check: string; title: string; members: string[] }[]; gone: { check: string; title: string; members: string[] }[]; found: number };
+  ms: number;
+}
+export interface CaseExplanations {
+  ref: string; state: "none" | "done"; inBrowser?: boolean; by?: string; note?: string;
+  subject?: { o: string; kind: "firm" | "foreign"; why: string; x: string; xName: string; oName: string } | null;
+  explanations?: Explanation[]; copies?: number; ms?: number; parallel?: number;
+  agent?: { live: boolean; model: string | null };
+}
+export type ExplainResult = { ok: true; data: CaseExplanations } | { ok: false; message: string };
+
+/** `GET|POST /api/case/<ref>/explanations`: the last test of the explanations, or (run) a new one. */
+export async function caseExplanations(ref: string, run = false): Promise<ExplainResult> {
+  if (!FIRM_REF.test(ref)) return { ok: false, message: "Explanations are for one firm (NV-T-nnn)." };
+  if (isStaticSite) {
+    const r = await relateCall(run ? "explain" : "explanations", [ref]);
+    return r.status === 200 ? { ok: true, data: r.body as unknown as CaseExplanations } : { ok: false, message: String(r.body.error ?? r.status) };
+  }
+  let res: Response;
+  try {
+    const path = `api/case/${encodeURIComponent(ref)}/explanations`;
+    res = run
+      ? await fetch(path, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" })
+      : await fetch(path, { cache: "no-store" });
+  } catch {
+    return { ok: false, message: "The server did not answer. Is python server.py running?" };
+  }
+  const b = (await res.json().catch(() => null)) as (CaseExplanations & { error?: string }) | null;
+  if (res.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+}

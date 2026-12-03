@@ -293,7 +293,8 @@ def explain(script, x, hits=None, picks=None, workers=WORKERS):
     if picks:
         chosen = [p for p in picks if p.get("key") in allowed]
         if chosen:
-            keys = list(dict.fromkeys(p["key"] for p in chosen))
+            named = {p["key"] for p in chosen}
+            keys = [k for k in allowed if k in named]      # the catalogue's order: never the model's order
             why = {p["key"]: p.get("why") for p in chosen if p.get("why")}
     n = max(1, min(workers, len(keys)))
     t1 = time.perf_counter()

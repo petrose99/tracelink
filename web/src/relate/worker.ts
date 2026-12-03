@@ -5,7 +5,8 @@
  * its hits with the export's, then answers the Graph page: legend, search, node, expand and the Cypher box.
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
- *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh", args, base}
+ *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh"|
+ *                     "explanations"|"explain", args, base}
  * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in.
  *
  * A case copy (casecopy.ts) is an in-memory Relate graph of its own in this worker, kept until the page is closed.
@@ -18,12 +19,13 @@ import * as X from "./explorer";
 import * as CC from "./casecopy";
 import * as GS from "./guesses";
 import * as RV from "./review";
+import * as EX from "./explain";
 
 interface Copy { db: RelateDb; part: X.Dump; info: Record<string, unknown>; seal: Record<string, unknown> | null }
 interface Ready {
   exec: X.Exec; explorer: X.Explorer; box: X.CypherBox; health: Record<string, unknown>;
   dump: X.Dump; hits: X.Hit[]; files: X.CheckFile[]; copyQ: CC.CopyQueries | null; copies: Map<string, Copy>;
-  guessConf: GS.GuessConf | null;
+  guessConf: GS.GuessConf | null; explainConf: EX.ExplainConf | null; explained: Map<string, Record<string, unknown>>;
 }
 let ready: Promise<Ready> | null = null;
 
@@ -32,7 +34,7 @@ async function boot(base: string): Promise<Ready> {
   const [, dump, checks] = await Promise.all([
     init({ module_or_path: wasmUrl }),
     fetch(new URL("graph.json", base)).then((r) => { if (!r.ok) throw new Error(`graph.json: ${r.status}`); return r.json() as Promise<X.Dump>; }),
-    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf }>; }),
+    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf; explain?: EX.ExplainConf }>; }),
   ]);
   let db = new RelateDb();
   const exec: X.Exec = (cy, p) => JSON.parse(db.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
@@ -54,7 +56,8 @@ async function boot(base: string): Promise<Ready> {
     agent: { live: false, model: null, fallbacks: [], tools: [] },
   };
   return { exec, explorer, box: new X.CypherBox(exec, restore), health, dump, hits: checks.hits, files: checks.files,
-           copyQ: checks.copy ?? null, copies: new Map(), guessConf: checks.guess ?? null };
+           copyQ: checks.copy ?? null, copies: new Map(), guessConf: checks.guess ?? null,
+           explainConf: checks.explain ?? null, explained: new Map() };
 }
 
 const FIRM = /^NV-T-\d{1,6}$/;
@@ -178,7 +181,25 @@ function propose(r: Ready, ref: string, rejected: RV.LedgerEntry[] = []): X.Answ
   return guessList(r, ref, { ref, mode: "scripted", model: null, summary, made, refused, seconds: Math.round(performance.now() - t0) / 1000 });
 }
 
+/** The scripted explanations of a case, each tested on its own throwaway in-memory copy of the case copy. */
+function explain(r: Ready, ref: string, run: boolean): X.Answer {
+  if (!run) return [200, r.explained.get(ref) ?? { ref, state: "none", agent: { live: false, model: null }, inBrowser: true }];
+  if (!r.explainConf || !r.guessConf) return [503, { error: "this build of the site has no explanations" }];
+  if (!r.copies.has(ref)) { const [st, body] = copyOpen(r, ref); if (st !== 200) return [st, body]; }
+  const c = r.copies.get(ref)!;
+  const res = EX.explain(c.part, r.files, r.explainConf, r.guessConf, ref, scratch, GS.apply);
+  const out = { ref, state: "done", inBrowser: true, ...res };
+  r.explained.set(ref, out);
+  return [200, out];
+}
+
 async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
+  if (op === "explanations" || op === "explain") {
+    const ref = String(a[0] ?? "");
+    if (!FIRM.test(ref)) return [400, { error: "explanations are for one firm, NV-T-nnn" }];
+    if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
+    return explain(r, ref, op === "explain");
+  }
   if (op === "guesses" || op === "propose" || op === "decide" || op === "refresh") {
     const ref = String(a[0] ?? "");
     if (!FIRM.test(ref)) return [400, { error: "guesses are for one firm, NV-T-nnn" }];

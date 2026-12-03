@@ -7,6 +7,7 @@ import blindPick from "../../../results/blind-usualpick.json";
 import blind2 from "../../../results/blind-2.json";
 import blind2Old from "../../../results/blind-2-run1-checks.json";
 import blindPick2 from "../../../results/blind-2-usualpick.json";
+import expl from "../../../results/explanations-summary.json";
 
 const n = (x: number) => x.toLocaleString("en-GB");
 const ms = (s: number) => `${n(Math.round(s * 1000))} ms`;
@@ -58,6 +59,7 @@ export function AboutPage() {
       <UsualPick />
 
       <AgentMeasure />
+      <Explanations />
 
       <Limits />
 
@@ -534,6 +536,70 @@ function AgentMeasure() {
         same way each time. A language model does not answer the same way twice: in runs 1 to {n(measured.run)} it questioned {runs.join(", ")} of
         the 9 planted cases, and wrongly questioned {wrong.join(", ")} lookalike or ordinary firms. Run it with your own key:{" "}
         <span className="mono">python -m agent.measure</span> (README, "How the case agent did").
+      </p>
+    </section>
+  );
+}
+
+/** Several explanations per case, measured (python -m world.blind.explanations; results/explanations-summary.json). */
+function Explanations() {
+  type T = typeof expl.blind1.summary.scheme;
+  const rows: { label: string; t: T }[] = [
+    { label: "Blind run 1: schemes", t: expl.blind1.summary.scheme },
+    { label: "Blind run 1: lawful lookalikes", t: expl.blind1.summary.lookalike },
+    { label: "Blind run 2: schemes", t: expl.blind2.summary.scheme },
+    { label: "Blind run 2: lawful lookalikes", t: expl.blind2.summary.lookalike },
+    { label: "Demo: planted cases", t: expl.demo.summary.scheme },
+    { label: "Demo: lookalikes", t: expl.demo.summary.lookalike },
+  ];
+  const all = rows.map((r) => r.t);
+  const copies = all.reduce((a, t) => a + t.copies, 0), firms = all.reduce((a, t) => a + t.firms, 0);
+  const l1 = expl.blind1.summary.lookalike, l2 = expl.blind2.summary.lookalike, s1 = expl.blind1.summary.scheme, s2 = expl.blind2.summary.scheme;
+  return (
+    <section className="card stack-sm" aria-labelledby="expl-about-h">
+      <h2 id="expl-about-h">Several explanations, side by side: do the records settle it?</h2>
+      <p>
+        On a case page, “What the records say about each explanation” names three to five lawful and unlawful explanations of what the
+        records show (one owner behind both firms; a loan; ordinary purchases at the supplier's price) and tests each on its own
+        throwaway Relate copy of the case's records: the records for it, the records against it, what no record shows, and what the nine
+        checks would find if its guess were true. It names no winner and gives no score. We ran it on {n(firms)} firms: the first firm of
+        every blind plant (schemes and lawful lookalikes, both runs) and the demo's planted cases and lookalikes, {n(copies)} throwaway copies in all.
+      </p>
+      <div className="table-wrap usual-pick" tabIndex={0} role="region" aria-label="How often the records hold up each side">
+        <table>
+          <caption className="sr-only">For each group of firms, how often an unlawful or a lawful explanation has records for it and none against it</caption>
+          <thead>
+            <tr>
+              <th scope="col">Firms</th>
+              <th scope="col" className="num">An unlawful explanation holds up</th>
+              <th scope="col" className="num">A lawful one holds up</th>
+              <th scope="col" className="num">Only the unlawful side holds up</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.label}>
+                <th scope="row">{r.label}</th>
+                <td className="num">{n(r.t.unlawfulStands)} of {n(r.t.firms)}</td>
+                <td className="num">{n(r.t.lawfulStands)} of {n(r.t.firms)}</td>
+                <td className="num">{n(r.t.onlyUnlawfulStands)} of {n(r.t.firms)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The records alone rarely settle it. For {n(l1.unlawfulStands)} and {n(l2.unlawfulStands)} of 100 lawful lookalikes an unlawful
+        explanation had records for it and none against, and for about as many a lawful one did too. Where only the unlawful side held up,
+        that was a scheme {n(s1.onlyUnlawfulStands)} and {n(s2.onlyUnlawfulStands)} times in 100, and a lawful firm {n(l1.onlyUnlawfulStands)} and{" "}
+        {n(l2.onlyUnlawfulStands)} times: about twice as often, and still one lawful firm in five. That is why the page shows both sides and
+        leaves the weighing to the officer, and why a one-sided table is a reason to ask the firm, not a finding.
+      </p>
+      <p className="small muted">
+        “Holds up” means at least one record line for it and none against; it is used for this count only and never shown on a case page.
+        Explanations from the scripted list (every one that applies), as with no model key. Records Tracelink does not hold (loan agreements,
+        contracts, invoices between local firms) are listed as missing, so lawful explanations that rest on them can look weaker than they are.
+        Run it: <span className="mono">python -m world.blind.explanations</span> (README, “Several explanations, side by side”).
       </p>
     </section>
   );

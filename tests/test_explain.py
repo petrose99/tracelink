@@ -131,16 +131,16 @@ def test_the_agent_only_names_explanations_from_the_list(office, monkeypatch):
     _, _, scripts, _ = office
     cfg = {"model": "m", "queue": [], "tried": [], "key": "k", "base": "x"}
     replies = iter([
-        {"content": json.dumps({"picks": [{"key": "money_out", "why": "paid well over the customs value"},
-                                          {"key": "made_up", "why": "x"}, {"key": "market_purchase"},
-                                          {"key": "service_fees", "why": "fees"}]})},
+        {"content": json.dumps({"picks": [{"key": "service_fees", "why": "fees"},
+                                          {"key": "money_out", "why": "paid well over the customs value"},
+                                          {"key": "made_up", "why": "x"}, {"key": "market_purchase"}]})},
         {"content": json.dumps({"picks": [{"key": "money_out"}, {"key": "foreign_owner"}, {"key": "money_out"}]})},
     ])
     monkeypatch.setattr(B, "chat", lambda messages, cfg, tools=None: next(replies))
     out = AE.run(scripts["NV-T-067"], "NV-T-067", cfg=cfg)
     assert out["by"] == "m" and [e["key"] for e in out["explanations"]] == ["money_out", "market_purchase",
                                                                            "service_fees"]
-    assert out["explanations"][0]["why"] == "paid well over the customs value"
+    assert out["explanations"][0]["why"] == "paid well over the customs value"   # the catalogue's order, not the model's
     out = AE.run(scripts["NV-T-067"], "NV-T-067", cfg=cfg)      # two picks, no lawful one: the script is used
     assert out["by"] == "scripted" and "scripted pick" in out["note"] and out["copies"] == 5
 

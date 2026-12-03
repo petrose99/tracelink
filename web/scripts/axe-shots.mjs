@@ -160,6 +160,15 @@ for (const width of [1440, 390]) {
         if (!info.blocked?.includes("Different tax numbers")) errs.push("decide: NV-T-048 not refused with the officer's reason");
       }
     }
+    // 4zi: test the explanations on two demo firms; each row lists records for and against, no score anywhere.
+    if (name === "NV-T-047" || name === "NV-T-043") {
+      await page.getByRole("button", { name: /Test (the explanations|them again)/ }).click();
+      await page.waitForSelector("table.expl-table tbody tr.expl-row", { timeout: 120000 }).catch(() => errs.push("explanations: none shown"));
+      info.explanations = await page.evaluate(() => [...document.querySelectorAll("table.expl-table .expl-title")].map((t) => t.textContent));
+      const txt = await page.locator("section[aria-labelledby='expl-h']").textContent();
+      if (/\bscore\b|most likely|best fit|winner|probabilit|confidence/i.test(txt ?? "")) errs.push("explanations: a score or ranking on screen");
+      if ((info.explanations ?? []).length < 2) errs.push("explanations: fewer than 2 rows");
+    }
     await page.addScriptTag({ content: axeSrc });
     const ax = await page.evaluate(async () => {
       // @ts-ignore
@@ -209,7 +218,7 @@ for (const width of [1440, 390]) {
       if (info.cypherStatus !== 200 || ans.rows?.length !== 1) errs.push(`graph-finding: answer ${info.cypherStatus}, ${ans.rows?.length} rows`);
       await page.waitForTimeout(1500);
     }
-    if (["worklist", "checks", "graph", "graph-starter", "graph-finding", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047"].includes(name))
+    if (["worklist", "checks", "graph", "graph-starter", "graph-finding", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047", "NV-T-043"].includes(name))
       await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
     const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
     bad += problems.length;

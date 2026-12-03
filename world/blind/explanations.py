@@ -110,6 +110,15 @@ def summary(rows):
     return out
 
 
+def summary_only(res):
+    """The counts without the per-firm rows: what the About page reads (results/explanations-summary.json)."""
+    out = {k: res[k] for k in ("schema", "about", "seconds", "families") if k in res}
+    for k in ("blind1", "blind2", "demo"):
+        if k in res:
+            out[k] = {a: b for a, b in res[k].items() if a != "firms"}
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--out", required=True, help="folder with (or for) the blind worlds' .rl stores")
@@ -151,6 +160,7 @@ def main(argv=None):
           f"{d['lookalike']['unlawfulStands']}/{d['lookalike']['firms']}")
     if path:
         path.write_text(json.dumps(res, indent=1) + "\n")
+        path.with_name("explanations-summary.json").write_text(json.dumps(summary_only(res), indent=1) + "\n")
 
 
 if __name__ == "__main__":

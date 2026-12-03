@@ -378,6 +378,44 @@ the ledger is kept in the browser's local storage.
 Try it: open NV-T-047, ask the agent, open the three records under "Elm Minerals and Zephyr Pharma may be one firm",
 reject it with a reason, then open NV-T-048 and ask the agent there: Tracelink refuses the guess with your reason.
 
+### Several explanations, side by side
+
+The same records can have a lawful reason or an unlawful one. On a case page, "What the records say about each
+explanation" names three to five (for two firms: one owner behind both, not declared; related and declared; ordinary
+trade; one business under two names; a takeover leaving tax unpaid; a loan and its repayment. For a party abroad:
+owned from abroad, undeclared; money moved abroad beyond the goods; ordinary purchases at the supplier's price; fees
+with tax withheld). With a model key the agent picks which to test, always at least one lawful one; without one the
+scripted list is used. The server then makes one throwaway in-memory Relate copy of the case copy per explanation, in
+parallel (one connection per worker thread), adds that explanation's guess to it (an undeclared director or owner, or
+two firms merged), reads the records that bear on it (plain read queries in `tracelink/explanations.json`), runs the
+facts checker on every line and the nine checks on the copy, and deletes the copy: "4 throwaway copies, built and
+checked in 0.1 s, then deleted". The page lists, per explanation, the records for it, the records against it and what
+no record shows, in a fixed order. No winner, no ranking, no score: in a trial with 50 analysts, tools that named the
+most likely explanation did not improve their judgement. The no-install demo runs the same catalogue on in-memory
+copies in the browser.
+
+Does a one-sided table mean anything? `python -m world.blind.explanations` ran the scripted explanations on 418 firms
+(the first firm of every blind plant in both runs, and the demo's planted cases and lookalikes), 1,892 throwaway
+copies. "Holds up" = at least one record line for it and none against; it is counted here only, never shown on a case
+page (`results/explanations-measure.json`):
+
+| Firms | An unlawful explanation holds up | A lawful one holds up | Only the unlawful side holds up |
+|---|---:|---:|---:|
+| Blind run 1: schemes | 95 of 100 | 58 of 100 | 37 of 100 |
+| Blind run 1: lawful lookalikes | 77 of 100 | 77 of 100 | 20 of 100 |
+| Blind run 2: schemes | 89 of 100 | 51 of 100 | 42 of 100 |
+| Blind run 2: lawful lookalikes | 77 of 100 | 75 of 100 | 19 of 100 |
+| Demo: planted cases | 8 of 9 | 4 of 9 | 4 of 9 |
+| Demo: lookalikes | 5 of 9 | 6 of 9 | 2 of 9 |
+
+The records alone rarely settle it: for about three in four lawful lookalikes an unlawful explanation holds up, and a
+lawful one does too. Only the unlawful side holds up about twice as often for a scheme (37 and 42 of 100) as for a
+lawful firm (20 and 19 of 100), which is still one lawful firm in five. So the table is a guide to what to
+ask the firm, not a finding. Records Tracelink does not hold (loan agreements, contracts, invoices between local firms)
+show as missing, so lawful explanations that rest on them can look weaker than they are.
+
+Try it: open NV-T-047 and press "Test the explanations".
+
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.

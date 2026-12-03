@@ -23,6 +23,7 @@ from tracelink import graphapi as G  # noqa: E402
 from tracelink import casecopy as CC  # noqa: E402
 from tracelink.site import guess_conf  # noqa: E402
 from tracelink.site import copy_queries  # noqa: E402
+from tracelink.site import explain_conf  # noqa: E402
 
 WEB = ROOT / "web"
 NODE = shutil.which("node")
@@ -45,7 +46,7 @@ def files(db, tmp_path_factory):
     (d / "checks.json").write_text(json.dumps({
         "dataAsAt": None, "hits": hits,
         "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS],
-        "copy": copy_queries(), "guess": guess_conf()}))
+        "copy": copy_queries(), "guess": guess_conf(), "explain": explain_conf()}))
     return d
 
 
@@ -275,3 +276,33 @@ def test_an_officer_rejection_is_refused_the_same_way_in_the_browser(db, files, 
     assert got["body"]["made"] == [] and got["body"]["refused"] == [r["error"] for r in res["refused"]]
     assert got["body"]["refused"][0] == RV.refusal(e)
     cc.close()
+
+
+def test_explanations_in_the_browser_match_python(db, files, tmp_path):
+    """Step 4zi: the scripted explanations of each demo case, tested on throwaway copies in the browser, list the same
+    lines, records, missing items, guesses and check changes as the server's, and every copy is freed."""
+    from tracelink import dump as Dmp
+    from tracelink import explain as XP
+    hits = checks.run(db)
+    refs = sorted({h["members"][0] for h in hits}) + ["NV-T-001", "NV-T-002", "NV-T-010"]
+    got = browser(files, [{"op": "explain", "args": [r]} for r in refs])
+    for ref, g in zip(refs, got):
+        assert g["status"] == 200, g
+        b = g["body"]
+        assert b["live"] == 0, ref                                   # every throwaway copy freed
+        cc = CC.CaseCopy(ref, tmp_path)
+        cc.make(db, "demo file", hits)
+        p = XP.explain(Dmp.dump(cc.open()), ref)
+        cc.close()
+        assert {k: b["subject"][k] for k in ("o", "kind", "why", "xName", "oName")} == \
+            {k: p["subject"][k] for k in ("o", "kind", "why", "xName", "oName")}, ref
+        assert [e["key"] for e in b["explanations"]] == [e["key"] for e in p["explanations"]], ref
+        for be, pe in zip(b["explanations"], p["explanations"]):
+            for part in ("supports", "contradicts"):
+                assert [(ln["text"], sorted(ln["refs"])) for ln in be[part]] == \
+                    [(ln["text"], sorted(ln["refs"])) for ln in pe[part]], (ref, be["key"], part)
+            assert be["missing"] == pe["missing"] and be["title"] == pe["title"] and be["guess"] == pe["guess"]
+            assert be["inCopy"] == pe["inCopy"], (ref, be["key"])
+            for part in ("added", "gone"):
+                assert sorted((h["check"], tuple(h["members"])) for h in be["checks"][part]) == \
+                    sorted((h["check"], tuple(h["members"])) for h in pe["checks"][part]), (ref, be["key"], part)

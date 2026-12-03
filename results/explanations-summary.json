@@ -1,0 +1,942 @@
+{
+ "schema": "tracelink.explanations-measure/1",
+ "about": "Scripted explanations (every one that applies) tested on throwaway copies of each firm's case copy. 'Stands' = at least one record line for it and none against it; for this count only, never shown on a case page. Schemes and lookalikes are the blind plants (first firm of each) and the demo world's planted cases and lookalikes.",
+ "seconds": 186,
+ "families": {
+  "F1": "Foreign owner, undeclared",
+  "F2": "Common control, undeclared",
+  "F3": "Fees to a related party abroad",
+  "F4": "Shared premises or bank account",
+  "F5": "Money going round",
+  "F6": "Through a firm and out again",
+  "F7": "Successor firm",
+  "F8": "Customs value below what was paid",
+  "F9": "Importers moving together",
+  "F10": "Split invoices"
+ },
+ "blind1": {
+  "seeds": [
+   201,
+   202,
+   203,
+   204,
+   205
+  ],
+  "planter": "world.blind.plants_a",
+  "summary": {
+   "scheme": {
+    "firms": 100,
+    "unlawfulStands": 95,
+    "lawfulStands": 58,
+    "onlyUnlawfulStands": 37,
+    "onlyLawfulStands": 0,
+    "neitherStands": 5,
+    "everyUnlawfulHasRecordsAgainst": 0,
+    "noSubject": 0,
+    "linesDropped": 0,
+    "copies": 473,
+    "medianMs": 502
+   },
+   "lookalike": {
+    "firms": 100,
+    "unlawfulStands": 77,
+    "lawfulStands": 77,
+    "onlyUnlawfulStands": 20,
+    "onlyLawfulStands": 20,
+    "neitherStands": 3,
+    "everyUnlawfulHasRecordsAgainst": 20,
+    "noSubject": 0,
+    "linesDropped": 0,
+    "copies": 441,
+    "medianMs": 522
+   },
+   "byFamily": {
+    "F1": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 6,
+      "onlyUnlawfulStands": 4,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 709
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 0,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 10,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 10,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 665
+     }
+    },
+    "F2": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 9,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 47,
+      "medianMs": 493
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 5,
+      "lawfulStands": 5,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 5,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 5,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 45,
+      "medianMs": 454
+     }
+    },
+    "F3": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 570
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 5,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 5,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 5,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 45,
+      "medianMs": 545
+     }
+    },
+    "F4": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 7,
+      "onlyUnlawfulStands": 3,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 480
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 294
+     }
+    },
+    "F5": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 625
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 697
+     }
+    },
+    "F6": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 5,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 5,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 365
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 7,
+      "lawfulStands": 2,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 3,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 48,
+      "medianMs": 1012
+     }
+    },
+    "F7": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 10,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 703
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 10,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 42,
+      "medianMs": 688
+     }
+    },
+    "F8": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 4,
+      "onlyUnlawfulStands": 6,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 46,
+      "medianMs": 502
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 47,
+      "medianMs": 545
+     }
+    },
+    "F9": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 5,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 416
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 44,
+      "medianMs": 501
+     }
+    },
+    "F10": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 7,
+      "onlyUnlawfulStands": 3,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 507
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 364
+     }
+    }
+   }
+  }
+ },
+ "blind2": {
+  "seeds": [
+   301,
+   302,
+   303,
+   304,
+   305
+  ],
+  "planter": "world.blind.plants_b",
+  "summary": {
+   "scheme": {
+    "firms": 100,
+    "unlawfulStands": 89,
+    "lawfulStands": 51,
+    "onlyUnlawfulStands": 42,
+    "onlyLawfulStands": 4,
+    "neitherStands": 7,
+    "everyUnlawfulHasRecordsAgainst": 4,
+    "noSubject": 0,
+    "linesDropped": 0,
+    "copies": 460,
+    "medianMs": 471
+   },
+   "lookalike": {
+    "firms": 100,
+    "unlawfulStands": 77,
+    "lawfulStands": 75,
+    "onlyUnlawfulStands": 19,
+    "onlyLawfulStands": 17,
+    "neitherStands": 6,
+    "everyUnlawfulHasRecordsAgainst": 17,
+    "noSubject": 0,
+    "linesDropped": 0,
+    "copies": 432,
+    "medianMs": 410
+   },
+   "byFamily": {
+    "F1": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 8,
+      "lawfulStands": 7,
+      "onlyUnlawfulStands": 3,
+      "onlyLawfulStands": 2,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 2,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 46,
+      "medianMs": 424
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 0,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 10,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 10,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 44,
+      "medianMs": 346
+     }
+    },
+    "F2": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 4,
+      "onlyUnlawfulStands": 6,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 49,
+      "medianMs": 535
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 5,
+      "lawfulStands": 5,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 5,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 5,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 45,
+      "medianMs": 473
+     }
+    },
+    "F3": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 8,
+      "lawfulStands": 9,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 2,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 2,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 47,
+      "medianMs": 512
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 8,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 2,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 2,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 43,
+      "medianMs": 370
+     }
+    },
+    "F4": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 5,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 43,
+      "medianMs": 575
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 288
+     }
+    },
+    "F5": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 509
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 387
+     }
+    },
+    "F6": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 5,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 5,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 254
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 5,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 5,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 458
+     }
+    },
+    "F7": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 10,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 50,
+      "medianMs": 811
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 9,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 40,
+      "medianMs": 554
+     }
+    },
+    "F8": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 5,
+      "onlyUnlawfulStands": 5,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 46,
+      "medianMs": 484
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 47,
+      "medianMs": 432
+     }
+    },
+    "F9": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 3,
+      "onlyUnlawfulStands": 7,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 46,
+      "medianMs": 450
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 10,
+      "lawfulStands": 10,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 42,
+      "medianMs": 454
+     }
+    },
+    "F10": {
+     "scheme": {
+      "firms": 10,
+      "unlawfulStands": 8,
+      "lawfulStands": 8,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 2,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 43,
+      "medianMs": 519
+     },
+     "lookalike": {
+      "firms": 10,
+      "unlawfulStands": 9,
+      "lawfulStands": 9,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 1,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 41,
+      "medianMs": 409
+     }
+    }
+   }
+  }
+ },
+ "demo": {
+  "seed": 7,
+  "summary": {
+   "scheme": {
+    "firms": 9,
+    "unlawfulStands": 8,
+    "lawfulStands": 4,
+    "onlyUnlawfulStands": 4,
+    "onlyLawfulStands": 0,
+    "neitherStands": 1,
+    "everyUnlawfulHasRecordsAgainst": 0,
+    "noSubject": 0,
+    "linesDropped": 0,
+    "copies": 44,
+    "medianMs": 149
+   },
+   "lookalike": {
+    "firms": 9,
+    "unlawfulStands": 5,
+    "lawfulStands": 6,
+    "onlyUnlawfulStands": 2,
+    "onlyLawfulStands": 3,
+    "neitherStands": 1,
+    "everyUnlawfulHasRecordsAgainst": 2,
+    "noSubject": 0,
+    "linesDropped": 0,
+    "copies": 42,
+    "medianMs": 141
+   },
+   "byFamily": {
+    "R1": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 149
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 0,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 1,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 1,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 146
+     }
+    },
+    "R2": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 143
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 0,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 1,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 140
+     }
+    },
+    "R3": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 171
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 141
+     }
+    },
+    "R4": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 226
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 0,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 1,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 1,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 224
+     }
+    },
+    "R5": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 173
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 4,
+      "medianMs": 116
+     }
+    },
+    "R6": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 4,
+      "medianMs": 124
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 4,
+      "medianMs": 116
+     }
+    },
+    "R7": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 0,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 1,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 139
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 0,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 1,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 145
+     }
+    },
+    "R8": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 142
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 4,
+      "medianMs": 110
+     }
+    },
+    "R9": {
+     "scheme": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 0,
+      "onlyUnlawfulStands": 1,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 160
+     },
+     "lookalike": {
+      "firms": 1,
+      "unlawfulStands": 1,
+      "lawfulStands": 1,
+      "onlyUnlawfulStands": 0,
+      "onlyLawfulStands": 0,
+      "neitherStands": 0,
+      "everyUnlawfulHasRecordsAgainst": 0,
+      "noSubject": 0,
+      "linesDropped": 0,
+      "copies": 5,
+      "medianMs": 156
+     }
+    }
+   }
+  }
+ }
+}

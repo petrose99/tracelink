@@ -12,6 +12,7 @@ const X = await import(path.join(here, "..", "src", "relate", "explorer.ts"));
 const CC = await import(path.join(here, "..", "src", "relate", "casecopy.ts"));
 const GS = await import(path.join(here, "..", "src", "relate", "guesses.ts"));
 const RV = await import(path.join(here, "..", "src", "relate", "review.ts"));
+const EX = await import(path.join(here, "..", "src", "relate", "explain.ts"));
 initSync({ module: fs.readFileSync(path.join(pkg, "relate_bg.wasm")) });
 
 const [graphFile, checksFile, reqFile] = process.argv.slice(2);
@@ -60,6 +61,16 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       const hitsAfter = X.runChecks(cx, checks.files).filter((h) => h.members.includes(ref));
       cdb.free();
       out.push({ status: 200, body: { made: listed, refused, hitsAfter } });
+      continue;
+    }
+    if (op === "explain") {
+      const ref = args[0];
+      const sel = CC.select(exec, checks.copy, ref, checks.hits);
+      const part = CC.cut(dump, sel, ref, "2026-01-01T00:00:00Z");
+      let live = 0;
+      const scratch = () => { const s = new RelateDb(); live++; return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => { s.free(); live--; } }; };
+      const res = EX.explain(part, checks.files, checks.explain, checks.guess, ref, scratch, GS.apply);
+      out.push({ status: 200, body: { ...res, live } });
       continue;
     }
     if (op === "checks") { const hits = X.runChecks(exec, checks.files); out.push({ status: 200, body: { hits, same: X.sameHits(hits, checks.hits) } }); continue; }
