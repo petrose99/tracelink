@@ -65,7 +65,7 @@ function missingSources(r: CaseRelationships): string[] {
   return [...seen.values()];
 }
 
-export function RelationshipsPanel({ refId }: { refId: string }) {
+export function RelationshipsPanel({ refId, compact = false }: { refId: string; compact?: boolean }) {
   const [a, setA] = useState<GraphAnswer<CaseRelationships> | null>(null);
   useEffect(() => {
     setA(null);
@@ -86,13 +86,13 @@ export function RelationshipsPanel({ refId }: { refId: string }) {
       ) : a.state === "error" ? (
         <p className="muted">The relationship checks did not answer for this case ({a.message}).</p>
       ) : (
-        <RelBody r={a.data} />
+        <RelBody r={a.data} compact={compact} />
       )}
     </section>
   );
 }
 
-function RelBody({ r }: { r: CaseRelationships }) {
+function RelBody({ r, compact }: { r: CaseRelationships; compact: boolean }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   useEffect(() => {
     setD(null);
@@ -108,7 +108,7 @@ function RelBody({ r }: { r: CaseRelationships }) {
       {d === null ? (
         <p className="muted small" role="status">Drawing this firm's links…</p>
       ) : drawn ? (
-        <DrawingBlock d={(d as { data: Drawing }).data} />
+        <DrawingBlock d={(d as { data: Drawing }).data} compact={compact} />
       ) : d.state === "ok" ? (
         <p className="muted small">The records hold no shared bank account, address, director or trading partner for this firm yet, so there is nothing to draw.</p>
       ) : (

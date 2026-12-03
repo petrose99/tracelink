@@ -19,6 +19,7 @@ for (const w of [1440, 390]) {
     const card = page.locator("section[aria-labelledby='copy-h']");
     await card.waitFor();
     await page.waitForFunction(() => !document.querySelector("section[aria-labelledby='copy-h'] [role=status]"), null, { timeout: 30000 });
+    await card.locator("details > summary").first().click().catch(() => {});
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ path: `${out}/copy-${r}-${w}.png` });
     console.log(w, r, (await card.innerText()).replace(/\s+/g, " ").slice(0, 400));

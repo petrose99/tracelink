@@ -30,15 +30,23 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
     else setErr(r.message);
   };
 
-  const where = c?.inBrowser ? "" : <>, <span className="mono">{c?.file}</span></>;
+  const where = c?.inBrowser ? "" : <>, <span className="mono">{c?.file?.split("/").slice(-2).join("/")}</span></>;
   const nFirms = c?.firms?.length ?? 0;
+  // The file's own folder and name only (cases/NV-T-061.rl), never the machine's full path.
+  const short = c?.file ? c.file.split("/").slice(-2).join("/") : "";
+  const place = c?.inBrowser ? "a Relate graph in your browser" : short;
+  const match = c?.check ? (c.check.same ? "checks match" : "checks differ") : "";
   return (
-    <section className="card stack-sm" aria-labelledby="copy-h" aria-busy={!c && !err}>
-      <h2 id="copy-h" style={{ fontSize: 20 }}>Case copy in Relate</h2>
+    <section className="card copy-row" aria-labelledby="copy-h" aria-busy={!c && !err}>
+      <h2 id="copy-h" className="sr-only">Case copy in Relate</h2>
       {err && <p className="small" role="alert">The case copy could not be made: {err}</p>}
       {!c && !err && <p className="small muted" role="status">Copying this case out of the office store…</p>}
       {c && c.state !== "none" && (
-        <>
+        <details>
+          <summary>
+            <span>{c.state === "sealed" ? "Sealed" : "Worked in"} <span className="mono">{place}</span>{match && <> · {match}</>}</span>
+          </summary>
+          <div className="stack-sm copy-body">
           <p className="small">
             This case is worked in its own Relate {c.inBrowser ? "graph" : "file"}{where}: {(c.records ?? 0).toLocaleString("en-GB")} records about{" "}
             {nFirms === 1 ? "this firm" : `${nFirms} firms`} (the firm, what is linked to it, and what those links name), copied from the{" "}
@@ -96,7 +104,8 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
             </div>
           )}
           {c.inBrowser && <p className="note-line">On this demo the copy is an in-memory Relate graph in your browser and goes when you close the page; the server keeps a file per case.</p>}
-        </>
+          </div>
+        </details>
       )}
     </section>
   );

@@ -189,9 +189,18 @@ td.reason { min-width: 26ch; }
 .fact .k { font-size: 12px; color: var(--muted); }
 .fact .v { font: 500 18px/1.2 var(--sans); }
 .case-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
-.rail { position: sticky; top: 76px; display: grid; gap: 16px; }
+/* 4zl: the side column stays in view while the officer reads; taller than the window, it scrolls inside itself. */
+.rail { position: sticky; top: 76px; display: grid; gap: 16px; align-content: start; max-height: calc(100vh - 92px); overflow-y: auto; padding: 2px; margin: -2px; }
 .rail .letter { max-height: 320px; overflow-y: auto; }
-@media (min-width: 1001px) and (max-height: 820px) { .rail { position: static; } }
+@media (min-width: 1001px) and (max-height: 519px) { .rail { position: static; max-height: none; overflow: visible; } }
+@media (min-width: 1001px) and (max-height: 820px) { .rail .brief-map .rel-canvas { height: 200px; } }
+.copy-row { padding: 10px 16px; }
+.copy-row summary { color: var(--ink-2, inherit); font-weight: 400; }
+.copy-row summary > span { overflow-wrap: anywhere; }
+.copy-body { margin-top: 8px; }
+details.how > summary { font-size: 12.5px; min-height: 24px; }
+details.how > p { margin-top: 4px; }
+details.fold[open] > summary { margin-bottom: 8px; }
 .hit { display: grid; gap: 14px; scroll-margin-top: 76px; }
 .hit-head { display: flex; justify-content: space-between; gap: 12px; align-items: start; flex-wrap: wrap; }
 .calc { font: 400 13px/1.55 var(--sans); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 8px; padding: 10px 12px; overflow-wrap: anywhere; }
@@ -229,7 +238,7 @@ details[open] > summary::before { transform: rotate(45deg); }
 /* Responsive */
 @media (max-width: 1000px) {
   .case-grid { grid-template-columns: minmax(0, 1fr); }
-  .rail { position: static; }
+  .rail { position: static; max-height: none; overflow: visible; }
   .check-card { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 760px) {
@@ -286,10 +295,12 @@ button.term { background: none; border: 0; padding: 0; font: inherit; color: inh
 .case-band .facts { border-top: 1px solid var(--line); }
 .case-band .facts + .band-top { border-top: 1px solid var(--line); }
 .band-main { font-size: 15px; line-height: 1.5; }
-.case-grid > .case-main { grid-column: 1; grid-row: 1; }
-.case-grid > .rail { grid-column: 2; grid-row: 1; }
+/* 4zl: the "Why this case" band spans the main column only; the side column starts level with it. */
+.case-grid > .case-band { grid-column: 1; grid-row: 1; }
+.case-grid > .case-main { grid-column: 1; grid-row: 2; }
+.case-grid > .rail { grid-column: 2; grid-row: 1 / span 2; }
 @media (max-width: 1000px) {
-  .case-grid > .case-main, .case-grid > .rail { grid-column: auto; grid-row: auto; }
+  .case-grid > .case-band, .case-grid > .case-main, .case-grid > .rail { grid-column: auto; grid-row: auto; }
 }
 .hit-more { border-top: 1px solid var(--line); padding-top: 8px; }
 .hit-more[open] > summary { margin-bottom: 8px; }

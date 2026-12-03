@@ -47,7 +47,6 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
   const nMembers = (c.members ?? []).length;
   const ordered = orderHits(c.hits);
   const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id));
-  const nothing = c.lever === "no_action";
   const briefFirm = isGroup ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref;
 
   return (
@@ -90,24 +89,16 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         )}
         <LaneLine c={c} />
       </div>
-      <CaseBand c={c} ordered={ordered} relNames={relNames} />
-
       <div className="case-grid">
+        <CaseBand c={c} ordered={ordered} relNames={relNames} />
         <aside className="rail" aria-label="Next step and decision">
-          <BriefMap firm={briefFirm} />
           <NextStep c={c} />
-          <section className="card stack-sm" aria-labelledby="dec-h">
-            <h2 id="dec-h" style={{ fontSize: 20 }}>Officer's decision</h2>
-            <p className="small">
-              {nothing
-                ? <><strong>Nothing to decide here.</strong> No check fired on this firm. It is shown as the ordinary case.</>
-                : "No check and no score closes a case. The officer reads the records, asks the firm, and decides; a lawful reason closes the question."}
-            </p>
-          </section>
+          <BriefMap firm={briefFirm} />
           <CaseCopyCard firm={briefFirm} names={relNames} />
         </aside>
         <div className="stack case-main">
           {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} />}
+          {!isGroup && <RelationshipsPanel refId={c.ref} compact />}
           {isGroup && <MembersCard c={c} />}
           <BriefPanel firm={briefFirm} forGroup={isGroup} />
           <GuessesCard firm={briefFirm} />
@@ -119,15 +110,16 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           {!isGroup && noFlag.length > 0 && (
             <section className="card stack-sm" aria-labelledby="nf-h">
               <h2 id="nf-h">Checks with no flag</h2>
-              <p className="muted">These ran on this firm's records and asked nothing.</p>
-              <p className="small">
-                {noFlag.map((id, i) => (
-                  <span key={id}>{i > 0 && " · "}<a href={`#/checks/${id}`}><span className="mono">{id}</span> {nameOf(id, relNames)}</a></span>
-                ))}
-              </p>
+              <details className="fold">
+                <summary>{noFlag.length === 1 ? "1 check ran on this firm's records and asked nothing" : `${noFlag.length} checks ran on this firm's records and asked nothing`}</summary>
+                <p className="small">
+                  {noFlag.map((id, i) => (
+                    <span key={id}>{i > 0 && " · "}<a href={`#/checks/${id}`}><span className="mono">{id}</span> {nameOf(id, relNames)}</a></span>
+                  ))}
+                </p>
+              </details>
             </section>
           )}
-          {!isGroup && <RelationshipsPanel refId={c.ref} />}
           {!isGroup && <GraphSection c={c} />}
         </div>
       </div>
@@ -378,12 +370,13 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
 
 function NextStep({ c }: { c: CaseFile }) {
   const d = c.kind !== "group" && c.lane === "group" && c.addressee == null ? null : draft(c);
+  const [open, setOpen] = useState(false);
+  const nothing = c.lever === "no_action";
   return (
-    <section className="card stack-sm" aria-labelledby="next-h">
+    <section className="card stack-sm next-step" aria-labelledby="next-h">
       <h2 id="next-h" style={{ fontSize: 20 }}>Next step</h2>
-      <div className="row"><LeverBadge lever={c.lever} /></div>
+      <div className="row" title={`Why: ${c.why.replace(/\.$/, "")}.`}><LeverBadge lever={c.lever} /></div>
       <p className="small">{LEVERS[c.lever].what}</p>
-      <p className="note-line">Why: {c.why.replace(/\.$/, "")}.</p>
       {!d && c.lane === "group" && c.kind !== "group" && (
         <p className="small">
           The request goes out through {(c.groups ?? []).length === 1 ? "the group case" : "the group cases"}{" "}
@@ -391,14 +384,23 @@ function NextStep({ c }: { c: CaseFile }) {
         </p>
       )}
       {d && (
-        <details>
-          <summary>{d.title}</summary>
-          <div className="stack-sm" style={{ marginTop: 8 }}>
-            <p className="row"><span className="badge outline">Made-up case: not for sending</span></p>
-            <div className="letter" tabIndex={0} aria-label={`${d.title}, made-up case: not for sending`}>{`MADE-UP CASE: NOT FOR SENDING\n\n${d.body}`}</div>
+        <>
+          <div className="row">
+            <button type="button" className="btn primary" aria-expanded={open} aria-controls="draft-letter" onClick={() => setOpen(!open)}>
+              {d.title}
+            </button>
           </div>
-        </details>
+          {open && (
+            <div className="stack-sm" id="draft-letter">
+              <p className="row"><span className="badge outline">Made-up case: not for sending</span></p>
+              <div className="letter" tabIndex={0} aria-label={`${d.title}, made-up case: not for sending`}>{`MADE-UP CASE: NOT FOR SENDING\n\n${d.body}`}</div>
+            </div>
+          )}
+        </>
       )}
+      <p className="note-line">
+        {nothing ? "Nothing to decide here: no check fired on this firm." : "No check or score closes a case; the officer decides."}
+      </p>
     </section>
   );
 }

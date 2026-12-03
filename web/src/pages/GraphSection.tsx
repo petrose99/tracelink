@@ -50,7 +50,10 @@ export function GraphSection({ c }: { c: CaseFile }) {
       ) : a.state === "error" ? (
         <p className="muted">The graph did not answer for this case ({a.message}).</p>
       ) : (
-        <GraphBody g={a.data} c={c} />
+        <details className="fold">
+          <summary>Show what the graph holds for this firm</summary>
+          <div className="stack-sm"><GraphBody g={a.data} c={c} /></div>
+        </details>
       )}
     </section>
   );

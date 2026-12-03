@@ -74,10 +74,15 @@ export function ExplanationsCard({ firm }: { firm: string }) {
     <section className="card stack-sm" aria-labelledby="expl-h" aria-busy={busy}>
       <h2 id="expl-h" style={{ fontSize: 20 }}>What the records say about each explanation</h2>
       <p className="small">
-        The same records can have a lawful reason or an unlawful one. Tracelink tests a few of each, every one on its own
-        throwaway copy of this case's records, and lists the records for it, the records against it and what no record shows.
-        It does not pick one: you weigh them.
+        A few lawful and unlawful reasons for the same records, each with the records for and against it; you weigh them.
       </p>
+      <details className="how">
+        <summary>How this works</summary>
+        <p className="small">
+          Tracelink tests each explanation on its own throwaway copy of this case's records, and lists the records for it, the
+          records against it and what no record shows. It does not pick one.
+        </p>
+      </details>
       {err && <p className="small" role="alert">{err}</p>}
       <div className="row">
         <button type="button" className="btn" onClick={test} disabled={busy}>

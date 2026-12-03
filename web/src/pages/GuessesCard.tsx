@@ -175,10 +175,15 @@ export function GuessesCard({ firm }: { firm: string }) {
     <section className="card stack-sm" aria-labelledby="guess-h" aria-busy={busy}>
       <h2 id="guess-h" style={{ fontSize: 20 }}>Links the agent suggests</h2>
       <p className="small">
-        The agent may suggest links the company register does not show, such as an undeclared owner. Each suggestion is a guess
-        kept with this case only, never a record. Tracelink shows what the checks would find if it were true and what argues
-        against it. You open the records and decide; a rejected guess cannot be suggested again.
+        Links the company register does not show, such as an undeclared owner: each one a guess you open and decide.
       </p>
+      <details className="how">
+        <summary>How this works</summary>
+        <p className="small">
+          Each suggestion is a guess kept with this case only, never a record. Tracelink shows what the checks would find if it
+          were true and what argues against it. You open the records and decide; a rejected guess cannot be suggested again.
+        </p>
+      </details>
       {err && <p className="small" role="alert">{err}</p>}
       {d && d.copy !== "sealed" && (
         <div className="row">
