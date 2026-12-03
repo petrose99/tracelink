@@ -94,8 +94,11 @@ def test_live_answer_in_three_parts_is_checked(g, monkeypatch):
         "ask": [{"question": "why?", "documents": ["contracts"], "refs": real[2:]}]})})
     b = B.brief(g, "NV-T-047")
     assert b["mode"] == "agent" and len(b["findings"]) == 1 and len(b["may_say"]) == 1 and len(b["ask"]) == 1
+    # Brief me refuses an id its reads never returned (step 4zr): it is not looked up, let alone pulled in
     assert b["dropped"] == [{"text": "a loan", "refs": ["LOAN-1"], "section": "may_say", "unknownRefs": ["LOAN-1"],
-                             "reason": "LOAN-1 is not in the store"}]
+                             "refused": True,
+                             "reason": "LOAN-1 was not read in this run (the agent may cite only the case's firms "
+                                       "and the records its reads returned)"}]
     assert "may_say" in B.SYSTEM and "ask" in B.SYSTEM
 
 

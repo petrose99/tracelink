@@ -8,10 +8,15 @@ input names, a one-line summary per step and record ids.
     (:Procedure {id, name, version, title})-[:HAS_STEP]->(:Step {id, name, kind, label})
     (:Step)-[:NEXT]->(:Step)                         file order
     (:Step)-[:ROUTES_TO {when}]->(:Step)             a router's route, or a model step's way out when it fails
-    (:AgentRun {id, started, model, outcome, ms, case})-[:OF_PROCEDURE]->(:Procedure)
-    (:AgentRun)-[:FIRST]->(:StepRun {id, step, seq, ms, inputKeys, summary, read})-[:THEN]->(:StepRun) ...
+    (:AgentRun {id, started, model, outcome, ms, case, office})-[:OF_PROCEDURE]->(:Procedure)
+    (:AgentRun)-[:FIRST]->(:StepRun {id, step, seq, ms, inputKeys, summary, read, readOffice, pulled})-[:THEN]->...
     (:StepRun)-[:OF_STEP]->(:Step)
-    (:StepRun)-[:READ]->(record)                      every record the step read or cited that is in the copy
+    (:StepRun)-[:READ {from}]->(record)               every record the step read or cited that is in the copy;
+                                                      from: "copy", or "office" for a record pulled in (step 4zr)
+
+`office` on a run names the office store its reads came from (Neo4j, or the demo file). On a step, `readOffice` lists
+the ids it read from the office store that were not in the case copy, and `pulled` the cited ones copied into it
+(each pulled node carries pulledFrom, pulledAt and pulledSha256: tracelink/pull.py).
 
 Every node has an `id` (procedure:brief@1, step:brief@1/gather, run-..., run-.../0), so the case file's export and
 seal (tracelink/dump.py, which matches nodes on `id`) carry the runs too. `read` on a StepRun keeps all the ids, including register rows (the source record behind a link, not a node).
@@ -60,32 +65,45 @@ def write_run(db, proc, run, case=None):
     write_procedure(db, proc)
     db.execute("MATCH (p:Procedure {name: $name, version: $version}) "
                "CREATE (r:AgentRun {id: $id, started: $started, model: $model, outcome: $outcome, ms: $ms, "
-               "case: $case})-[:OF_PROCEDURE]->(p)",
+               "case: $case, office: $office})-[:OF_PROCEDURE]->(p)",
                {"name": proc["procedure"], "version": proc["version"], "id": run["id"], "started": run["started"],
                 "model": run.get("model") or "none", "outcome": run["outcome"], "ms": run["ms"],
-                "case": case or ""})
+                "case": case or "", "office": office_engine(run)})
     reads, prev = 0, None
     for i, s in enumerate(run["steps"]):
         sid = f"{run['id']}/{i}"
+        pulled = list(s.get("pulled") or [])
         db.execute("MATCH (st:Step {id: $key}) CREATE (x:StepRun {id: $id, run: $run, step: $step, seq: $seq, "
-                   "ms: $ms, inputKeys: $keys, summary: $summary, read: $read})-[:OF_STEP]->(st)",
+                   "ms: $ms, inputKeys: $keys, summary: $summary, read: $read, readOffice: $office, "
+                   "pulled: $pulled})-[:OF_STEP]->(st)",
                    {"key": _key(proc, s["step"]), "id": sid, "run": run["id"], "step": s["step"], "seq": i,
-                    "ms": s["ms"], "keys": s["inputKeys"], "summary": s["summary"], "read": s["read"]})
+                    "ms": s["ms"], "keys": s["inputKeys"], "summary": s["summary"], "read": s["read"],
+                    "office": list(s.get("office") or []), "pulled": pulled})
         if prev is None:
             db.execute("MATCH (r:AgentRun {id: $run}), (x:StepRun {id: $id}) CREATE (r)-[:FIRST]->(x)",
                        {"run": run["id"], "id": sid})
         else:
             db.execute("MATCH (a:StepRun {id: $a}), (b:StepRun {id: $b}) CREATE (a)-[:THEN]->(b)",
                        {"a": prev, "b": sid})
-        if s["read"]:
+        outside = set(pulled) | set(s.get("office") or [])      # read from the office store, not the copy
+        for where, ids in (("copy", [r for r in s["read"] if r not in outside]),
+                           ("office", list(dict.fromkeys([*pulled, *[r for r in s["read"] if r in outside]])))):
+            if not ids:
+                continue
             got = list(db.execute(
                 "MATCH (x:StepRun {id: $id}) UNWIND $ids AS i MATCH (n {id: i}) "
-                "WHERE NOT n:StepRun AND NOT n:AgentRun AND NOT n:Step AND NOT n:Procedure CREATE (x)-[:READ]->(n) RETURN count(*) AS n",
-                {"id": sid, "ids": s["read"]}))
+                "WHERE NOT n:StepRun AND NOT n:AgentRun AND NOT n:Step AND NOT n:Procedure "
+                "CREATE (x)-[:READ {from: $where}]->(n) RETURN count(*) AS n",
+                {"id": sid, "ids": ids, "where": where}))
             reads += got[0]["n"] if got else 0
         prev = sid
     db.flush()
     return reads
+
+
+def office_engine(run):
+    o = run.get("office")
+    return (o.get("engine") if isinstance(o, dict) else o) or ""
 
 
 def read_runs(db):
@@ -97,9 +115,11 @@ def read_runs(db):
         steps = [dict(x["s"]) for x in db.execute(
             "MATCH (x:StepRun {run: $id}) RETURN properties(x) AS s ORDER BY x.seq", {"id": r["id"]})]
         runs.append({"id": r["id"], "procedure": "brief", "started": r["started"], "model": r["model"],
-                     "outcome": r["outcome"], "ms": r["ms"], "case": r.get("case"),
+                     "outcome": r["outcome"], "ms": r["ms"], "case": r.get("case"), "office": r.get("office") or "",
                      "steps": [{"step": s["step"], "kind": None, "ms": s["ms"], "inputKeys": list(s["inputKeys"]),
-                                "summary": s["summary"], "read": list(s["read"])} for s in steps]})
+                                "summary": s["summary"], "read": list(s["read"]),
+                                "office": list(s.get("readOffice") or []), "pulled": list(s.get("pulled") or [])}
+                               for s in steps]})
     return runs
 
 

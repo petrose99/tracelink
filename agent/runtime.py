@@ -137,7 +137,8 @@ def run_id():
 
 def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter):
     """Walk the procedure from its first step. handlers[name](inputs) -> dict of outputs, plus optional
-    '_read' (record ids the step read or cited) and '_summary' (one line). A model step's handler raises StepFailed
+    '_read' (record ids the step read or cited), '_summary' (one line), '_office' (ids it read from the office store
+    that are not in the case copy) and '_pulled' (cited ids pulled into the copy). A model step's handler raises StepFailed
     when the model gave nothing usable. Returns (state, run): run is the trace (see agent/trace.py)."""
     steps = {s["name"]: s for s in proc["steps"]}
     order = [s["name"] for s in proc["steps"]]
@@ -179,6 +180,12 @@ def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter):
             if out is not None:
                 line["read"] = list(dict.fromkeys(str(r) for r in out.pop("_read", []) or []))
                 line["summary"] = str(out.pop("_summary", "") or "")
+                office = [str(r) for r in out.pop("_office", []) or []]   # read from the office, not in the copy
+                pulled = [str(r) for r in out.pop("_pulled", []) or []]   # cited, pulled into the copy (4zr)
+                if office:
+                    line["office"] = office
+                if pulled:
+                    line["pulled"] = pulled
                 extra = [k for k in out if k not in s["outputs"]]
                 if extra:
                     raise ProcedureError(f"{cur} set {', '.join(extra)}, which it does not declare")

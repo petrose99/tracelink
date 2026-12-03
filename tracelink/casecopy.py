@@ -43,6 +43,7 @@ import relate
 from checks import run as checks
 from tracelink import dump as D
 from tracelink import office as O
+from tracelink import pull as P
 from agent import trace as T
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -339,8 +340,11 @@ class Desk:
             kept = pool.submit(lambda: [dict(r["g"]) for r in cc.open().execute(
                 "MATCH (g:Guess) RETURN properties(g) AS g")]).result()
             runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
+            pulled = pool.submit(lambda: P.pulled_ids(cc.open())).result()  # and the records they pulled in (4zr)
             script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
             pool.submit(cc.write, script, info).result()
+            if pulled:      # read again from the office store as it is now, before the runs' READ links are made
+                self.pull(ref, pulled)
 
             def put_back():
                 db = cc.open()
@@ -353,6 +357,26 @@ class Desk:
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
+
+    def present(self, ref, ids):
+        """The ids among these that are in the case copy (as a node or a register row)."""
+        return self.run(ref, lambda db: P.present(db, ids))
+
+    def pull(self, ref, ids):
+        """Copy the records among `ids` that are not in the case copy into it from the office store (step 4zr):
+        {"pulled": ids now in the copy that were not, "notFound": ids the office store does not hold either,
+         "from": the office store, "nodes": nodes written, "links": links written}. A sealed copy takes nothing."""
+        pool, cc, _ = self._desk(ref)
+        if cc.sealed:
+            raise ValueError("this case copy is sealed")
+        ids = [str(i) for i in dict.fromkeys(ids) if i]
+        missing = [i for i in ids if i not in self.present(ref, ids)]
+        if not missing:
+            return {"pulled": [], "notFound": [], "from": None, "nodes": 0, "links": 0}
+        nodes, links, found, name = self.read(lambda db, name: (*P.gather(db, missing), name))
+        n, m = pool.submit(lambda: P.write(cc.open(), nodes, links, name)).result()
+        return {"pulled": [i for i in missing if i in found], "notFound": [i for i in missing if i not in found],
+                "from": name, "nodes": n, "links": m}
 
     def run(self, ref, fn):
         """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd)."""

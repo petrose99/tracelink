@@ -35,6 +35,12 @@ def plain(v):
         return {k: plain(x) for k, x in v.items()}
     if v is None or isinstance(v, (str, int, float, bool)):
         return v
+    if hasattr(v, "start_node") and hasattr(v, "items"):    # a relationship from a Bolt office store (neo4j driver)
+        return {"type": v.type, **{k: plain(x) for k, x in v.items()}}
+    if hasattr(v, "labels") and hasattr(v, "items"):        # ... and a node
+        return {"labels": sorted(v.labels), **{k: plain(x) for k, x in v.items()}}
+    if hasattr(v, "to_native"):                             # Bolt dates and times
+        return plain(v.to_native())
     return str(v)
 
 
@@ -47,6 +53,15 @@ class Graph:
         self.db = relate.connect(self.store, read_only=True)
         self.params = checks.params(self.db)
         self._hits = None
+
+    @classmethod
+    def on(cls, db, hits=None, store=""):
+        """The same tools on a connection someone else owns: the office store (Relate file or Bolt), or a case copy.
+        `hits` are the nine checks' findings when they are known already (the office store's, from the server)."""
+        g = cls.__new__(cls)
+        g.store, g.db, g._hits = str(store), db, hits
+        g.params = checks.params(db)
+        return g
 
     def rows(self, q, p=None):
         return [plain(dict(r)) for r in self.db.execute(q, p or {})]

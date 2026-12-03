@@ -122,7 +122,7 @@ def test_guard_fail_fixes_once_then_delivers(g, monkeypatch):
     assert b["mode"] == "agent" and b["may_say"][0]["text"].startswith("The payments") and b["dropped"] == []
     assert b["checked"]["fixed"] == 1 and len(calls) == 2
     sent = calls[1]["messages"][1]["content"]
-    assert "PAY-99999" in sent and "not in the store" in sent          # the fix sees the failed line and why
+    assert "PAY-99999" in sent and "not read in this run" in sent      # the fix sees the failed line and why
 
 
 def test_second_fail_goes_offline(g, monkeypatch):

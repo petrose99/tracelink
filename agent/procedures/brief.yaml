@@ -20,7 +20,7 @@ steps:
   - name: gather
     kind: script
     label: Read the case's records
-    does: Fixed read-only queries, no model - the firm's register entry, the checks that fired and their records, the linked parties, the money in and out.
+    does: Fixed read-only queries on the office store (Neo4j when it runs, else the demo file), no model - the firm's register entry, the checks that fired and their records, the linked parties, the money in and out.
     inputs: [firm]
     outputs: [facts]
 
@@ -35,7 +35,7 @@ steps:
   - name: guard
     kind: script
     label: Check every line against its records
-    does: Every cited record must be in the store, and every amount, date, payer and register link must match it (agent/facts.py).
+    does: A line may cite only the case's firms and records the reads returned. A cited record missing from the case copy is pulled into it first; then every cited record must be there, and every amount, date, payer and register link must match it (agent/facts.py).
     inputs: [draft]
     outputs: [checked, failed, verdict, failure]
 

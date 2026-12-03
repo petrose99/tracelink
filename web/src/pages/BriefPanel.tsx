@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
-import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord,
+import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun,
   type BriefRunStep, type BriefSection, type SourceCheck } from "../data";
 
 const TOOL_WORDS: Record<string, string> = {
@@ -239,6 +239,7 @@ function AgentSteps({ b }: { b: Brief }) {
         {cp ? (cp.wide ? " Pick a step to light up the records it read in the drawing." : " Pick a step to list the records it read.") : null}
       </p>
       {b.trace && !b.trace.kept && b.trace.why && <p className="small muted">Not kept: {b.trace.why}.</p>}
+      <OfficeLine run={run} kept={!!b.trace?.kept} />
       <ol className="agent-steps">
         {shown.map((p, i) => {
           const s = byStep.get(p.name);
@@ -288,6 +289,23 @@ function AgentSteps({ b }: { b: Brief }) {
         })}
       </ol>
     </details>
+  );
+}
+
+/** Where the records came from (4zr): the office store, and which cited records were copied into this case's file.
+ * Nothing on the static site, which reads one file in the browser. */
+function OfficeLine({ run, kept }: { run: BriefRun; kept: boolean }) {
+  const o = run.office;
+  if (!o || !o.engine || o.engine === "Relate file") return null;
+  const store = o.engine === "demo file" ? "the office store (here the demo file)" : `the office store (${o.engine})`;
+  const n = o.pulled.length;
+  const s = (k: number) => (k === 1 ? "" : "s");
+  return (
+    <p className="small agent-office">
+      {n > 0
+        ? <>{n} record{s(n)} read from {store} {n === 1 ? "was" : "were"} not in this case's copy, so {n === 1 ? "it was" : "they were"} pulled into it before the check, with the time and a fingerprint of what {n === 1 ? "it" : "they"} said: <span className="mono">{o.pulled.slice(0, 4).join(", ")}{n > 4 ? ", …" : ""}</span>.</>
+        : <>Records read from {store}.{kept ? " None needed copying into this case: every record the brief cites was already in its copy." : ""}</>}
+    </p>
   );
 }
 

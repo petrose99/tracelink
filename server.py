@@ -409,14 +409,19 @@ class World:
         if not self.agent_busy.acquire(timeout=1):
             return 429, {"error": "The agent is briefing another case. Try again in a moment."}
         try:
+            reads = None if question else self.brief_reads(ref)
+
             def run():
                 t0 = time.perf_counter()
-                b = A.brief(self.agent_graph, ref, question)
+                b = A.brief(self.agent_graph, ref, question, reads=reads)
                 refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
                 refs += [r for s in (b.get("run") or {}).get("steps", []) for r in s["read"]]
+                cards = reads.check(lambda g: g.cards(refs)) if reads else self.agent_graph.cards(refs)
+                if reads:       # a record read from the office but not in the copy still gets its card
+                    rest = [r for r in dict.fromkeys(refs) if r not in cards]
+                    cards.update(reads.office(lambda g: g.cards(rest)) if rest else {})
                 return {"ref": ref, "name": self.cases.taxpayers[ref]["name"], "question": question, **b,
-                        "records": self.agent_graph.cards(refs),
-                        "seconds": round(time.perf_counter() - t0, 1)}
+                        "records": cards, "seconds": round(time.perf_counter() - t0, 1)}
             out = self.agent_pool.submit(run).result()
         finally:
             self.agent_busy.release()
@@ -425,6 +430,28 @@ class World:
         if not question and not out.get("note"):
             self.briefs[key] = out
         return 200, {**out, "kept": False}
+
+    def brief_reads(self, ref):
+        """Where Brief me reads (step 4zr, research 95): the office store through the office reader (Neo4j when it
+        runs, else data/demo.rl), not the agent's own --store file; the facts check runs on the case copy, made now if
+        there is none, and a cited record missing from the copy is pulled into it first. A sealed copy takes nothing,
+        so then the check runs on the office store and nothing is pulled."""
+        engine = self.office["engine"]
+        hits = self.cases.hits
+        office = lambda fn: self._read_office(lambda db, _name: fn(Graph.on(db, hits=hits)))  # noqa: E731
+        keys = {m for h in hits if ref in h["members"] for m in h["members"]} | {ref}
+        try:
+            sealed = self.copies.status(ref)["state"] == "sealed"
+            if not sealed:
+                self.copies.open(ref)
+        except Exception:   # noqa: BLE001 - no copy can be made: read and check on the office store alone
+            sealed = True
+        if sealed:
+            return A.Reads(office, engine, keys=keys)
+        return A.Reads(office, engine, keys=keys,
+                       copy=lambda fn: self.copies.run(ref, lambda db: fn(Graph.on(db))),
+                       present=lambda ids: self.copies.present(ref, ids),
+                       pull=lambda ids: self.copies.pull(ref, ids))
 
     def keep_run(self, ref, run):
         """Keep a Brief me run's trace in the case copy (made now if there is none), never in the office store.

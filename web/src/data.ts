@@ -201,8 +201,12 @@ export interface Brief {
   /** Brief me walks a fixed list of steps (agent/procedures/brief.yaml); `run` is this run, `procedure` the steps. */
   run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string };
 }
-export interface BriefRunStep { step: string; kind: string; ms: number; read: string[]; summary: string; route?: { when: string; to: string } }
-export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; steps: BriefRunStep[] }
+export interface BriefRunStep { step: string; kind: string; ms: number; read: string[]; summary: string; route?: { when: string; to: string };
+  /** Ids read from the office store that are not in the case copy; cited ids pulled into the copy (4zr). */
+  office?: string[]; pulled?: string[] }
+/** Where Brief me read (4zr): the office store's engine, ids read outside the case copy, cited ids pulled into it. */
+export interface BriefRunOffice { engine: string; outside: string[]; pulled: string[]; notFound: string[] }
+export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; steps: BriefRunStep[]; office?: BriefRunOffice }
 export interface BriefProcedure {
   name: string; version: number;
   steps: { name: string; kind: "script" | "model" | "router" | "end"; label: string | null; does: string | null }[];

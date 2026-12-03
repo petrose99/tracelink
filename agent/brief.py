@@ -160,25 +160,35 @@ def parse_final(text):
 SECTIONS = {"findings": "What our records show", "may_say": "What the firm may say", "ask": "What to ask the firm"}
 
 
-def verify(g, out):
+def verify(g, out, allowed=None):
     """Strict, in two passes. (1) A line in any of the three parts is kept only if it cites at least one record and
     every record it cites is in the graph. (2) Its facts (the structured `facts` and every amount and date in its words)
     must match the records it cites (agent/facts.py). The rest are dropped, each with its part and the reason.
     `checked` counts the claims (lines) and facts tested; `demo` is a made-up wrong-total claim, removed by the same
-    check, for "Check the brief's sources" (never part of the brief)."""
+    check, for "Check the brief's sources" (never part of the brief).
+    `allowed` (Brief me, step 4zr): the ids this run may cite, i.e. the case's firms and what its fixed reads returned.
+    A line citing any other id is refused before anything is looked up or pulled into the case copy."""
     lines = {k: [x for x in out.get(k) or [] if isinstance(x, dict)] for k in SECTIONS}
     refs = [r for k in lines for x in lines[k] for r in x.get("refs") or []]
+    if allowed is not None:
+        refs = [r for r in refs if str(r) in allowed]
     ok = g.exists(refs) if refs else {}
     found, dropped = [], []
     for k, xs in lines.items():
         for x in xs:
             cited = [str(r) for r in x.get("refs") or []]
+            unread = [r for r in cited if allowed is not None and r not in allowed]
             bad = [r for r in cited if not ok.get(r)]
             line = {**x, "refs": cited}
             if k == "ask":
                 line["documents"] = [str(d) for d in x.get("documents") or []]
             if not cited:
                 dropped.append({**line, "section": k, "unknownRefs": [], "reason": "it cites no record"})
+            elif unread:
+                dropped.append({**line, "section": k, "unknownRefs": unread, "refused": True,
+                                "reason": f"{', '.join(unread[:6])} {'was' if len(unread) == 1 else 'were'} not read "
+                                          f"in this run (the agent may cite only the case's firms and the records "
+                                          f"its reads returned)"})
             elif bad:
                 dropped.append({**line, "section": k, "unknownRefs": bad,
                                 "reason": f"{', '.join(bad[:6])} {'is' if len(bad) == 1 else 'are'} not in the store"})
@@ -358,13 +368,72 @@ def cited(out):
     return [str(r) for k in SECTIONS for x in out.get(k) or [] if isinstance(x, dict) for r in x.get("refs") or []]
 
 
-def handlers(g, tin, cfg):
+class Reads:
+    """Where Brief me reads, checks and keeps records (step 4zr; research 95 options 1-3).
+
+    office(fn)  fn(Graph) on the office store: the Neo4j graph server when it runs, else data/demo.rl (server.py
+                _read_office), so the worklist, the case copy and the agent read one source. `engine` names it.
+    copy(fn)    fn(Graph) on the case's own copy (cases/<ref>.rl), or None (no copy: the check runs on the office).
+    present(ids) the ids among these that are in the copy; pull(ids) copies the ones that are not into it from the
+                office store, marked pulledFrom / pulledAt / pulledSha256 (tracelink/pull.py), and returns
+                {"pulled": [ids], "notFound": [ids]}.
+    keys        the case's firms: always citable.
+    `Reads.local(g)` is one Relate store for everything and no copy (the command line, tests, the static site)."""
+
+    def __init__(self, office, engine, copy=None, present=None, pull=None, keys=()):
+        self.office, self.engine, self.copy, self.present, self.pull = office, engine, copy, present, pull
+        self.keys = {str(k) for k in keys}
+
+    @classmethod
+    def local(cls, g):
+        return cls(lambda fn: fn(g), "Relate file")
+
+    def check(self, fn):
+        """The facts check runs where the officer's records are: the case copy if there is one."""
+        return (self.copy or self.office)(fn)
+
+
+def strings(x):
+    """Every text value in the gathered facts: the ids a line may cite are among them."""
+    if isinstance(x, str):
+        yield x
+    elif isinstance(x, dict):
+        for k, v in x.items():
+            yield str(k)
+            yield from strings(v)
+    elif isinstance(x, (list, tuple)):
+        for v in x:
+            yield from strings(v)
+
+
+def handlers(g, tin, cfg, reads=None):
     """The procedure's steps for one firm. Each sees only the values the procedure file gives it."""
+    rd = reads or Reads.local(g)
+    allowed = set(rd.keys) | {tin}
+    office_note = {"engine": rd.engine, "outside": [], "pulled": [], "notFound": []}
+
+    def check(draft):
+        """Refuse ids this run did not read; pull cited office records missing from the copy; then check."""
+        refs = [r for r in cited(draft) if r in allowed]
+        pulled = []
+        if rd.pull and refs:
+            got = rd.pull(refs)
+            pulled = got["pulled"]
+            office_note["pulled"] = list(dict.fromkeys([*office_note["pulled"], *pulled]))
+            office_note["notFound"] = list(dict.fromkeys([*office_note["notFound"], *got.get("notFound", [])]))
+        return rd.check(lambda cg: verify(cg, draft, allowed)), pulled
+
     def gather_step(i):
-        facts, read = gather(g, i["firm"])
+        facts, read = rd.office(lambda og: gather(og, i["firm"]))
+        allowed.update(strings(facts))
+        here = rd.present(read) if rd.present else None
+        outside = [r for r in read if r not in here] if here is not None else []
+        office_note["outside"] = outside
         n = len(facts.get("checks") or [])
-        return {"facts": facts, "_read": read,
-                "_summary": f"{len(read)} records read; {n} check{'s' * (n != 1)} fired"}
+        where = "" if rd.engine == "Relate file" else f" from the office store ({rd.engine})"
+        return {"facts": facts, "_read": read, "_office": outside,
+                "_summary": f"{len(read)} records read{where}; {n} check{'s' * (n != 1)} fired"
+                            + (f"; {len(outside)} of them not in this case's copy" if outside else "")}
 
     def draft(i):
         out = model_json(cfg, DRAFT_SYSTEM, f"Brief me on taxpayer {i['firm']}. The facts:\n{facts_text(i['facts'])}")
@@ -374,7 +443,7 @@ def handlers(g, tin, cfg):
         return {"draft": out, "_read": cited(out), "_summary": f"{n} line{'s' * (n != 1)} drafted"}
 
     def guard(i):
-        v = verify(g, i["draft"])
+        v, pulled = check(i["draft"])
         failed = v["dropped"]
         if not v["findings"]:
             verdict, why = "stop", "no line of the draft held up against its records"
@@ -382,9 +451,9 @@ def handlers(g, tin, cfg):
             verdict, why = ("fix", None) if failed else ("passed", None)
         c = v["checked"]
         return {"checked": v, "failed": failed, "verdict": verdict, "failure": why,
-                "_read": [r for k in SECTIONS for x in v[k] for r in x["refs"]],
+                "_read": [r for k in SECTIONS for x in v[k] for r in x["refs"]], "_pulled": pulled,
                 "_summary": f"{c['claims']} lines checked ({c['facts']} facts); {c['kept']} kept, "
-                            f"{len(failed)} failed"}
+                            f"{len(failed)} failed" + pulled_words(pulled)}
 
     def fix(i):
         bad = [{"was": n, "section": d["section"], **{k: d[k] for k in ("text", "question", "documents", "refs",
@@ -398,7 +467,7 @@ def handlers(g, tin, cfg):
 
     def reguard(i):
         lines = i["fixed"]
-        v = verify(g, {k: [x for x in lines if x["section"] == k] for k in SECTIONS})
+        v, pulled = check({k: [x for x in lines if x["section"] == k] for k in SECTIONS})
         kept = {k: v[k] for k in SECTIONS}
         n_kept = sum(len(x) for x in kept.values())
         was = {x.get("was") for k in SECTIONS for x in kept[k]}
@@ -414,8 +483,9 @@ def handlers(g, tin, cfg):
         passed = not v["dropped"]
         return {"checked": checked, "verdict": "passed" if passed else "failed",
                 "failure": None if passed else "some lines still did not match their records after one fix",
-                "_read": [r for k in SECTIONS for x in kept[k] for r in x["refs"]],
-                "_summary": f"{len(lines)} fixed lines checked; {n_kept} kept, {len(v['dropped'])} failed again"}
+                "_read": [r for k in SECTIONS for x in kept[k] for r in x["refs"]], "_pulled": pulled,
+                "_summary": f"{len(lines)} fixed lines checked; {n_kept} kept, {len(v['dropped'])} failed again"
+                            + pulled_words(pulled)}
 
     def deliver(i):
         out = i["checked"]
@@ -428,7 +498,7 @@ def handlers(g, tin, cfg):
         return {"brief": b, "_read": cited(b), "_summary": f"{out['checked']['kept']} lines to the officer"}
 
     def offline_step(i):
-        b = offline(g, i["firm"])
+        b = rd.office(lambda og: offline(og, i["firm"]))
         why = i["failure"]
         if cfg and why and why != NO_MODEL:
             b["note"] = f"The model's brief did not hold up ({why}), so this is the brief written from the nine checks."
@@ -436,32 +506,42 @@ def handlers(g, tin, cfg):
         return {"brief": b, "_read": cited(b),
                 "_summary": "written from the checks" + (f": {why}" if why and why != NO_MODEL else "")}
 
-    return {"gather": gather_step, "draft": draft, "guard": guard, "fix": fix, "reguard": reguard,
-            "deliver": deliver, "offline": offline_step}
+    hs = {"gather": gather_step, "draft": draft, "guard": guard, "fix": fix, "reguard": reguard,
+          "deliver": deliver, "offline": offline_step}
+    return hs, office_note
 
 
-def walk_brief(g, tin, cfg):
-    """Brief me as the procedure: returns the brief with `run` (this run's trace) and `procedure` (its outline)."""
+def pulled_words(pulled):
+    n = len(pulled)
+    return f"; {n} cited record{'s' * (n != 1)} pulled into this case's copy from the office store" if n else ""
+
+
+def walk_brief(g, tin, cfg, reads=None):
+    """Brief me as the procedure: returns the brief with `run` (this run's trace) and `procedure` (its outline).
+    `run.office` says which store the reads came from and which cited records were pulled into the case copy."""
     proc = R.load("brief")
     if cfg:
         cfg.setdefault("calls", 0)
-    state, run = R.walk(proc, handlers(g, tin, cfg), {"firm": tin, "failure": None},
+    hs, office_note = handlers(g, tin, cfg, reads)
+    state, run = R.walk(proc, hs, {"firm": tin, "failure": None},
                         model=lambda: cfg["model"] if cfg and cfg.get("calls") else None)
     run["modelCalls"] = cfg.get("calls", 0) if cfg else 0
+    run["office"] = office_note
     return {**state["brief"], "run": run, "procedure": R.outline(proc)}
 
 
-def brief(g, tin, question=None, log=None, keep=None):
+def brief(g, tin, question=None, log=None, keep=None, reads=None):
     """The briefing on one taxpayer (and the officer's question, if any). It never raises for a model problem.
 
     Brief me (no question) walks the procedure agent/procedures/brief.yaml: fixed reads, one model call to draft, the
     facts check, at most one fix, and the offline brief when the model fails (step 4zo); `keep(proc, run)` is called
     with the run's trace so the server can keep it in the case copy. A question goes to the free tool-using agent
-    ("Ask the agent"); a model that is down, busy on every fallback, or answers something that is not the JSON asked
+    ("Ask the agent"). `reads` (Reads, step 4zr) says where Brief me reads, checks and pulls records (default: `g`
+    alone). A model that is down, busy on every fallback, or answers something that is not the JSON asked
     for gives the offline briefing with a `note` saying why."""
     cfg = config()
     if not question:
-        b = walk_brief(g, tin, cfg)
+        b = walk_brief(g, tin, cfg, reads)
         if keep:
             keep(R.load("brief"), b["run"])
         return b

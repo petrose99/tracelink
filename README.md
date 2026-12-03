@@ -246,6 +246,15 @@ seal of a case copy covers its runs too. On the case page, "How the agent worked
 steps with their time and how many records each read (steps not needed are greyed); pick a step and the records it
 read light up in the drawing. "Ask the agent" is still the free tool-using agent, for open questions.
 
+Brief me reads where the worklist and the case copy come from: the office store (Neo4j when it runs, else
+`data/demo.rl`), through the same office reader, not a file of its own. A line may cite only the case's firms and the
+records its fixed reads returned; any other id is refused before it is looked up. A cited record that is not in the
+case copy is copied into it before the check, marked with where it came from (`pulledFrom`), when (`pulledAt`) and a
+sha256 of what it said (`pulledSha256`), so the facts check, the sealed case file and a reviewer all see the same
+records ([`tracelink/pull.py`](tracelink/pull.py)); "Get changes" pulls such records in again. The trace keeps the two
+apart: `readOffice` and `pulled` on each step, and `READ {from: "copy" | "office"}`. "How the agent worked" says which
+records were pulled in. The copy holds the case firm two steps out, so on the demo world this rarely happens.
+
 Measured with the live key on the demo world, one firm per check (`python -m agent.measure_procedure`,
 [results/brief-procedure.json](results/brief-procedure.json), 3 Dec): Gemma (`gemma-4-31b-it`) did not answer at all
 that day, so every brief came from the backup `gemini-3.5-flash-lite`. The steps: 9 of 9 briefs from the model, 2.2

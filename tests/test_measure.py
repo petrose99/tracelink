@@ -45,11 +45,18 @@ def test_pick_refuses_another_seed(g):
         M.pick(g, 8, 4)
 
 
-def answer(question, wrong=False):
+OWN = {"NV-T-047": (P78, "59,643"), "NV-T-049": ("PAY-00087", None), "NV-T-004": ("PAY-00004", None)}
+
+
+def answer(question, wrong=False, tin="NV-T-047", g=None):
     # Brief me sends a draft with no line that holds up to the brief written from the checks (4zo), so every draft
-    # here keeps one right line; `wrong` adds a line with the wrong amount.
+    # here keeps one right line, citing a payment of the firm's own (an id its reads never returned is refused, 4zr);
+    # `wrong` adds a line with the wrong amount.
+    pid, amt = OWN[tin]
+    if amt is None:
+        amt = f"{round(g.cards([pid])[pid]['values']['amount']):,}"
     return {"summary": "s", "raises_question": question, "findings": [
-        {"text": "Elm Minerals paid Zephyr Pharma 59,643 XTS.", "refs": [P78]},
+        {"text": f"The firm's bank shows a payment of {amt} XTS.", "refs": [pid]},
         {"text": "A payment that is not there.", "refs": ["PAY-99999"]},
         {"text": "No record cited."}] + ([{"text": "Elm Minerals paid Zephyr Pharma 900,000 XTS.", "refs": [P78]}]
                                          if wrong else []),
@@ -66,7 +73,7 @@ def test_counts_and_wrong_questions(g, monkeypatch):
         if messages[0]["content"] == B.FIX_SYSTEM:      # Brief me's one fix (4zo): the model leaves the lines out
             return {"role": "assistant", "content": json.dumps({"lines": []})}
         tin = messages[1]["content"].split("taxpayer ")[1].split(".")[0]
-        a = answer(question=tin in ("NV-T-047", "NV-T-049"), wrong=tin == "NV-T-047")
+        a = answer(question=tin in ("NV-T-047", "NV-T-049"), wrong=tin == "NV-T-047", tin=tin, g=g)
         return {"role": "assistant", "content": json.dumps(a)}
 
     monkeypatch.setattr(B, "chat", chat)
