@@ -132,3 +132,47 @@ def test_changing_a_finding_in_relate_changes_the_worklist(demo):
     last = cs.groups[-1]
     g.execute("MATCH (f:Finding {key: $k}) SET f.value = 1.0e12", {"k": last["key"]})
     assert F.worklist(g, SLOTS)[0]["key"] == last["key"]
+
+
+def old_diff(before, after, ref):
+    """tracelink/guesses.py what_if's compare before 4zt part 2 (b19c5dd)."""
+    k = lambda h: (h["check"], tuple(sorted(h["members"])))  # noqa: E731
+    kb, ka = {k(h): h for h in before}, {k(h): h for h in after}
+    mine = (lambda hs: sum(1 for h in hs if ref in h["members"])) if ref else (lambda hs: None)
+    return {"added": [ka[x] for x in ka if x not in kb], "gone": [kb[x] for x in kb if x not in ka],
+            "before": mine(before), "after": mine(after)}
+
+
+def test_relate_says_what_a_guess_changes_as_the_old_compare_did(tmp_path, monkeypatch):
+    """Every scripted guess for the demo cases: what checks/whatif.cypher says it adds and takes away, and the case
+    firm's counts, are what the old Python compare said on the same findings."""
+    import json
+    from agent import propose as P
+    from tracelink import casecopy as CC
+    seen = []
+    real = F.compare
+
+    def spy(db, before, after, ref=None):
+        got = real(db, before, after, ref)
+        seen.append((old_diff(before, after, ref), got))
+        return got
+    monkeypatch.setattr(F, "compare", spy)
+    db = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)
+    try:
+        hits = checks.run(db)
+        for ref in sorted(json.loads(P.SCRIPT.read_text())["cases"]):
+            cc = CC.CaseCopy(ref, tmp_path)
+            cc.make(db, "demo file", hits)
+            P.investigate(lambda fn: fn(cc.open()), ref, cfg=False)
+            cc.close()
+    finally:
+        db.close()
+    assert len(seen) >= 5 and any(new["added"] for _, new in seen) and any(new["gone"] for _, new in seen)
+    for old, new in seen:
+        assert [F.fid(h) for h in new["added"]] == [F.fid(h) for h in old["added"]]
+        assert [F.fid(h) for h in new["gone"]] == [F.fid(h) for h in old["gone"]]
+        assert (new["before"], new["after"]) == (old["before"], old["after"])
+    # Without a case firm there are no counts; with no findings at all, nothing is added or gone.
+    empty = relate.connect(":memory:")
+    assert real(empty, [], [], None) == {"added": [], "gone": [], "before": None, "after": None}
+    empty.close()

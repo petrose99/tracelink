@@ -10,6 +10,8 @@ import type { GuessConf } from "./guesses";
 
 /** guesses.ts `apply`, passed in (this module imports types only, so Node can run it for the parity test). */
 export type Apply = (exec: Exec, conf: GuessConf, g: { kind: "link" | "same"; type: string | null; a: string; b: string; guessId: string }) => void;
+/** guesses.ts `compare` (checks/whatif.cypher), passed in for the same reason. */
+export type Compare = <H extends { check: string; members: string[] }>(exec: Exec, conf: GuessConf, before: H[], after: H[], ref: string | null) => { added: H[]; gone: H[] };
 
 interface EvSpec { q: string[]; say: string }
 interface ExplSpec {
@@ -191,7 +193,6 @@ function guessOf(conf: ExplainConf, key: string, exec: Exec, x: string, o: strin
   return { guessId: `E-${key}`, kind: spec.kind, type: spec.type ?? null, a: ends[spec.a], b: ends[spec.b] };
 }
 
-const hitKey = (h: { check: string; members: string[] }) => `${h.check}|${[...h.members].sort().join("+")}`;
 const show = (h: FullHit): Shown => ({ check: h.check, title: h.title, members: h.members });
 
 export interface ExplainResult {
@@ -201,7 +202,7 @@ export interface ExplainResult {
 
 /** Test the scripted explanations (every one that applies) of case firm `x` on throwaway copies of the case copy. */
 export function explain(part: Dump, files: CheckFile[], conf: ExplainConf, guessConf: GuessConf, x: string,
-                        scratch: () => { exec: Exec; free: () => void }, apply: Apply): ExplainResult {
+                        scratch: () => { exec: Exec; free: () => void }, apply: Apply, compare: Compare): ExplainResult {
   const t0 = performance.now();
   const s0 = copyOf(part, scratch);
   let base: FullHit[], sub: Subject | null, names = { x, o: "" }, keys: string[] = [];
@@ -216,7 +217,6 @@ export function explain(part: Dump, files: CheckFile[], conf: ExplainConf, guess
   if (!sub) return { subject: null, explanations: [], copies: 0, ms: 0, parallel: 0, by: "scripted",
                      note: "Nobody on the records stands out to explain this firm's dealings with." };
   const t1 = performance.now();
-  const kb = new Map(base.map((h) => [hitKey(h), h]));
   const outs: Tested[] = keys.map((key) => {
     const tk = performance.now();
     const s = copyOf(part, scratch);
@@ -228,10 +228,9 @@ export function explain(part: Dump, files: CheckFile[], conf: ExplainConf, guess
       if (g) apply(s.exec, guessConf, g);
       const inCopy = rows(s.exec, "MATCH ()-[r]->() WHERE r.sourcePk STARTS WITH 'guess:' RETURN r.sourcePk AS k").map((r) => String(r.k)).sort();
       const after = runFull(s.exec, files);
-      const ka = new Map(after.map((h) => [hitKey(h), h]));
+      const diff = compare(s.exec, guessConf, base, after, null);      // checks/whatif.cypher, in this copy
       return { key, title: e.title.split("{x}").join(names.x).split("{o}").join(names.o), lawful: e.lawful, ...a, dropped: [], facts: null,
-               guess: g, inCopy, checks: { added: [...ka].filter(([k]) => !kb.has(k)).map(([, h]) => show(h)),
-                                           gone: [...kb].filter(([k]) => !ka.has(k)).map(([, h]) => show(h)), found: after.length },
+               guess: g, inCopy, checks: { added: diff.added.map(show), gone: diff.gone.map(show), found: after.length },
                ms: Math.round(performance.now() - tk) };
     } finally { s.free(); }
   });

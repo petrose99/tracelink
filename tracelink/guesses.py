@@ -27,6 +27,7 @@ import re
 
 import relate
 
+from checks import findings as F
 from checks import run as checks
 from tracelink import dump as D
 from tracelink import review as R
@@ -141,10 +142,6 @@ def store(db, case, guess, by):
 
 # ---------- what a guess would change (the server works it out; the agent's word counts for nothing) ----------
 
-def _hit_key(h):
-    return h["check"], tuple(sorted(h["members"]))
-
-
 def _names(db, ids):
     return {r["id"]: r["name"] for r in _rows(db, "UNWIND $ids AS i MATCH (t:Taxpayer {id: i}) "
                                                   "RETURN t.id AS id, t.label AS name", {"ids": list(ids)})}
@@ -200,19 +197,17 @@ def what_if(copy_db, g, ref=None, script=None):
         scratch.execute("MATCH (x:Guess) DETACH DELETE x")
         apply(scratch, g)
         after = checks.run(scratch)
+        diff = F.compare(scratch, before, after, ref)      # checks/whatif.cypher, in the throwaway graph
     finally:
         scratch.close()
-    kb, ka = {_hit_key(h): h for h in before}, {_hit_key(h): h for h in after}
-    added = [ka[k] for k in ka if k not in kb]
-    gone = [kb[k] for k in kb if k not in ka]
+    added, gone = diff["added"], diff["gone"]
     names = _names(copy_db, {m for h in added + gone for m in h["members"]})
 
     def show(h):
         return {"check": h["check"], "title": h["title"], "members": h["members"],
                 "names": [names.get(m, m) for m in h["members"]], "why": h["why"], "refs": h["refs"]}
-    mine = (lambda hs: sum(1 for h in hs if ref in h["members"])) if ref else (lambda hs: None)
     return {"added": [show(h) for h in added], "gone": [show(h) for h in gone],
-            "caseFirm": {"before": mine(before), "after": mine(after)},
+            "caseFirm": {"before": diff["before"], "after": diff["after"]},
             "ms": round((time.perf_counter() - t0) * 1000)}
 
 

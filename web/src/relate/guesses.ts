@@ -18,6 +18,8 @@ export interface GuessConf {
   same: string[];
   reasonMax: number;
   script: { by: string; cases: Record<string, ScriptStep[]> };
+  whatIf: string;                                     // checks/whatif.cypher: which findings a guess adds and takes away
+  whatIfWrite: string;                                // checks/findings.py SIDES: both sides as Finding nodes
 }
 export interface Finding { check: string; title: string; members: string[]; names: string[] }
 export interface WhatIf { added: Finding[]; gone: Finding[]; caseFirm: { before: number; after: number }; ms: number }
@@ -128,8 +130,6 @@ export function apply(exec: Exec, conf: GuessConf, g: Pick<Guess, "kind" | "type
   for (const q of conf.derive) rows(exec, q);
 }
 
-const key = (h: Hit) => `${h.check}|${[...h.members].sort().join("+")}`;
-
 /** What the nine checks find on the copy with the guess made real, against the copy as it is. `scratch` makes an
  * empty in-memory Relate graph and gives its exec and a way to free it. */
 export function whatIf(copyExec: Exec, part: Dump, files: CheckFile[], conf: GuessConf, g: Pick<Guess, "kind" | "type" | "a" | "b" | "guessId">,
@@ -137,7 +137,7 @@ export function whatIf(copyExec: Exec, part: Dump, files: CheckFile[], conf: Gue
   const t0 = performance.now();
   const before = runAll(copyExec, files);
   const s = scratch();
-  let after: Hit[];
+  let diff: ReturnType<typeof compare<Hit>>;
   try {
     for (const b of part.batches) {
       const r = s.exec(b.cypher, b.rows ? { rows: b.rows } : null);
@@ -145,19 +145,36 @@ export function whatIf(copyExec: Exec, part: Dump, files: CheckFile[], conf: Gue
     }
     rows(s.exec, "MATCH (x:Guess) DETACH DELETE x");
     apply(s.exec, conf, g);
-    after = runAll(s.exec, files);
+    diff = compare(s.exec, conf, before, runAll(s.exec, files), ref);
   } finally {
     s.free();
   }
-  const kb = new Map(before.map((h) => [key(h), h])), ka = new Map(after.map((h) => [key(h), h]));
-  const added = [...ka].filter(([k]) => !kb.has(k)).map(([, h]) => h);
-  const gone = [...kb].filter(([k]) => !ka.has(k)).map(([, h]) => h);
+  const { added, gone } = diff;
   const ids = [...new Set([...added, ...gone].flatMap((h) => h.members))];
   const names = new Map(rows(copyExec, "UNWIND $ids AS i MATCH (t:Taxpayer {id: i}) RETURN t.id AS id, t.label AS name", { ids }).map((r) => [r.id as string, r.name as string]));
   const title = new Map(files.map((f) => [f.id, f.title]));
   const show = (h: Hit): Finding => ({ check: h.check, title: title.get(h.check) ?? "", members: h.members, names: h.members.map((m) => names.get(m) ?? m) });
-  const mine = (hs: Hit[]) => hs.filter((h) => h.members.includes(ref)).length;
-  return { added: added.map(show), gone: gone.map(show), caseFirm: { before: mine(before), after: mine(after) }, ms: Math.round(performance.now() - t0) };
+  return { added: added.map(show), gone: gone.map(show), caseFirm: { before: diff.before, after: diff.after }, ms: Math.round(performance.now() - t0) };
+}
+
+/** checks/findings.py compare: both sides written as Finding nodes into the throwaway graph, then checks/whatif.cypher
+ * says which findings the guess adds and takes away, and how many are on the case firm before and after. */
+export function compare<H extends { check: string; members: string[] }>(exec: Exec, conf: GuessConf, before: H[], after: H[], ref: string | null): { added: H[]; gone: H[]; before: number; after: number } {
+  const fs: Record<string, unknown>[] = [];
+  const hit = new Map<string, H>();
+  for (const [side, hs] of [["before", before], ["after", after]] as const) {
+    for (const h of hs) {
+      const k = [...h.members].sort().join("+");
+      const id = `${side}:${h.check}:${k}`;
+      if (hit.has(id)) continue;
+      hit.set(id, h);
+      fs.push({ id, check: h.check, key: k, members: h.members, side, seq: fs.length });
+    }
+  }
+  if (fs.length) rows(exec, conf.whatIfWrite, { fs });
+  const r = rows(exec, conf.whatIf, { ref })[0] ?? { added: [], gone: [], before: 0, after: 0 };
+  return { added: (r.added as string[]).map((i) => hit.get(i)!), gone: (r.gone as string[]).map((i) => hit.get(i)!),
+           before: Number(r.before), after: Number(r.after) };
 }
 
 /** The checks in the order Python's checks.run gives them (by check, then value high to low). */

@@ -78,7 +78,7 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       const part = CC.cut(dump, sel, ref, "2026-01-01T00:00:00Z");
       let live = 0;
       const scratch = () => { const s = new RelateDb(); live++; return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => { s.free(); live--; } }; };
-      const res = EX.explain(part, checks.files, checks.explain, checks.guess, ref, scratch, GS.apply);
+      const res = EX.explain(part, checks.files, checks.explain, checks.guess, ref, scratch, GS.apply, GS.compare);
       out.push({ status: 200, body: { ...res, live } });
       continue;
     }

@@ -61,12 +61,14 @@ def explain_conf():
 def guess_conf():
     """The guesses' rules and the scripted guesses for the demo cases (tracelink/guesses.py, agent/offline_guesses.json),
     so the browser stores and tests a guess the same way the server does."""
+    from checks import findings as F
     from tracelink import guesses as GS
     from world.generate import DERIVE
     script = json.loads((ROOT / "agent" / "offline_guesses.json").read_text())
     return {"derive": list(DERIVE.values()), "derivedTypes": list(DERIVE), "same": sorted(GS.SAME),
             "links": {t: [sorted(a), sorted(b)] for t, (a, b) in GS.LINKS.items()}, "reasonMax": GS.REASON_MAX,
-            "script": {"by": script["by"], "cases": script["cases"]}}
+            "script": {"by": script["by"], "cases": script["cases"]},
+            "whatIf": F.text(F.WHATIF), "whatIfWrite": F.SIDES.strip()}
 
 
 def copy_queries():

@@ -82,4 +82,37 @@ def worklist(db, slots):
 
 
 def query():
-    return "\n".join(ln for ln in WORKLIST.read_text().splitlines() if not ln.startswith("//"))
+    return text(WORKLIST)
+
+
+WHATIF = HERE / "whatif.cypher"
+
+SIDES = """
+UNWIND $fs AS x
+CREATE (:Finding {id: x.id, check: x.check, key: x.key, members: x.members, side: x.side, seq: x.seq})
+"""
+
+
+def text(path):
+    """A .cypher file without its comment lines."""
+    return "\n".join(ln for ln in pathlib.Path(path).read_text().splitlines() if not ln.startswith("//"))
+
+
+def compare(db, before, after, ref=None):
+    """Which findings a guess adds and takes away, worked out by checks/whatif.cypher in `db` (the throwaway graph):
+    {"added": [hit], "gone": [hit], "before": n, "after": n} (counts on `ref`, None without one)."""
+    fs, hit = [], {}
+    for side, hs in (("before", before), ("after", after)):
+        for h in hs:
+            i = f"{side}:{fid(h)}"
+            if i in hit:
+                continue
+            hit[i] = h
+            fs.append({"id": i, "check": h["check"], "key": key(sorted(h["members"])), "members": list(h["members"]),
+                       "side": side, "seq": len(fs)})
+    if fs:
+        db.execute(SIDES, {"fs": fs})
+    rows = [dict(r) for r in db.execute(text(WHATIF), {"ref": ref})]
+    r = rows[0] if rows else {"added": [], "gone": [], "before": 0, "after": 0}
+    return {"added": [hit[i] for i in r["added"]], "gone": [hit[i] for i in r["gone"]],
+            "before": r["before"] if ref else None, "after": r["after"] if ref else None}

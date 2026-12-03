@@ -189,7 +189,7 @@ function explain(r: Ready, ref: string, run: boolean): X.Answer {
   if (!r.explainConf || !r.guessConf) return [503, { error: "this build of the site has no explanations" }];
   if (!r.copies.has(ref)) { const [st, body] = copyOpen(r, ref); if (st !== 200) return [st, body]; }
   const c = r.copies.get(ref)!;
-  const res = EX.explain(c.part, r.files, r.explainConf, r.guessConf, ref, scratch, GS.apply);
+  const res = EX.explain(c.part, r.files, r.explainConf, r.guessConf, ref, scratch, GS.apply, GS.compare);
   const out = { ref, state: "done", inBrowser: true, ...res };
   r.explained.set(ref, out);
   return [200, out];

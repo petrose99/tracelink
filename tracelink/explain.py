@@ -30,6 +30,7 @@ import relate
 
 from agent import facts as F
 from agent.graph import Graph
+from checks import findings as FN
 from checks import run as checks
 from tracelink import guesses as G
 
@@ -240,10 +241,6 @@ def guess_of(key, db, x, o, ev):
             "b": ends[spec["b"]]}
 
 
-def _hit_key(h):
-    return h["check"], tuple(sorted(h["members"]))
-
-
 def _one(script, x, o, kind, key, base, names):
     """One explanation on its own throwaway copy: the records, the facts check, the guess, the nine checks."""
     t0 = time.perf_counter()
@@ -265,9 +262,9 @@ def _one(script, x, o, kind, key, base, names):
         out["inCopy"] = sorted(r["k"] for r in _rows(db, "MATCH ()-[r]->() WHERE r.sourcePk STARTS WITH 'guess:' "
                                                          "RETURN r.sourcePk AS k"))
         after = checks.run(db)
-    kb, ka = {_hit_key(h): h for h in base}, {_hit_key(h): h for h in after}
+        diff = FN.compare(db, base, after)                 # checks/whatif.cypher, in this copy
     show = lambda h: {"check": h["check"], "title": h["title"], "members": h["members"], "why": h["why"]}  # noqa: E731
-    out["checks"] = {"added": [show(ka[k]) for k in ka if k not in kb], "gone": [show(kb[k]) for k in kb if k not in ka],
+    out["checks"] = {"added": [show(h) for h in diff["added"]], "gone": [show(h) for h in diff["gone"]],
                      "found": len(after)}
     out["ms"] = round((time.perf_counter() - t0) * 1000)
     return out
