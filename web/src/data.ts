@@ -222,6 +222,8 @@ export interface BriefRun { id: string; outcome: string; ms: number; model: stri
 export interface BriefProcedure {
   name: string; version: number;
   steps: { name: string; kind: "script" | "model" | "router" | "end"; label: string | null; does: string | null }[];
+  /** The Cypher the walk asks Relate after every step, for the next one (4zt). */
+  query?: string;
 }
 export type BriefResult = { ok: true; data: Brief } | { ok: false; message: string };
 

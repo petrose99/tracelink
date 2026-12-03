@@ -7,6 +7,9 @@ anything else:
 - each step is handed only the values it declares under `inputs`, and may set only those under `outputs`;
 - a model step that fails (an error, a timeout, an empty or unreadable answer: StepFailed) goes to its `on_error`.
 
+The YAML only seeds the procedure: the walk writes it into a Relate graph and asks Relate for the steps and for
+every move (Moves, agent/procedures/steps.cypher and next-step.cypher, step 4zt).
+
 The run's state is one JSON-able dict. Every step leaves a line in the run's trace: its name and kind, how long it
 took, which inputs it was given, a one-line summary of its result, the records it read, and where a router sent it.
 agent/trace.py keeps the trace as a small graph in the case copy.
@@ -135,16 +138,61 @@ def run_id():
     return f"run-{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}-{secrets.token_hex(3)}"
 
 
-def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter):
-    """Walk the procedure from its first step. handlers[name](inputs) -> dict of outputs, plus optional
-    '_read' (record ids the step read or cited), '_summary' (one line), '_office' (ids it read from the office store
-    that are not in the case copy) and '_pulled' (cited ids pulled into the copy). A model step's handler raises StepFailed
-    when the model gave nothing usable. Returns (state, run): run is the trace (see agent/trace.py)."""
-    steps = {s["name"]: s for s in proc["steps"]}
-    order = [s["name"] for s in proc["steps"]]
+class Moves:
+    """The procedure as a graph in Relate, asked which step may come next (step 4zt). The YAML file only seeds it
+    (agent/trace.py write_procedure); the steps come back from steps.cypher and every move from next-step.cypher.
+    By default a throwaway in-memory Relate graph, opened and closed by the walk on its own thread; `db` lets a caller
+    (a test) hand in a graph it has already written, or changed."""
+
+    def __init__(self, proc, db=None):
+        from agent import trace as T        # trace imports this module
+        self.T, self.own = T, db is None
+        if db is None:
+            import relate
+            db = relate.connect(":memory:")
+            T.write_procedure(db, proc)
+        self.db, self.pid = db, f"procedure:{proc['procedure']}@{proc['version']}"
+        self.asked = 0
+
+    def steps(self):
+        rows = [dict(r) for r in self.db.execute(self.T.query("steps"), {"procedure": self.pid})]
+        if not rows:
+            raise ProcedureError(f"{self.pid} has no steps in Relate")
+        for r in rows:
+            r["inputs"], r["outputs"] = list(r["inputs"] or []), list(r["outputs"] or [])
+        return rows
+
+    def next(self, step, failed=False, value=None):
+        """(to, when) for the move the graph allows, or None when it allows none."""
+        self.asked += 1
+        rows = list(self.db.execute(self.T.query("next-step"),
+                                    {"procedure": self.pid, "step": step, "failed": failed, "value": value}))
+        return (rows[0]["to"], rows[0]["when"]) if rows else None
+
+    def close(self):
+        if self.own:
+            self.db.close()
+
+
+def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter, db=None):
+    """Walk the procedure from its first step, asking Relate for every move (Moves). handlers[name](inputs) -> dict of
+    outputs, plus optional '_read' (record ids the step read or cited), '_summary' (one line), '_office' (ids it read
+    from the office store that are not in the case copy) and '_pulled' (cited ids pulled into the copy). A model step's
+    handler raises StepFailed when the model gave nothing usable. Returns (state, run): run is the trace (see
+    agent/trace.py); run["movesAsked"] counts the next-step queries."""
+    mv = Moves(proc, db)
+    try:
+        return _walk(mv, proc, handlers, state, model, clock)
+    finally:
+        mv.close()
+
+
+def _walk(mv, proc, handlers, state, model, clock):
+    rows = mv.steps()
+    steps = {s["name"]: s for s in rows}
     started = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     t_run = clock()
-    trace, seen, cur = [], set(), order[0]
+    trace, seen, cur = [], set(), rows[0]["name"]
     while cur is not None:
         if cur in seen:
             raise ProcedureError(f"{cur} would run twice in one run")
@@ -159,20 +207,20 @@ def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter):
         nxt = None
         if s["kind"] == "router":
             val = str(given[s["on"]])
-            routes = {str(r["when"]): r["to"] for r in s["routes"]}
-            when = val if val in routes else "else"
-            if when not in routes:
+            got = mv.next(cur, value=val)
+            if got is None:
                 raise ProcedureError(f"{cur} has no route for '{val}'")
-            nxt = routes[when]
+            nxt, when = got
             line["summary"] = f"{val} → {nxt}"
             line["route"] = {"when": when, "to": nxt}
         else:
             try:
                 out = handlers[cur](given) or {}
             except StepFailed as e:
-                if not s.get("on_error"):
+                got = mv.next(cur, failed=True)
+                if got is None:
                     raise ProcedureError(f"{cur} failed and has no on_error") from e
-                nxt = s["on_error"]
+                nxt = got[0]
                 state = {**state, "failure": str(e)}
                 line["summary"] = f"no usable answer ({e}) → {nxt}"
                 line["route"] = {"when": "model failed", "to": nxt}
@@ -190,11 +238,9 @@ def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter):
                 if extra:
                     raise ProcedureError(f"{cur} set {', '.join(extra)}, which it does not declare")
                 state = {**state, **out}
-                if s["kind"] == "end":
-                    nxt = None
-                else:
-                    i = order.index(cur)
-                    nxt = order[i + 1] if i + 1 < len(order) else None
+                if s["kind"] != "end":
+                    got = mv.next(cur)
+                    nxt = got[0] if got else None
         line["ms"] = round((clock() - t0) * 1000)
         trace.append(line)
         if s["kind"] == "end":
@@ -204,7 +250,8 @@ def walk(proc, handlers, state, model=lambda: None, clock=time.perf_counter):
     if steps[last]["kind"] != "end":
         raise ProcedureError(f"the run stopped at {last}, which is not an end step")
     run = {"id": run_id(), "procedure": proc["procedure"], "version": proc["version"], "started": started,
-           "model": model(), "outcome": last, "ms": round((clock() - t_run) * 1000), "steps": trace}
+           "model": model(), "outcome": last, "ms": round((clock() - t_run) * 1000), "steps": trace,
+           "movesAsked": mv.asked}
     return state, run
 
 
@@ -212,4 +259,11 @@ def outline(proc):
     """The steps and moves the page draws (labels in plain words; routers fold into the step before them)."""
     return {"name": proc["procedure"], "version": proc["version"], "title": proc.get("title"),
             "steps": [{k: s.get(k) for k in ("name", "kind", "label", "does")} for s in proc["steps"]],
-            "moves": [{"from": a, "to": b, "type": t, "when": w} for a, b, t, w in edges(proc)]}
+            "moves": [{"from": a, "to": b, "type": t, "when": w} for a, b, t, w in edges(proc)],
+            "query": _next_query()}
+
+
+def _next_query():
+    """The Cypher the walk asks after every step (shown under "How the agent worked")."""
+    from agent import trace as T
+    return T.query("next-step")

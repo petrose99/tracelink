@@ -211,15 +211,23 @@ for (const width of [1440, 390]) {
       if (!(await box.count())) errs.push("agent steps: no 'How the agent worked'");
       else {
         if (await box.evaluate((d) => d.open)) errs.push("agent steps: open before it was asked for");
-        await box.locator("summary").click();
+        await box.locator(":scope > summary").click();
         const steps = await page.evaluate(() => ({
           taken: document.querySelectorAll(".agent-step:not(.off)").length, off: document.querySelectorAll(".agent-step.off").length,
-          words: document.querySelector("details.agent-steps-box")?.textContent ?? "",
+          // the officer's words only: the "Show the Cypher" block (4zt) holds the query, which may name its nodes
+          words: (() => { const c = document.querySelector("details.agent-steps-box")?.cloneNode(true);
+            c?.querySelectorAll(".hit-more").forEach((x) => x.remove()); return c?.textContent ?? ""; })(),
+          cypher: document.querySelector("details.agent-steps-box .hit-more pre")?.textContent ?? "",
         }));
         info.agentSteps = { taken: steps.taken, notTaken: steps.off, runs: b.run?.steps?.map((s) => s.step) };
         if (!b.run || steps.taken < 2 || steps.taken + steps.off !== (b.procedure?.steps ?? []).filter((s) => s.kind !== "router").length)
           errs.push(`agent steps: ${steps.taken} taken + ${steps.off} not taken`);
         if (/procedure|cursor|StepRun|router/i.test(steps.words)) errs.push("agent steps: jargon on screen");
+        if (!/NEXT\|ROUTES_TO/.test(steps.cypher)) errs.push("agent steps: no next-step Cypher (4zt)");
+        else {                       // open it for axe and the screenshot
+          await box.locator(".hit-more > summary").click();
+          info.agentSteps = { ...info.agentSteps, cypher: true };
+        }
         const first = box.locator(".agent-step .claim-point").first();
         if (await first.count()) {
           await first.click();

@@ -358,6 +358,18 @@ function AgentSteps({ b }: { b: Brief }) {
           );
         })}
       </ol>
+      {b.procedure.query && (
+        <details className="hit-more">
+          <summary>Show the Cypher</summary>
+          <div className="stack-sm">
+            <p className="small">
+              The steps and the moves between them are nodes and links in Relate. After each step the agent asks this
+              query which step may come next; a move the graph does not hold cannot happen.
+            </p>
+            <pre className="rel-cypher-code" tabIndex={0} aria-label="Cypher: which step comes next">{b.procedure.query}</pre>
+          </div>
+        </details>
+      )}
     </details>
   );
 }

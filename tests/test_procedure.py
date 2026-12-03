@@ -235,3 +235,77 @@ def test_the_case_file_export_carries_the_runs(g, monkeypatch, tmp_path):
     assert [s["step"] for s in T.run_path(db2, b["run"]["id"])] == path(b)
     db.close()
     db2.close()
+
+
+# ---------- the moves come from Relate (step 4zt) ----------
+
+def _old_next(proc, name, failed=False, value=None):
+    """The walk's moves as the Python runtime picked them before 4zt (file order, a router's routes, on_error)."""
+    steps = proc["steps"]
+    i = [s["name"] for s in steps].index(name)
+    s = steps[i]
+    if failed:
+        return s.get("on_error")
+    if s["kind"] == "router":
+        routes = {str(r["when"]): r["to"] for r in s["routes"]}
+        return routes.get(value, routes.get("else"))
+    if s["kind"] == "end":
+        return None
+    return steps[i + 1]["name"] if i + 1 < len(steps) else None
+
+
+@pytest.mark.parametrize("name", ["brief", "ask"])
+def test_relate_picks_the_same_move_as_the_old_python_walk_for_every_step(name):
+    p = R.load(name)
+    mv = R.Moves(p)
+    try:
+        assert [s["name"] for s in mv.steps()] == [s["name"] for s in p["steps"]]
+        for s in p["steps"]:
+            values = [str(r["when"]) for r in s.get("routes") or []] + ["no such value"]
+            for v in values if s["kind"] == "router" else [None]:
+                got = mv.next(s["name"], value=v)
+                assert (got[0] if got else None) == _old_next(p, s["name"], value=v), (s["name"], v)
+            if s["kind"] != "router":
+                got = mv.next(s["name"], failed=True)
+                assert (got[0] if got else None) == s.get("on_error"), s["name"]
+    finally:
+        mv.close()
+
+
+def test_the_walk_follows_the_graph_not_the_file():
+    p = {"procedure": "t", "version": 1, "steps": [
+        {"name": "a", "kind": "script", "inputs": [], "outputs": ["v"]},
+        {"name": "r", "kind": "router", "on": "v", "inputs": ["v"],
+         "routes": [{"when": "go", "to": "b"}, {"when": "else", "to": "c"}]},
+        {"name": "b", "kind": "end", "inputs": [], "outputs": []},
+        {"name": "c", "kind": "end", "inputs": [], "outputs": []}]}
+    h = {"a": lambda i: {"v": "go"}, "b": lambda i: {}, "c": lambda i: {}}
+    _, run = R.walk(p, h, {})
+    assert [s["step"] for s in run["steps"]] == ["a", "r", "b"] and run["movesAsked"] == 2
+    db = relate.connect(":memory:")
+    try:
+        T.write_procedure(db, p)       # the same seed, then one route changed in Relate only
+        db.execute("MATCH (:Step {name: 'r'})-[m:ROUTES_TO {when: 'go'}]->() DELETE m")
+        db.execute("MATCH (a:Step {name: 'r'}), (c:Step {name: 'c'}) CREATE (a)-[:ROUTES_TO {when: 'go'}]->(c)")
+        _, run = R.walk(p, h, {}, db=db)
+        assert [s["step"] for s in run["steps"]] == ["a", "r", "c"] and run["steps"][1]["route"]["to"] == "c"
+    finally:
+        db.close()
+
+
+def test_the_case_copy_keeps_the_step_graph_the_walk_used(g, monkeypatch, tmp_path):
+    model(monkeypatch, good(g))
+    b = B.brief(g, TIN)
+    db = relate.connect(str(tmp_path / "copy.rl"))
+    try:
+        T.write_run(db, R.load("brief"), b["run"], case=TIN)
+        mv = R.Moves(R.load("brief"), db=db)
+        assert [s["name"] for s in mv.steps()][:3] == ["gather", "draft", "guard"]
+        taken = [s["step"] for s in b["run"]["steps"]]
+        for s, nxt in zip(b["run"]["steps"], taken[1:]):     # every move the run took, asked again of the kept copy
+            r = s.get("route")
+            failed = bool(r and r["when"] == "model failed")
+            got = mv.next(s["step"], failed=failed, value=None if failed or not r else r["when"])
+            assert got and got[0] == nxt, s["step"]
+    finally:
+        db.close()

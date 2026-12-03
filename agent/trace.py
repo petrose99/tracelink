@@ -5,7 +5,7 @@ and which records each step read. Written to the case copy (cases/<ref>.rl, the 
 never to the office store. No prompts, no model answers' raw text and no keys are stored: only step names, times,
 input names, a one-line summary per step and record ids.
 
-    (:Procedure {id, name, version, title})-[:HAS_STEP]->(:Step {id, name, kind, label})
+    (:Procedure {id, name, version, title})-[:HAS_STEP]->(:Step {id, name, kind, label, seq, inputs, outputs, on})
     (:Step)-[:NEXT]->(:Step)                         file order
     (:Step)-[:ROUTES_TO {when}]->(:Step)             a router's route, or a model step's way out when it fails
     (:AgentRun {id, started, model, outcome, ms, case, office})-[:OF_PROCEDURE]->(:Procedure)
@@ -23,6 +23,8 @@ the ids it read from the office store that were not in the case copy, and `pulle
 
 Every node has an `id` (procedure:brief@1, step:brief@1/gather, run-..., run-.../0), so the case file's export and
 seal (tracelink/dump.py, which matches nodes on `id`) carry the runs too. `read` on a StepRun keeps all the ids, including register rows (the source record behind a link, not a node).
+The runtime walks this same graph (step 4zt): it writes the procedure into a Relate graph of its own, reads the steps
+with steps.cypher and asks next-step.cypher for every move, so the moves a run took are the links kept here.
 The two questions on the trace are plain Cypher files beside the procedure: untaken.cypher (moves the procedure
 allows that no run has taken) and run-path.cypher (one run's path).
 """
@@ -52,12 +54,14 @@ def write_procedure(db, proc):
     db.execute("MERGE (p:Procedure {id: $pid}) SET p.name = $name, p.version = $version, p.title = $title",
                {**p, "pid": f"procedure:{proc['procedure']}@{proc['version']}",
                 "title": proc.get("title") or proc["procedure"]})
-    for s in proc["steps"]:
+    for i, s in enumerate(proc["steps"]):
         db.execute("MATCH (p:Procedure {name: $name, version: $version}) "
-                   "MERGE (s:Step {id: $key}) SET s.name = $step, s.kind = $kind, s.label = $label "
+                   "MERGE (s:Step {id: $key}) SET s.name = $step, s.kind = $kind, s.label = $label, s.seq = $seq, "
+                   "s.inputs = $inputs, s.outputs = $outputs, s.on = $on "
                    "MERGE (p)-[:HAS_STEP]->(s)",
                    {**p, "key": _key(proc, s["name"]), "step": s["name"], "kind": s["kind"],
-                    "label": s.get("label") or s["name"]})
+                    "label": s.get("label") or s["name"], "seq": i, "inputs": list(s.get("inputs") or []),
+                    "outputs": list(s.get("outputs") or []), "on": s.get("on")})
     for a, b, t, when in R.edges(proc):
         rel = "NEXT" if t == "NEXT" else "ROUTES_TO {when: $when}"
         db.execute(f"MATCH (a:Step {{id: $a}}), (b:Step {{id: $b}}) MERGE (a)-[:{rel}]->(b)",
