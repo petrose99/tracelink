@@ -31,6 +31,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from agent import brief as A  # noqa: E402
+from agent import style as S  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import dump as dumpmod  # noqa: E402
 
@@ -47,7 +48,7 @@ def checks_file(world):
     files = [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]
     hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in world.cases.hits]
     return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries(), "guess": guess_conf(),
-            "explain": explain_conf()}
+            "explain": explain_conf(), "writing": S.conf()}
 
 
 def explain_conf():
@@ -125,6 +126,7 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
 
     def offline(ref):
         b = A.walk_brief(world.agent_graph, ref, None)     # the procedure with no model: its offline route (4zo)
+        b["run"]["texts"] = S.texts(b)                     # the browser checks their wording in its Relate (4zs)
         refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
         refs += [r for s in b["run"]["steps"] for r in s["read"]]
         return {"ref": ref, "name": world.cases.taxpayers[ref]["name"], "question": None, **b,

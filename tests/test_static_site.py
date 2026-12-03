@@ -24,6 +24,7 @@ from tracelink import casecopy as CC  # noqa: E402
 from tracelink.site import guess_conf  # noqa: E402
 from tracelink.site import copy_queries  # noqa: E402
 from tracelink.site import explain_conf  # noqa: E402
+from agent import style as S  # noqa: E402
 
 WEB = ROOT / "web"
 NODE = shutil.which("node")
@@ -46,7 +47,7 @@ def files(db, tmp_path_factory):
     (d / "checks.json").write_text(json.dumps({
         "dataAsAt": None, "hits": hits,
         "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS],
-        "copy": copy_queries(), "guess": guess_conf(), "explain": explain_conf()}))
+        "copy": copy_queries(), "guess": guess_conf(), "explain": explain_conf(), "writing": S.conf()}))
     return d
 
 
@@ -308,3 +309,16 @@ def test_explanations_in_the_browser_match_python(db, files, tmp_path):
             for part in ("added", "gone"):
                 assert sorted((h["check"], tuple(h["members"])) for h in be["checks"][part]) == \
                     sorted((h["check"], tuple(h["members"])) for h in pe["checks"][part]), (ref, be["key"], part)
+
+
+def test_the_writing_check_in_the_browser_matches_python(files):
+    """Step 4zs: the same rules and the same =~ query on Relate in the browser give the same hits as the server's."""
+    lines = ["It appears this payment is crucial.", "Overall, the firm clearly paid substantial sums.",
+             "Elm Minerals (NV-T-047) paid 120,000 XTS on 2025-06-10.", "Why was the loan not declared?\nThe contract"]
+    texts = [{"section": "findings", "index": i, "body": t} for i, t in enumerate(lines)]
+    got = browser(files, [{"op": "writing", "args": [texts]}, {"op": "writing", "args": [[]]}])
+    assert got[0]["status"] == 200, got[0]
+    _v, want = S.check_alone(texts)
+    assert got[0]["body"]["hits"] == want and len(want) == 5
+    assert got[0]["body"]["texts"] == 4 and got[0]["body"]["rules"] == len(S.rules()["rules"])
+    assert got[1]["status"] == 200 and got[1]["body"]["hits"] == []

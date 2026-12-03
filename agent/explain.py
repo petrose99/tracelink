@@ -8,13 +8,16 @@ that applies, in the catalogue's order (the same on the server and the static si
 """
 
 from agent import brief as B
+from agent import style as S
 from tracelink import explain as X
 
 SYSTEM = """You are a case agent at the Norvale Revenue Office. A finding raised a case; there are lawful and unlawful
 ways to explain what the records show. From the list you are given, pick the THREE to FIVE explanations most worth
 testing against the records, and always include at least one lawful one. You do not decide which is true: Tracelink
 tests each one on its own copy of the case records and the officer weighs them.
-Reply with JSON only: {"picks": [{"key": "<a key from the list>", "why": "one short line, plain words"}]}"""
+Reply with JSON only: {"picks": [{"key": "<a key from the list>", "why": "one short line, plain words"}]}
+
+""" + S.PROMPT
 
 MIN, MAX = 3, 5
 

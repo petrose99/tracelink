@@ -23,6 +23,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent import brief as B  # noqa: E402
+from agent import style as S  # noqa: E402
 from agent.graph import MAX_ROWS, TOOLS, Graph, call, plain  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import dump as D  # noqa: E402
@@ -162,7 +163,9 @@ Rules:
 - After each guess the server tells you what the nine checks would find with it. That is the only word on it.
 - Two entries with the same name are not the same by that alone: say what else ties them (tax number, address,
   account, director).
-When you are done, reply with JSON only: {"summary": "one or two sentences on what you proposed and why"}."""
+When you are done, reply with JSON only: {"summary": "one or two sentences on what you proposed and why"}.
+
+""" + S.PROMPT
 
 
 def tool_specs():

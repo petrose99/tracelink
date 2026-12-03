@@ -25,6 +25,7 @@ from agent.graph import TOOLS, Graph, call  # noqa: E402
 from agent.facts import check_lines, demonstration  # noqa: E402
 from agent.request import parts  # noqa: E402
 from agent import runtime as R  # noqa: E402
+from agent import style as S  # noqa: E402
 
 MAX_TURNS = 14
 CHAT_TIMEOUT_S = 60
@@ -294,7 +295,9 @@ Reply with JSON only, no prose around it. Three parts, and every line cites reco
  "ask": [{"question": "a question to put to the firm", "documents": ["a document to request"], "refs": ["id"],
           "facts": []}]}
 `may_say` lines are possibilities, not findings. `raises_question` is true only when the records leave something the
-firm must explain; false when every link is declared or ordinary trade, and then `ask` may be empty."""
+firm must explain; false when every link is declared or ordinary trade, and then `ask` may be empty.
+
+""" + S.PROMPT
 
 FIX_SYSTEM = """You are a case agent at the Norvale Revenue Office. Some lines of your case brief failed the check
 against the records: each comes with the reason it failed. Rewrite each failed line so that it says only what its
@@ -302,7 +305,9 @@ records show, citing only record ids that appear in the facts, with its structur
 be made true from these records, leave it out. Reply with JSON only:
 {"lines": [{"was": <number of the failed line>, "section": "findings" | "may_say" | "ask",
             "text": "...", "question": "... (ask lines only)", "documents": ["... (ask lines only)"],
-            "refs": ["id"], "facts": [{"kind": "..."}]}]}"""
+            "refs": ["id"], "facts": [{"kind": "..."}]}]}
+
+""" + S.PROMPT
 
 FACTS_MAX = 14000          # characters of gathered facts the model sees
 GATHER_READS = [{"tool": "taxpayer"}, {"tool": "run_checks"}, {"tool": "money"}]   # what gather runs, for the page
@@ -549,10 +554,12 @@ def brief(g, tin, question=None, log=None, keep=None, reads=None, names=None):
     if question:
         from agent.ask import ask      # agent/ask.py imports this module
         b = ask(g, tin, question, reads=reads, names=names, cfg=cfg or False)
+        b["run"]["texts"] = S.texts(b)         # what it said, for the writing check in the case copy (4zs)
         if keep:
             keep(R.load("ask"), b["run"])
         return b
     b = walk_brief(g, tin, cfg, reads)
+    b["run"]["texts"] = S.texts(b)
     if keep:
         keep(R.load("brief"), b["run"])
     return b

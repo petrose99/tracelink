@@ -19,6 +19,7 @@ import re
 import sys
 
 from agent import runtime as R
+from agent import style as S
 from agent.brief import (SECTIONS, Reads, ROOT, cited, config, model_json, pulled_words, strings,  # noqa: F401
                          verify)
 
@@ -90,7 +91,9 @@ Rules:
 Reply with JSON only:
 {"summary": {"text": "one sentence", "refs": ["id"], "facts": []},
  "lines": [{"text": "what the records show", "refs": ["id"], "facts": [{"kind": "..."}]}],
- "missing": "what the records do not show that the question needs, or empty"}"""
+ "missing": "what the records do not show that the question needs, or empty"}
+
+""" + S.PROMPT
 
 
 def menu_text():

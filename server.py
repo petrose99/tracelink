@@ -428,6 +428,10 @@ class World:
             self.agent_busy.release()
         if out.get("run"):
             out["trace"] = self.keep_run(ref, out["run"])
+            if not out["trace"].get("kept"):   # not kept (sealed copy): the same writing check on a throwaway graph
+                items = out["run"].get("texts") or []
+                v, hits = T.S.check_alone(items)
+                out["trace"]["writing"] = {**T.S.summary(hits, v, len(items)), "alone": True}
         if not question and not out.get("note"):
             self.briefs[key] = out
         return 200, {**out, "kept": False}
@@ -463,10 +467,12 @@ class World:
                 return {"kept": False, "why": "the case copy is sealed, so this run was not added to it"}
             self.copies.open(ref)
             proc = T.R.load(run.get("procedure") or "brief")
-            links = self.copies.run(ref, lambda db: T.write_run(db, proc, run, case=ref))
+            links, hits = self.copies.run(ref, lambda db: (T.write_run(db, proc, run, case=ref),
+                                                           T.S.hits(db, run["id"])))
         except Exception as e:      # noqa: BLE001 - the brief stands even if its trace could not be kept
             return {"kept": False, "why": f"the run could not be kept ({type(e).__name__})"}
-        return {"kept": True, "file": self.copies.shown(ref), "readLinks": links}
+        return {"kept": True, "file": self.copies.shown(ref), "readLinks": links,
+                "writing": T.S.summary(hits, T.S.rules()["version"], len(run.get("texts") or []))}
 
     def sources(self, qs):
         """GET /api/sources?ids=a,b,c: each id opened in the store (found or not, and what it is), with the time taken."""

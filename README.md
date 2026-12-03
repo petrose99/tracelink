@@ -257,6 +257,8 @@ lead to check, not a finding", with the model and the time, and never goes into 
 kept in the case copy like Brief me's.
 On 30 questions with known answers, Ask got 16 of 20 answerable ones right, 1 wrong and 3 not answered, and declined
 all 10 the records cannot answer; [docs/ASK.md](docs/ASK.md) has the fix that run led to and what is not checked.
+Every line Brief me or Ask delivers is checked against seven writing rules kept as nodes in the case copy, by one
+Cypher `=~` query; a line that breaks one gets a mark, never a cut ([docs/WRITING.md](docs/WRITING.md)).
 
 Brief me reads where the worklist and the case copy come from: the office store (Neo4j when it runs, else
 `data/demo.rl`), through the same office reader, not a file of its own. A line may cite only the case's firms and the
@@ -388,6 +390,8 @@ another Bolt server. The app only reads from it, in read transactions; `tracelin
 Third-party software: Neo4j Community Edition (GPLv3) runs as a separate, unmodified Docker image
 (`neo4j:5-community`, pinned by digest in `docker-compose.yml`); this repo ships none of its code. Neo4j is named
 only to say which product we ran; nothing here implies endorsement.
+The writing rules take their idea from Wikipedia's "Signs of AI writing" guide (CC BY-SA); the rule list is our
+own wording and copies no text from it.
 
 ### Each case gets its own Relate file
 

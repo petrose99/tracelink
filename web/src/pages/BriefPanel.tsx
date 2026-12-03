@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
-import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun,
+import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun, type WritingHit,
   type BriefRunStep, type BriefSection, type SourceCheck } from "../data";
 
 const TOOL_WORDS: Record<string, string> = {
@@ -139,6 +139,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
   const tools = b.steps.map((s) => s.tool);
   const maySay = b.may_say ?? [];
   const asks = b.ask ?? [];
+  const mk = marksOf(b);
   return (
     <div className="brief-out stack-sm" ref={at} tabIndex={-1} aria-label="The agent's brief">
       <p className="note-line">
@@ -150,12 +151,13 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       {b.note && <p className="small brief-note">{b.note}</p>}
       {b.question && <p className="small"><strong>You asked:</strong> {b.question}</p>}
       {b.summary && <p><strong>In short</strong> (from the records below): {b.summary}</p>}
+      <WordingMark hits={mk.get("summary:0")} />
 
       <section className="brief-part stack-sm" aria-labelledby="bp-show">
         <h3 className="h-small" id="bp-show"><span className="brief-num" aria-hidden="true">1</span>{PART.findings}</h3>
         {b.findings.length > 0 && <PointHint />}
         {b.findings.length > 0
-          ? <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} text={f.text} refs={f.refs} records={b.records} />)}</ol>
+          ? <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} wording={mk.get(`findings:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ol>
           : <p className="small muted">No check fired on this firm, and it shares nothing with another firm.</p>}
       </section>
 
@@ -164,7 +166,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           <h3 className="h-small" id="bp-say"><span className="brief-num" aria-hidden="true">2</span>{PART.may_say}</h3>
           <p className="small muted">Possibilities, not findings: lawful explanations the firm could give, each with the records that would bear it out or rule it out.</p>
           {maySay.length > 0
-            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} pkey={`may_say:${i}`} text={f.text} refs={f.refs} records={b.records} />)}</ul>
+            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} pkey={`may_say:${i}`} wording={mk.get(`may_say:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ul>
             : <p className="small muted">None drafted for these records.</p>}
         </section>
       )}
@@ -174,7 +176,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           <h3 className="h-small" id="bp-ask"><span className="brief-num" aria-hidden="true">3</span>{PART.ask}</h3>
           <ol className="brief-findings">
             {asks.map((a, i) => (
-              <Finding key={i} pkey={`ask:${i}`} text={a.question} refs={a.refs} records={b.records}>
+              <Finding key={i} pkey={`ask:${i}`} wording={mk.get(`ask:${i}`)} text={a.question} refs={a.refs} records={b.records}>
                 {a.documents.length > 0 && (
                   <div className="small"><span className="muted">Documents to request:</span>
                     <ul className="brief-docs">{a.documents.map((d, j) => <li key={j}>{d}</li>)}</ul>
@@ -188,6 +190,7 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       )}
 
       <FactCheck b={b} />
+      <WritingCheck b={b} />
       <AgentSteps b={b} />
       {b.next_steps.length > 0 && (
         <>
@@ -207,6 +210,7 @@ function AskOut({ b, at, onAsk }: { b: Brief; at: React.RefObject<HTMLDivElement
   const na = b.notAnswered;
   const when = b.answeredAt ? new Date(b.answeredAt).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
   const ran = b.steps.filter((s) => s.said);
+  const mk = marksOf(b);
   return (
     <div className="brief-out stack-sm" ref={at} tabIndex={-1} aria-label="The agent's answer">
       <p className="note-line">
@@ -232,14 +236,16 @@ function AskOut({ b, at, onAsk }: { b: Brief; at: React.RefObject<HTMLDivElement
       ) : (
         <section className="brief-part stack-sm" aria-labelledby="ask-show">
           {b.summary && <p><strong>In short</strong> (from the records below): {b.summary}</p>}
+          <WordingMark hits={mk.get("summary:0")} />
           <h3 className="h-small" id="ask-show">What the records show</h3>
           <PointHint />
-          <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} text={f.text} refs={f.refs} records={b.records} />)}</ol>
+          <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} wording={mk.get(`findings:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ol>
           {b.missing && <p className="small"><span className="muted">Not in the records:</span> {b.missing}</p>}
         </section>
       )}
       {ran.length > 0 && <p className="small"><span className="muted">Fixed questions run on the records:</span> {ran.map((x) => x.said).join("; ")}.</p>}
       {(b.checked?.claims ?? 0) > 0 && <FactCheck b={b} />}
+      {!na && <WritingCheck b={b} />}
       <AgentSteps b={b} />
       {!na && <SourcesCheck b={b} />}
     </div>
@@ -411,6 +417,60 @@ function FactCheck({ b }: { b: Brief }) {
   );
 }
 
+/** 4zs: lines whose words break a writing rule, by "section:index" (from the BREAKS links Relate made). */
+function marksOf(b: Brief): Map<string, WritingHit[]> {
+  const m = new Map<string, WritingHit[]>();
+  for (const h of b.trace?.writing?.hits ?? []) {
+    const k = `${h.section}:${h.index}`;
+    m.set(k, [...(m.get(k) ?? []), h]);
+  }
+  return m;
+}
+
+/** Under a line: which writing rules its words break, and why. A mark, never a removal. */
+function WordingMark({ hits }: { hits?: WritingHit[] }) {
+  if (!hits?.length) return null;
+  return (
+    <p className="small wording-mark">
+      <span className="badge amber">Wording</span>{" "}
+      {hits.map((h, i) => <span key={h.rule}>{i ? " " : ""}{h.title}. {h.reason}</span>)}
+    </p>
+  );
+}
+
+/** 4zs: the writing check. The rules are nodes in Relate and one Cypher query links each line to the rules it breaks. */
+function WritingCheck({ b }: { b: Brief }) {
+  const w = b.trace?.writing;
+  if (!w || !w.texts) return null;
+  const lines = new Set(w.hits.map((h) => `${h.section}:${h.index}`)).size;
+  return (
+    <section className="brief-part stack-sm brief-facts" aria-labelledby="bp-wording">
+      <h3 className="h-small" id="bp-wording">Wording checked against {w.rules} writing rules</h3>
+      <p className="small">
+        {lines ? <>{lines} of {w.texts} lines marked. </> : <>No line breaks a rule ({w.texts} checked). </>}
+        A mark asks you to reread the line; it never removes or rewrites it. The check reads words only: whether a
+        line is specific and cites the right records is the records check above.
+      </p>
+      <details className="hit-more">
+        <summary>Show the Cypher</summary>
+        <div className="stack-sm">
+          <p className="small">
+            The rules (version {w.version}) are nodes in {w.alone ? "a throwaway Relate graph" : "this case's copy"}, and
+            this query links each line to the rules it breaks.
+          </p>
+          <pre className="rel-cypher-code" tabIndex={0} aria-label="Cypher of the writing check">{w.query}</pre>
+          {!w.alone && (
+            <>
+              <p className="small">Which rules the agent breaks most, over every run kept in this case's copy:</p>
+              <pre className="rel-cypher-code" tabIndex={0} aria-label="Cypher: rules broken most">{w.most}</pre>
+            </>
+          )}
+        </div>
+      </details>
+    </section>
+  );
+}
+
 /** The information request, ready to copy: the officer edits it before it goes anywhere. */
 function RequestText({ text }: { text: string }) {
   const [said, setSaid] = useState<string | null>(null);
@@ -517,7 +577,7 @@ export function countKinds(kinds: string[]): string {
   return [...m].map(([k, v]) => `${v} ${(KIND_WORD[k] ?? [k.toLowerCase(), k.toLowerCase()])[v === 1 ? 0 : 1]}`).join(", ");
 }
 
-function Finding({ pkey, text, refs, records, children }: { pkey: string; text: string; refs: string[]; records: Brief["records"]; children?: React.ReactNode }) {
+function Finding({ pkey, text, refs, records, wording, children }: { pkey: string; text: string; refs: string[]; records: Brief["records"]; wording?: WritingHit[]; children?: React.ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const cp = useClaimPoint();
@@ -540,6 +600,7 @@ function Finding({ pkey, text, refs, records, children }: { pkey: string; text: 
           {text}
         </button>
       ) : <span>{text}</span>}
+      <WordingMark hits={wording} />
       {pressed && !cp?.wide && <ClaimRecords refs={refs} records={records} />}
       {children}
       {!(pressed && !cp?.wide) && <span className="brief-refs">

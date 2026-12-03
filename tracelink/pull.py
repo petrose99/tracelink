@@ -33,7 +33,8 @@ Q_LINKS = ("MATCH (a)-[r]->(b) WHERE a.id IN $ids AND b.id IN $ids "
 Q_HAVE_LINKS = ("UNWIND $pairs AS p MATCH (a {id: p[0]})-[r]->(b {id: p[1]}) "
                 "RETURN DISTINCT a.id AS s, type(r) AS type, b.id AS e")
 
-KEEP_OUT = {"GraphMeta", "CaseCopy", "Guess", "AgentRun", "StepRun", "Step", "Procedure", "Setting"}
+KEEP_OUT = {"GraphMeta", "CaseCopy", "Guess", "AgentRun", "StepRun", "Step", "Procedure", "Setting",
+            "AgentText", "WritingRule"}
 
 
 def rows(db, q, p=None):

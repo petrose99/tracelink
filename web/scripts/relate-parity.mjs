@@ -13,6 +13,7 @@ const CC = await import(path.join(here, "..", "src", "relate", "casecopy.ts"));
 const GS = await import(path.join(here, "..", "src", "relate", "guesses.ts"));
 const RV = await import(path.join(here, "..", "src", "relate", "review.ts"));
 const EX = await import(path.join(here, "..", "src", "relate", "explain.ts"));
+const WR = await import(path.join(here, "..", "src", "relate", "writing.ts"));
 initSync({ module: fs.readFileSync(path.join(pkg, "relate_bg.wasm")) });
 
 const [graphFile, checksFile, reqFile] = process.argv.slice(2);
@@ -29,6 +30,14 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
   try {
     if (op === "cypher") { const [status, body] = box.answer(args[0]); delete body.ms; out.push({ status, body }); continue; }
     if (op === "run") { const [status, body] = box.run(args[0]); delete body.ms; const n = exec("MATCH (n) RETURN count(n) AS n", null).rows[0].n; out.push({ status, body: { ...body, nodesAfter: n } }); continue; }
+    if (op === "writing") {
+      const wdb = new RelateDb();
+      try {
+        const [status, body] = WR.check((cy, p) => JSON.parse(wdb.execute(cy, p ? JSON.stringify(p) : null)), checks.writing, args[0]);
+        out.push({ status, body });
+      } finally { wdb.free(); }
+      continue;
+    }
     if (op === "casecopy") {
       const ref = args[0];
       const sel = CC.select(exec, checks.copy, ref, checks.hits);

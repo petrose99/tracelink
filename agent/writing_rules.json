@@ -1,0 +1,48 @@
+{
+ "about": "Tracelink's writing rules (step 4zs), in our own words. Each rule becomes a (:WritingRule) node in the case copy; one Cypher query (agent/procedures/writing-check.cypher) links every text the agent wrote to the rules it breaks: (:AgentText)-[:BREAKS]->(:WritingRule). A hit is marked for the officer; it never blocks or rewrites the text, and one hit is not a finding. `pattern` is a Cypher regular expression matched with =~ on the whole text. Cypher catches surface wording only: whether a line is specific and cites the right records stays with the prompt (agent/style.py) and the facts check (agent/facts.py).",
+ "version": 1,
+ "rules": [
+  {
+   "key": "judges",
+   "title": "Judges the firm",
+   "pattern": "(?is).*\\b(fraud\\w*|evasion|evade[sd]?|evading|conceal\\w*|illegal\\w*|illicit|guilty|suspicious|suspected|scheme)\\b.*",
+   "reason": "A check hit is a reason to look, not proof. Say what the records show and leave the judgement to the officer."
+  },
+  {
+   "key": "importance",
+   "title": "Says it matters instead of showing it",
+   "pattern": "(?is).*\\b(crucial|pivotal|(vital|critical|key) (role|importance)|notabl[ey]|remarkabl[ey]|striking|underscores?|highlights? the|cause for concern|of (great|particular) (note|concern))\\b.*",
+   "reason": "Give the amount, date or record that matters; the officer weighs it."
+  },
+  {
+   "key": "hedge",
+   "title": "Hedges or points at no source",
+   "pattern": "(?is).*\\b(it appears|appears to|seems? to|reportedly|it is believed|reports suggest|may indicate|could indicate|might suggest|potentially)\\b.*",
+   "reason": "Say what the cited record shows, or leave the line out."
+  },
+  {
+   "key": "vague-amount",
+   "title": "Vague amount or count",
+   "pattern": "(?is).*\\b(substantial|significant (sums?|amounts?)|large (sums?|amounts?)|considerable|numerous|a number of|various|sizeable)\\b.*",
+   "reason": "Give the amount in XTS or the count from the records."
+  },
+  {
+   "key": "certainty",
+   "title": "Claims certainty the records do not give",
+   "pattern": "(?is).*\\b(clearly|obviously|undoubtedly|certainly|definitely|without doubt)\\b.*",
+   "reason": "The records show what was declared and paid, not what is certain."
+  },
+  {
+   "key": "plain-verbs",
+   "title": "Dressed-up verb",
+   "pattern": "(?is).*\\b(serves as|stands as|functions as|boasts|showcases?|delves?|leverag\\w*|utili[sz]\\w*)\\b.*",
+   "reason": "Use plain verbs such as is, has, paid, declared."
+  },
+  {
+   "key": "closing-summary",
+   "title": "Closing summary",
+   "pattern": "(?is)^\\s*(in summary|in conclusion|to sum up|overall|all in all)\\s*[,:].*",
+   "reason": "A line that sums up the lines above adds nothing the officer can check."
+  }
+ ]
+}

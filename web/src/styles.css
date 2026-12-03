@@ -707,3 +707,6 @@ details .blind-notes { margin-top: 6px; }
 .letter-ask { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 6px; align-items: start; overflow-wrap: anywhere; }
 .letter-ask input { width: 18px; height: 18px; margin: 2px 0 0; }
 .rel-table-more { justify-content: space-between; }
+/* 4zs: a line whose words break a writing rule (a mark, never a removal) */
+.wording-mark { color: var(--ink-2); margin: 0; }
+.wording-mark .badge { margin-right: 2px; }

@@ -6,7 +6,7 @@
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
  *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh"|
- *                     "explanations"|"explain", args, base}
+ *                     "explanations"|"explain"|"writing", args, base}
  * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in.
  *
  * A case copy (casecopy.ts) is an in-memory Relate graph of its own in this worker, kept until the page is closed.
@@ -20,12 +20,14 @@ import * as CC from "./casecopy";
 import * as GS from "./guesses";
 import * as RV from "./review";
 import * as EX from "./explain";
+import * as WR from "./writing";
 
 interface Copy { db: RelateDb; part: X.Dump; info: Record<string, unknown>; seal: Record<string, unknown> | null }
 interface Ready {
   exec: X.Exec; explorer: X.Explorer; box: X.CypherBox; health: Record<string, unknown>;
   dump: X.Dump; hits: X.Hit[]; files: X.CheckFile[]; copyQ: CC.CopyQueries | null; copies: Map<string, Copy>;
   guessConf: GS.GuessConf | null; explainConf: EX.ExplainConf | null; explained: Map<string, Record<string, unknown>>;
+  writing: WR.WritingConf | null;
 }
 let ready: Promise<Ready> | null = null;
 
@@ -34,7 +36,7 @@ async function boot(base: string): Promise<Ready> {
   const [, dump, checks] = await Promise.all([
     init({ module_or_path: wasmUrl }),
     fetch(new URL("graph.json", base)).then((r) => { if (!r.ok) throw new Error(`graph.json: ${r.status}`); return r.json() as Promise<X.Dump>; }),
-    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf; explain?: EX.ExplainConf }>; }),
+    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf; explain?: EX.ExplainConf; writing?: WR.WritingConf }>; }),
   ]);
   let db = new RelateDb();
   const exec: X.Exec = (cy, p) => JSON.parse(db.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
@@ -57,7 +59,7 @@ async function boot(base: string): Promise<Ready> {
   };
   return { exec, explorer, box: new X.CypherBox(exec, restore), health, dump, hits: checks.hits, files: checks.files,
            copyQ: checks.copy ?? null, copies: new Map(), guessConf: checks.guess ?? null,
-           explainConf: checks.explain ?? null, explained: new Map() };
+           explainConf: checks.explain ?? null, explained: new Map(), writing: checks.writing ?? null };
 }
 
 const FIRM = /^NV-T-\d{1,6}$/;
@@ -215,6 +217,14 @@ async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
     if (op === "copy") return copyStatus(r, ref);
     if (op === "copyOpen") return copyOpen(r, ref);
     return copySeal(r, ref);
+  }
+  if (op === "writing") {     // 4zs: the brief's wording, checked on a throwaway Relate graph of its own
+    if (!r.writing) return [503, { error: "this site was built without the writing rules" }];
+    const wdb = new RelateDb();
+    try {
+      return WR.check((cy, p) => JSON.parse(wdb.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope, r.writing,
+                      (a[0] ?? []) as WR.WritingText[]);
+    } finally { wdb.free(); }
   }
   if (op === "health") return [200, r.health];
   if (op === "cypher") return r.box.answer(a[0]);

@@ -205,7 +205,7 @@ export interface Brief {
    * do not answer the question (what is missing and the nearest fixed questions). Never part of the request. */
   answered?: boolean; label?: string; answeredAt?: string; missing?: string; notAnswered?: BriefNotAnswered; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
   /** Brief me walks a fixed list of steps (agent/procedures/brief.yaml); `run` is this run, `procedure` the steps. */
-  run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string };
+  run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string; writing?: BriefWriting };
 }
 export interface BriefNotAnswered { says: string; why: string; missing: string; suggest: string[] }
 export interface BriefRunStep { step: string; kind: string; ms: number; read: string[]; summary: string; route?: { when: string; to: string };
@@ -213,7 +213,12 @@ export interface BriefRunStep { step: string; kind: string; ms: number; read: st
   office?: string[]; pulled?: string[] }
 /** Where Brief me read (4zr): the office store's engine, ids read outside the case copy, cited ids pulled into it. */
 export interface BriefRunOffice { engine: string; outside: string[]; pulled: string[]; notFound: string[] }
-export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; steps: BriefRunStep[]; office?: BriefRunOffice }
+/** 4zs: a text the agent delivered that breaks a writing rule, linked in Relate by (:AgentText)-[:BREAKS]->(:WritingRule). */
+export interface WritingHit { text: string; section: string; index: number; rule: string; title: string; reason: string }
+/** The writing check on one run: rule version and count, texts checked, the hits and the Cypher that found them. */
+export interface BriefWriting { version: number; rules: number; texts: number; hits: WritingHit[]; query: string; most: string; alone?: boolean }
+export interface BriefRunText { section: string; index: number; body: string }
+export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; steps: BriefRunStep[]; office?: BriefRunOffice; texts?: BriefRunText[] }
 export interface BriefProcedure {
   name: string; version: number;
   steps: { name: string; kind: "script" | "model" | "router" | "end"; label: string | null; does: string | null }[];
@@ -242,6 +247,10 @@ export async function loadBrief(ref: string, question?: string, signal?: AbortSi
     if (question) return { ok: false, message: "Questions need the live agent: run python server.py with a model key (see the README)." };
     const r = await fetch(`data/api/brief/${encodeURIComponent(ref)}.json`, { cache: "no-cache", signal }).catch(() => null);
     const b = r?.ok ? ((await r.json().catch(() => null)) as Brief | null) : null;
+    if (b?.run?.texts) {      // 4zs: the same writing check, on Relate in this browser
+      const w = await relateCall("writing", [b.run.texts]).catch(() => null);
+      if (w?.status === 200) b.trace = { ...(b.trace ?? { kept: false }), writing: w.body as unknown as BriefWriting };
+    }
     return b ? { ok: true, data: b } : { ok: false, message: "This firm has no brief on the static site." };
   }
   let res: Response;

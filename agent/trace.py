@@ -11,6 +11,9 @@ input names, a one-line summary per step and record ids.
     (:AgentRun {id, started, model, outcome, ms, case, office})-[:OF_PROCEDURE]->(:Procedure)
     (:AgentRun)-[:FIRST]->(:StepRun {id, step, seq, ms, inputKeys, summary, read, readOffice, pulled})-[:THEN]->...
     (:StepRun)-[:OF_STEP]->(:Step)
+    (:StepRun)-[:WROTE]->(:AgentText {id, run, section, index, body, rulesVersion})-[:BREAKS]->(:WritingRule)
+                                                      the texts the deliver step gave the officer and the writing
+                                                      rules each breaks (step 4zs, agent/style.py)
     (:StepRun)-[:READ {from}]->(record)               every record the step read or cited that is in the copy;
                                                       from: "copy", or "office" for a record pulled in (step 4zr)
 
@@ -28,6 +31,7 @@ import json
 import pathlib
 
 from agent import runtime as R
+from agent import style as S
 
 HERE = pathlib.Path(__file__).resolve().parent / "procedures"
 
@@ -98,6 +102,11 @@ def write_run(db, proc, run, case=None):
                 {"id": sid, "ids": ids, "where": where}))
             reads += got[0]["n"] if got else 0
         prev = sid
+    if run.get("texts"):            # writing rules (step 4zs): the texts it delivered, checked in Relate
+        at = [i for i, s in enumerate(run["steps"]) if s["step"] == "deliver"] or [len(run["steps"]) - 1]
+        version = S.write_rules(db)
+        S.write_texts(db, run["id"], f"{run['id']}/{at[-1]}", run["texts"], version)
+        S.check(db, run["id"], version)
     db.flush()
     return reads
 
@@ -117,7 +126,10 @@ def read_runs(db):
         r = dict(r["r"])
         steps = [dict(x["s"]) for x in db.execute(
             "MATCH (x:StepRun {run: $id}) RETURN properties(x) AS s ORDER BY x.seq", {"id": r["id"]})]
-        runs.append({"id": r["id"], "procedure": proc, "started": r["started"], "model": r["model"],
+        texts = [dict(x) for x in db.execute(
+            "MATCH (t:AgentText {run: $id}) RETURN t.section AS section, t.index AS index, t.body AS body "
+            "ORDER BY t.id", {"id": r["id"]})]
+        runs.append({"id": r["id"], "procedure": proc, "texts": texts, "started": r["started"], "model": r["model"],
                      "outcome": r["outcome"], "ms": r["ms"], "case": r.get("case"), "office": r.get("office") or "",
                      "question": r.get("question") or "", "dropped": list(r.get("dropped") or []),
                      "steps": [{"step": s["step"], "kind": None, "ms": s["ms"], "inputKeys": list(s["inputKeys"]),
