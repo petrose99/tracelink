@@ -72,7 +72,7 @@ def live(monkeypatch, models, answer):
 
 def test_offline_brief_over_http(site):
     base, world = site
-    world.briefs.clear()
+    world.forget_briefs()
     tin = flagged(world)
     code, b = post(base, f"/api/case/{tin}/brief", {})
     assert code == 200 and b["mode"] == "offline" and b["model"] is None and not b["kept"]
@@ -96,7 +96,7 @@ def test_question_without_key_says_so(site):
 
 def test_busy_model_hands_over_to_the_fallback(site, monkeypatch):
     base, world = site
-    world.briefs.clear()
+    world.forget_briefs()
     tin = flagged(world)
     real = next(h for h in world.cases.hits if tin in h["members"])["refs"][:2]
     live(monkeypatch, {"gemma": 503, "flash": True}, lambda m: json.dumps(
@@ -111,17 +111,17 @@ def test_busy_model_hands_over_to_the_fallback(site, monkeypatch):
 
 def test_every_model_down_gives_the_offline_brief(site, monkeypatch):
     base, world = site
-    world.briefs.clear()
+    world.forget_briefs()
     live(monkeypatch, {"gemma": 503, "flash": 429}, lambda m: "{}")
     code, b = post(base, f"/api/case/{flagged(world)}/brief", {})
     assert code == 200 and b["mode"] == "offline" and b["findings"]
     assert "gemma: HTTP 503" in b["note"] and "flash: HTTP 429" in b["note"]
-    assert not world.briefs, "a fallback briefing is not kept"
+    assert not list(world.cases_dir.glob("*.brief.json")), "a fallback briefing is not kept"
 
 
 def test_answer_that_is_not_json_gives_the_offline_brief(site, monkeypatch):
     base, world = site
-    world.briefs.clear()
+    world.forget_briefs()
     live(monkeypatch, {"m": True}, lambda m: "I think the firm is fine.")
     code, b = post(base, f"/api/case/{flagged(world)}/brief", {})
     assert code == 200 and b["mode"] == "offline" and "form asked" in b["note"]
@@ -176,7 +176,11 @@ def test_brief_guards(site):
     assert post(base, f"/api/case/{tin}/brief", {}, {"Origin": "https://elsewhere.test"})[0] == 403
     assert post(base, f"/api/case/{tin}/brief", b"not json")[0] == 400
     assert post(base, f"/api/case/{tin}/brief/x", {})[0] == 405
-    world.briefs.clear()
-    with world.agent_busy:
-        code, b = post(base, f"/api/case/{tin}/brief", {})
-    assert code == 429 and "another case" in b["error"]
+    world.forget_briefs()
+    world.queue.wait_s = 0.3      # another run holds the agent longer than this request will wait (step 4zm)
+    try:
+        with world.queue.turn("brief", "NV-T-000"):
+            code, b = post(base, f"/api/case/{tin}/brief", {})
+    finally:
+        world.queue.wait_s = 240
+    assert code == 503 and b["busy"] and "try again" in b["error"]

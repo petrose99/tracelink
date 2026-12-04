@@ -67,7 +67,7 @@ def office_payment(world):
 
 def fresh(world):
     """Start each test from a fresh copy and no kept brief."""
-    world.briefs.clear()
+    world.forget_briefs()
     world.copies.open(TIN)
     world.copies.refresh(TIN)
 
@@ -114,7 +114,7 @@ def test_an_office_read_outside_the_copy_appears_in_the_trace(site, monkeypatch)
 
 def test_an_id_the_run_never_read_is_refused_not_pulled(site, monkeypatch):
     base, world, _ = site
-    world.briefs.clear()
+    world.forget_briefs()
     if world.copies.status(TIN)["state"] == "sealed":
         pytest.skip("copy sealed by the test before")
     # a real payment of a firm with no tie to the case: in the office store, never read by this run

@@ -65,6 +65,7 @@ def run(script, case, hits=None, cfg=None):
         sub = X.subject(db, case, base)
         opts = X.options(sub["kind"], X.evidence(db, case, sub["o"])) if sub else []
     finding = next((f"{h['check']} {h['title']}: {h['why']}" for h in base if case in h["members"]), None)
+    cfg = cfg if cfg is not None else B.config()
     picks, by, note = pick(case, finding, opts, cfg) if opts else ([], "scripted", None)
     out = X.explain(script, case, base, picks or None)
-    return {**out, "by": by, **({"note": note} if note else {})}
+    return {**out, "by": by, "usage": B.usage(cfg), **({"note": note} if note else {})}

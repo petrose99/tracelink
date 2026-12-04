@@ -204,9 +204,26 @@ export interface Brief {
   /** Ask (4zp): an AI draft (a lead to check, not a finding), with when it was answered; `notAnswered` when the records
    * do not answer the question (what is missing and the nearest fixed questions). Never part of the request. */
   answered?: boolean; label?: string; answeredAt?: string; missing?: string; notAnswered?: BriefNotAnswered; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
+  /** 4zm: `kept` true = the brief written at `keptAt`, shown again because the case copy has not changed since. */
+  keptAt?: string; waitedSeconds?: number;
   /** Brief me walks a fixed list of steps (agent/procedures/brief.yaml); `run` is this run, `procedure` the steps. */
   run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string; writing?: BriefWriting };
 }
+/** 4zm: the page gives up on an agent call after this long (the server ends a run's model calls after 2 minutes and
+ * a run waits at most 4 minutes for its turn), and says so with a Retry. */
+export const AGENT_TIMEOUT_MS = 7 * 60 * 1000;
+export const TIMED_OUT = "timed out";
+export const TIMED_OUT_SAYS = "The agent did not answer in time. Nothing was changed; try again.";
+
+/** `GET /api/agent/queue?ticket=`: what the agent is doing now and how many runs are ahead of this page's request. */
+export interface AgentQueue { running: { kind: string; what: string; ref: string; seconds: number; mine: boolean } | null;
+  waiting: number; ahead?: number | null }
+export async function agentQueue(ticket: string): Promise<AgentQueue | null> {
+  if (isStaticSite) return null;
+  const r = await fetch(`api/agent/queue?ticket=${encodeURIComponent(ticket)}`, { cache: "no-store" }).catch(() => null);
+  return r?.ok ? ((await r.json().catch(() => null)) as AgentQueue | null) : null;
+}
+
 export interface BriefNotAnswered { says: string; why: string; missing: string; suggest: string[] }
 export interface BriefRunStep { step: string; kind: string; ms: number; read: string[]; summary: string; route?: { when: string; to: string };
   /** Ids read from the office store that are not in the case copy; cited ids pulled into the copy (4zr). */
@@ -218,7 +235,10 @@ export interface WritingHit { text: string; section: string; index: number; rule
 /** The writing check on one run: rule version and count, texts checked, the hits and the Cypher that found them. */
 export interface BriefWriting { version: number; rules: number; texts: number; hits: WritingHit[]; query: string; most: string; alone?: boolean }
 export interface BriefRunText { section: string; index: number; body: string }
-export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; steps: BriefRunStep[]; office?: BriefRunOffice; texts?: BriefRunText[] }
+/** What one agent run cost (4zm): model calls (answered, failed), tokens in and out, seconds waiting for models. */
+export interface AgentUsage { calls: number; answered?: number; failed?: number; tokensIn: number; tokensOut: number;
+  modelSeconds: number; firstAnswerSeconds?: number | null; models?: string[] }
+export interface BriefRun { id: string; outcome: string; ms: number; model: string | null; modelCalls: number; usage?: AgentUsage; steps: BriefRunStep[]; office?: BriefRunOffice; texts?: BriefRunText[] }
 export interface BriefProcedure {
   name: string; version: number;
   steps: { name: string; kind: "script" | "model" | "router" | "end"; label: string | null; does: string | null }[];
@@ -243,7 +263,8 @@ export async function checkSources(ids: string[]): Promise<{ ok: true; data: Sou
   return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
 }
 
-export async function loadBrief(ref: string, question?: string, signal?: AbortSignal): Promise<BriefResult> {
+export async function loadBrief(ref: string, question?: string, signal?: AbortSignal,
+  opt: { ticket?: string; again?: boolean } = {}): Promise<BriefResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Briefings are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
     if (question) return { ok: false, message: "Questions need the live agent: run python server.py with a model key (see the README)." };
@@ -260,10 +281,10 @@ export async function loadBrief(ref: string, question?: string, signal?: AbortSi
     res = await fetch(`api/case/${encodeURIComponent(ref)}/brief`, {
       method: "POST", cache: "no-store", signal,
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(question ? { question } : {}),
+      body: JSON.stringify({ ...(question ? { question } : {}), ...(opt.ticket ? { ticket: opt.ticket } : {}), ...(opt.again ? { again: true } : {}) }),
     });
   } catch {
-    return { ok: false, message: signal?.aborted ? "Stopped." : "The server did not answer. Is python server.py running?" };
+    return { ok: false, message: signal?.aborted ? (signal.reason === TIMED_OUT ? TIMED_OUT_SAYS : "Stopped.") : "The server did not answer. Is python server.py running?" };
   }
   const b = (await res.json().catch(() => null)) as (Brief & { error?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };
@@ -851,7 +872,9 @@ export interface CaseGuess {
   whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
 }
 export interface GuessRun { mode: "agent" | "scripted"; model: string | null; summary: string; made: string[];
-  refused: { kind: string; type: string | null; a: string; b: string; error: string }[]; seconds?: number; note?: string }
+  refused: { kind: string; type: string | null; a: string; b: string; error: string }[]; seconds?: number; note?: string;
+  /** 4zm: the model failed or gave nothing, so these are the scripted ones (note says which). */
+  fallback?: boolean; usage?: AgentUsage; waitedSeconds?: number }
 /** A record the officer opens before deciding: a node's values, or for a register row the link it stands for. */
 export interface GuessRecord { kind: string; values: Record<string, string>;
   links?: { type: string; from: string; fromName: string | null; to: string; toName: string | null }[] }
@@ -868,7 +891,7 @@ export interface CaseGuesses { ref: string; copy: "none" | "open" | "sealed"; gu
   agent?: { live: boolean; model: string | null }; run?: GuessRun; decided?: LedgerEntry; ruling?: string | null }
 export type GuessResult = { ok: true; data: CaseGuesses } | { ok: false; message: string };
 
-export async function caseGuesses(ref: string, propose = false): Promise<GuessResult> {
+export async function caseGuesses(ref: string, propose = false, ticket?: string, signal?: AbortSignal): Promise<GuessResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Guesses are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
     const r = await relateCall(propose ? "propose" : "guesses", propose ? [ref, localRejections()] : [ref]);
@@ -878,10 +901,10 @@ export async function caseGuesses(ref: string, propose = false): Promise<GuessRe
   try {
     const path = `api/case/${encodeURIComponent(ref)}/guesses`;
     res = propose
-      ? await fetch(path, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" })
+      ? await fetch(path, { method: "POST", cache: "no-store", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(ticket ? { ticket } : {}) })
       : await fetch(path, { cache: "no-store" });
   } catch {
-    return { ok: false, message: "The server did not answer. Is python server.py running?" };
+    return { ok: false, message: signal?.reason === TIMED_OUT ? TIMED_OUT_SAYS : "The server did not answer. Is python server.py running?" };
   }
   const b = (await res.json().catch(() => null)) as (CaseGuesses & { error?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };
@@ -946,7 +969,7 @@ export interface Explanation {
   ms: number;
 }
 export interface CaseExplanations {
-  ref: string; state: "none" | "done"; inBrowser?: boolean; by?: string; note?: string;
+  ref: string; state: "none" | "done"; inBrowser?: boolean; by?: string; note?: string; usage?: AgentUsage; seconds?: number;
   subject?: { o: string; kind: "firm" | "foreign"; why: string; x: string; xName: string; oName: string } | null;
   explanations?: Explanation[]; copies?: number; ms?: number; parallel?: number;
   agent?: { live: boolean; model: string | null };
@@ -954,7 +977,7 @@ export interface CaseExplanations {
 export type ExplainResult = { ok: true; data: CaseExplanations } | { ok: false; message: string };
 
 /** `GET|POST /api/case/<ref>/explanations`: the last test of the explanations, or (run) a new one. */
-export async function caseExplanations(ref: string, run = false): Promise<ExplainResult> {
+export async function caseExplanations(ref: string, run = false, ticket?: string, signal?: AbortSignal): Promise<ExplainResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Explanations are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
     const r = await relateCall(run ? "explain" : "explanations", [ref]);
@@ -964,10 +987,10 @@ export async function caseExplanations(ref: string, run = false): Promise<Explai
   try {
     const path = `api/case/${encodeURIComponent(ref)}/explanations`;
     res = run
-      ? await fetch(path, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" })
+      ? await fetch(path, { method: "POST", cache: "no-store", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(ticket ? { ticket } : {}) })
       : await fetch(path, { cache: "no-store" });
   } catch {
-    return { ok: false, message: "The server did not answer. Is python server.py running?" };
+    return { ok: false, message: signal?.reason === TIMED_OUT ? TIMED_OUT_SAYS : "The server did not answer. Is python server.py running?" };
   }
   const b = (await res.json().catch(() => null)) as (CaseExplanations & { error?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };

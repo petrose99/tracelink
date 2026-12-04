@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { caseGuesses, decideGuess, refreshCopy, type CaseGuess, type CaseGuesses, type GuessRecord } from "../data";
+import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
 const short = (s: string) => s.replace("T", " ").replace(/:\d\dZ$/, " UTC");
 
@@ -178,10 +179,13 @@ export function GuessesCard({ firm }: { firm: string }) {
     return () => { live = false; };
   }, [firm]);
 
+  const call = useAgentCall();
   const ask = async () => {
     setBusy(true);
     setErr(null);
-    const r = await caseGuesses(firm, true);
+    const { ticket, signal } = call.start();
+    const r = await caseGuesses(firm, true, ticket, signal);
+    call.done();
     setBusy(false);
     if (r.ok) setD(r.data);
     else setErr(r.message);
@@ -208,14 +212,17 @@ export function GuessesCard({ firm }: { firm: string }) {
           were true and what argues against it. You open the records and decide; a rejected guess cannot be suggested again.
         </p>
       </details>
-      {err && <p className="small" role="alert">{err}</p>}
+      {err && <AgentError message={err} busy={busy} onRetry={ask} />}
       {d && d.copy !== "sealed" && (
         <div className="row">
           <button type="button" className="btn" onClick={ask} disabled={busy}>
-            {busy ? "The agent is reading the case copy…" : gs.length ? "Ask the agent again" : "Ask the agent for suggestions"}
+            {gs.length ? "Ask the agent again" : "Ask the agent for suggestions"}
           </button>
-          <span className="small muted">{run?.note?.startsWith("No model answered") ? "The model did not answer, so these are the scripted suggestions for this demo."
-            : scripted ? "Scripted for this demo (no model key)." : `Model: ${run?.model ?? d.agent?.model}`}</span>
+          {busy ? <AgentWait call={call} doing="The agent is reading the case copy…" />
+            : <span className="small muted">{run?.fallback || run?.note?.startsWith("No model answered")
+              ? (run.note?.startsWith("No model answered") ? "The model did not answer, so these are the scripted suggestions for this demo."
+                : "The model gave no suggestions, so these are the scripted suggestions for this demo.")
+            : scripted ? "Scripted for this demo (no model key)." : `Model: ${run?.model ?? d.agent?.model}`}</span>}
         </div>
       )}
       {d?.copy === "sealed" && <p className="small muted">The case copy is sealed: no more suggestions can be added.</p>}
@@ -226,7 +233,8 @@ export function GuessesCard({ firm }: { firm: string }) {
           ? "No new suggestions: the one below was already decided."
           : run.made.length === 0 && gs.length > 0
           ? `No new suggestions: ${gs.length === 1 ? "the one below is" : `the ${gs.length} below are`} already on this case.`
-          : run.summary || `${run.made.length} suggestion${run.made.length === 1 ? "" : "s"} stored.`}{run.note && !run.note.startsWith("No model answered") ? ` ${run.note}` : ""}</>}
+          : run.summary || `${run.made.length} suggestion${run.made.length === 1 ? "" : "s"} stored.`}{run.note && !run.fallback && !run.note.startsWith("No model answered") ? ` ${run.note}` : ""}
+          {usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</>}
       </div>
       {gs.map((g) => (
         <article key={g.guessId} className="stack-sm guess" aria-labelledby={`${g.guessId}-h`}>

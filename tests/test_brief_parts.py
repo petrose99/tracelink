@@ -138,7 +138,7 @@ def test_sources_endpoint(site):
 
 def test_brief_over_http_has_name_and_cards_for_every_part(site):
     base, world = site
-    world.briefs.clear()
+    world.forget_briefs()
     req = urllib.request.Request(base + "/api/case/NV-T-047/brief", data=b"{}", method="POST",
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req) as r:

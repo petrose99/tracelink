@@ -2,6 +2,7 @@ import { LETTER_BLOCKS } from "../letter";
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
+import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun, type WritingHit,
   type BriefRunStep, type BriefSection, type SourceCheck } from "../data";
 
@@ -19,12 +20,12 @@ const EXAMPLE_Q = "do these firms pay each other?";
 
 export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean }) {
   const [agent, setAgent] = useState<AgentInfo | null | "off">(null);
-  const [busy, setBusy] = useState(false);
-  const [secs, setSecs] = useState(0);
+  const call = useAgentCall();
+  const busy = call.busy;
   const [b, setB] = useState<Brief | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
-  const stop = useRef<AbortController | null>(null);
+  const last = useRef<{ question?: string; again?: boolean }>({});
   const out = useRef<HTMLDivElement>(null);
   const cp = useClaimPoint();
   const setShared = cp?.setBrief;
@@ -34,25 +35,19 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
     if (isStaticSite) { setAgent({ live: false, model: null, fallbacks: [], tools: [] }); return; }
     loadGraphHealth().then((a) => setAgent(a.state === "ok" && a.data.agent ? a.data.agent : "off"), () => setAgent("off"));
   }, []);
+  const { stop } = call;
   useEffect(() => {
     setB(null); setErr(null); setQ("");
-    return () => stop.current?.abort();
-  }, [firm]);
-  useEffect(() => {
-    if (!busy) return;
-    setSecs(0);
-    const t = window.setInterval(() => setSecs((s) => s + 1), 1000);
-    return () => window.clearInterval(t);
-  }, [busy]);
+    return () => stop();
+  }, [firm, stop]);
 
-  const run = async (question?: string) => {
-    stop.current?.abort();
-    const ac = new AbortController();
-    stop.current = ac;
-    setBusy(true); setErr(null);
-    const r = await loadBrief(firm, question, ac.signal);
-    if (ac.signal.aborted && !r.ok) { setBusy(false); return; }
-    setBusy(false);
+  const run = async (question?: string, again = false) => {
+    last.current = { question, again };
+    const { ticket, signal } = call.start();
+    setErr(null);
+    const r = await loadBrief(firm, question, signal, { ticket, again });
+    if (signal.aborted && !r.ok && r.message === "Stopped.") return;
+    call.done();
     if (r.ok) { setB(r.data); window.setTimeout(() => out.current?.focus(), 0); }
     else setErr(r.message);
   };
@@ -83,10 +78,13 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
             <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy}>
               Brief me
             </button>
+            {b?.kept && b.question == null && !busy && (
+              <button type="button" className="btn" onClick={() => run(undefined, true)}>Brief me again</button>
+            )}
             {busy && (
               <>
-                <span role="status" className="small">The agent is reading the graph… {secs} s</span>
-                <button type="button" className="btn ghost" onClick={() => { stop.current?.abort(); setBusy(false); }}>Stop</button>
+                <AgentWait call={call} doing="The agent is reading the graph…" />
+                <button type="button" className="btn ghost" onClick={stop}>Stop</button>
               </>
             )}
           </div>
@@ -110,7 +108,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
             </label>
             <button type="submit" className="btn" disabled={busy}>{q.trim() ? "Ask" : "Ask the example"}</button>
           </form>}
-          {err && <p className="small" role="alert">{err}</p>}
+          {err && <AgentError message={err} busy={busy} onRetry={() => run(last.current.question, last.current.again)} />}
           {b && (b.question != null
             ? <AskOut b={b} at={out} onAsk={(x) => { setQ(x); run(x); }} />
             : <BriefOut b={b} at={out} />)}
@@ -149,6 +147,12 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           : <>Offline brief from the nine checks{b.seconds ? ` (${b.seconds} s)` : ""}.</>}
         {b.tried.length > 0 && b.mode === "agent" ? " (backup model: the first was busy)" : ""}
       </p>
+      {b.kept && b.keptAt && (
+        <p className="small brief-note">
+          Written {shortWhen(b.keptAt)}. This case's records have not changed since, so this is the same brief
+          {b.mode === "agent" ? " and the model was not asked again" : ", not written again"}. Use Brief me again for a new one.
+        </p>
+      )}
       {b.note && <p className="small brief-note">{b.note}</p>}
       {b.question && <p className="small"><strong>You asked:</strong> {b.question}</p>}
       {b.summary && <p><strong>In short</strong> (from the records below): {b.summary}</p>}
@@ -309,6 +313,7 @@ function AgentSteps({ b }: { b: Brief }) {
         {cp ? (cp.wide ? " Pick a step to light up the records it read in the drawing." : " Pick a step to list the records it read.") : null}
       </p>
       {b.trace && !b.trace.kept && b.trace.why && <p className="small muted">Not kept: {b.trace.why}.</p>}
+      {usageWords(run.usage) && <p className="small">This run: {usageWords(run.usage)}.</p>}
       <OfficeLine run={run} kept={!!b.trace?.kept} />
       <ol className="agent-steps">
         {shown.map((p, i) => {
@@ -704,4 +709,11 @@ function RecordCard({ id, r }: { id: string; r?: BriefRecord }) {
       {FIRM_REF.test(id) && <p className="small"><a href={`#/case/${id}`}>Open its case page</a></p>}
     </div>
   );
+}
+
+/** "4 Dec, 14:05" in the officer's time zone. */
+function shortWhen(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso
+    : d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }

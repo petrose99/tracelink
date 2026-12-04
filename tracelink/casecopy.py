@@ -402,6 +402,14 @@ class Desk:
         return {"pulled": [i for i in missing if i in found], "notFound": [i for i in missing if i not in found],
                 "from": name, "nodes": n, "links": m}
 
+    def fingerprint(self, ref):
+        """sha256 of the copy's records and links as a brief sees them (agent/fingerprint.cypher), or None when there
+        is no copy. Brief me shows its kept brief again while this is unchanged (step 4zm)."""
+        pool, cc, _ = self._desk(ref)
+        if not cc.exists() or cc.info() is None:
+            return None
+        return self.run(ref, fingerprint)
+
     def run(self, ref, fn):
         """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd)."""
         pool, cc, _ = self._desk(ref)
@@ -413,6 +421,18 @@ class Desk:
                 pool.submit(cc.close).result()
                 pool.shutdown()
             self.desks.clear()
+
+
+FINGERPRINT = pathlib.Path(__file__).resolve().parents[1] / "agent" / "fingerprint.cypher"
+AGENT_LABELS = ["Procedure", "Step", "AgentRun", "StepRun", "AgentText", "WritingRule", "Guess", "Setting"]
+
+
+def fingerprint(db):
+    """The case copy's records, minus the agent's own work, as one sha256 (agent/fingerprint.cypher)."""
+    rows = [{**dict(r), "out": sorted(json.dumps(x, sort_keys=True, default=str) for x in r["out"] if x)}
+            for r in db.execute(FINGERPRINT.read_text(), {"skip": AGENT_LABELS})]
+    rows.sort(key=lambda r: (str(r["id"]), json.dumps(r["labels"]), json.dumps(r["props"], sort_keys=True, default=str)))
+    return hashlib.sha256(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()
 
 
 def _timed_extract(db, ref, hits, name):

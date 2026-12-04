@@ -99,6 +99,7 @@ from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
 from tracelink import office as O  # noqa: E402
 from tracelink.casecopy import CASES, Desk  # noqa: E402
+from tracelink.agentqueue import AgentQueue, Busy  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
@@ -112,6 +113,7 @@ CASE_REF = re.compile(r"^NV-T-\d{1,6}(\+NV-T-\d{1,6}){0,49}\Z")
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 CYPHER_BODY = 8 * 1024
 QUESTION_MAX = 500
+TICKET = re.compile(r"[A-Za-z0-9-]{1,40}")
 
 
 class World:
@@ -145,8 +147,8 @@ class World:
         # The case agent: its own read-only connection on its own thread, one briefing at a time.
         self.agent_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-agent")
         self.agent_graph = self.agent_pool.submit(Graph, store).result()
-        self.agent_busy = threading.Lock()
-        self.briefs = {}
+        self.queue = AgentQueue()       # one agent run at a time, in the order asked; the page sees its place (4zm)
+        self.cases_dir = pathlib.Path(cases_dir)
         # Each case is worked in its own Relate file under cases/, copied out of the office store when the case opens.
         self.office_uri = office_uri
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits)
@@ -263,7 +265,12 @@ class World:
     def ledger_all(self):
         return 200, {"file": "cases/ledger.jsonl", "entries": self.ledger.entries()}
 
-    def propose(self, ref):
+    def agent_queue(self, qs):
+        """GET /api/agent/queue?ticket=…: what the agent is doing now and how many runs are ahead of this ticket."""
+        t = (qs.get("ticket") or "").strip()
+        return 200, self.queue.where(t if TICKET.fullmatch(t) else None)
+
+    def propose(self, ref, ticket=None):
         """POST /api/case/<ref>/guesses {}: the agent reads the case copy (made now if there is none) and proposes
         guesses; the server works out what each would change. One agent run at a time (it shares the brief's lock)."""
         bad = self._firm(ref)
@@ -271,15 +278,15 @@ class World:
             return bad
         if self.copies.status(ref)["state"] == "sealed":
             return 409, {"error": "this case copy is sealed: nothing more can be added"}
-        if not self.agent_busy.acquire(timeout=1):
-            return 429, {"error": "The agent is working on another case. Try again in a moment."}
         try:
-            self.copies.open(ref)
-            t0 = time.perf_counter()
-            res = P.investigate(lambda fn: self.copies.run(ref, fn), ref, rejected=self.review.rejections())
-            res["seconds"] = round(time.perf_counter() - t0, 1)
-        finally:
-            self.agent_busy.release()
+            with self.queue.turn("guesses", ref, ticket) as waited:
+                self.copies.open(ref)
+                t0 = time.perf_counter()
+                res = P.investigate(lambda fn: self.copies.run(ref, fn), ref, rejected=self.review.rejections())
+                res["seconds"] = round(time.perf_counter() - t0, 1)
+                res["waitedSeconds"] = waited
+        except Busy as e:
+            return 503, {"error": f"{e} Nothing was run; try again.", "busy": True}
         return 200, {**self.guesses(ref)[1], "run": res}
 
     def explanations(self, ref):
@@ -290,20 +297,21 @@ class World:
         got = self.explained.get(ref)
         return 200, got or {"ref": ref, "state": "none", "agent": A.describe()}
 
-    def explain(self, ref):
+    def explain(self, ref, ticket=None):
         """POST /api/case/<ref>/explanations {}: name the explanations (agent or script) and test each one on its own
         throwaway copy of the case copy (made now if there is none). Shares the agent's lock."""
         bad = self._firm(ref)
         if bad:
             return bad
-        if not self.agent_busy.acquire(timeout=1):
-            return 429, {"error": "The agent is working on another case. Try again in a moment."}
         try:
-            self.copies.open(ref)
-            script = self.copies.run(ref, Dump.dump)
-            res = EX.run(script, ref)
-        finally:
-            self.agent_busy.release()
+            with self.queue.turn("explanations", ref, ticket) as waited:
+                self.copies.open(ref)
+                t0 = time.perf_counter()
+                script = self.copies.run(ref, Dump.dump)
+                res = {**EX.run(script, ref), "seconds": round(time.perf_counter() - t0, 1), "waitedSeconds": waited,
+                       "agent": {k: A.describe()[k] for k in ("live", "model")}}
+        except Busy as e:
+            return 503, {"error": f"{e} Nothing was run; try again.", "busy": True}
         self.explained[ref] = {"ref": ref, "state": "done", **res}
         return 200, self.explained[ref]
 
@@ -420,34 +428,23 @@ class World:
         finally:
             self.box_busy.release()
 
-    def brief(self, ref, question=None):
-        """The agent's briefing on one firm. The plain one (no question) is kept, so a second click costs no model call."""
+    def brief(self, ref, question=None, ticket=None, again=False):
+        """The agent's briefing on one firm. The plain one (no question) is kept beside the case copy with the copy's
+        fingerprint: while the copy's records are unchanged, Brief me shows it again, with its date, and costs no
+        model call; `again` asks the model anyway ("Brief me again")."""
         bad = self._firm(ref)
         if bad:
             return bad
-        key = (ref, question or "")
-        if not question and key in self.briefs:
-            return 200, {**self.briefs[key], "kept": True}
-        if not self.agent_busy.acquire(timeout=1):
-            return 429, {"error": "The agent is briefing another case. Try again in a moment."}
+        if not question and not again:
+            got = self.kept_brief(ref)
+            if got:
+                return 200, got
         try:
-            reads = self.brief_reads(ref)
-            names = {k: (self.cases.taxpayers.get(k) or {}).get("name") for k in reads.keys}
-
-            def run():
-                t0 = time.perf_counter()
-                b = A.brief(self.agent_graph, ref, question, reads=reads, names=names)
-                refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
-                refs += [r for s in (b.get("run") or {}).get("steps", []) for r in s["read"]]
-                cards = reads.check(lambda g: g.cards(refs)) if reads else self.agent_graph.cards(refs)
-                if reads:       # a record read from the office but not in the copy still gets its card
-                    rest = [r for r in dict.fromkeys(refs) if r not in cards]
-                    cards.update(reads.office(lambda g: g.cards(rest)) if rest else {})
-                return {"ref": ref, "name": self.cases.taxpayers[ref]["name"], "question": question, **b,
-                        "records": cards, "seconds": round(time.perf_counter() - t0, 1)}
-            out = self.agent_pool.submit(run).result()
-        finally:
-            self.agent_busy.release()
+            with self.queue.turn("ask" if question else "brief", ref, ticket) as waited:
+                out = self._brief(ref, question)
+        except Busy as e:
+            return 503, {"error": f"{e} Nothing was run; try again.", "busy": True}
+        out["waitedSeconds"] = waited
         if out.get("run"):
             out["trace"] = self.keep_run(ref, out["run"])
             if not out["trace"].get("kept"):   # not kept (sealed copy): the same writing check on a throwaway graph
@@ -455,8 +452,57 @@ class World:
                 v, hits = T.S.check_alone(items)
                 out["trace"]["writing"] = {**T.S.summary(hits, v, len(items)), "alone": True}
         if not question and not out.get("note"):
-            self.briefs[key] = out
+            self.keep_brief(ref, out)
         return 200, {**out, "kept": False}
+
+    def forget_briefs(self):
+        """Drop every kept brief, so the next Brief me asks the model again (tests)."""
+        for f in self.cases_dir.glob("*.brief.json"):
+            f.unlink(missing_ok=True)
+
+    def _brief_file(self, ref):
+        return self.cases_dir / f"{ref}.brief.json"
+
+    def keep_brief(self, ref, out):
+        """Keep the brief beside the case copy, with the copy's fingerprint after this run (pulled records included)."""
+        try:
+            fp = self.copies.fingerprint(ref)
+            if fp:
+                at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                self._brief_file(ref).write_text(json.dumps({"fingerprint": fp, "at": at, "brief": out}, default=str))
+        except Exception as e:      # noqa: BLE001 - not keeping it only means the next Brief me asks the model again
+            sys.stderr.write(f"brief for {ref} not kept: {type(e).__name__}\n")
+
+    def kept_brief(self, ref):
+        """The kept brief, if the case copy's records have not changed since it was written; else None."""
+        f = self._brief_file(ref)
+        if not f.is_file():
+            return None
+        try:
+            got = json.loads(f.read_text())
+            if self.copies.status(ref)["state"] == "none" or got["fingerprint"] != self.copies.fingerprint(ref):
+                return None
+        except Exception:       # noqa: BLE001 - unreadable or no copy: brief again
+            return None
+        return {**got["brief"], "kept": True, "keptAt": got["at"], "waitedSeconds": 0}
+
+    def _brief(self, ref, question):
+        """One Brief me or Ask run on the agent's thread, with a card for every record it cites or read."""
+        reads = self.brief_reads(ref)
+        names = {k: (self.cases.taxpayers.get(k) or {}).get("name") for k in reads.keys}
+
+        def run():
+            t0 = time.perf_counter()
+            b = A.brief(self.agent_graph, ref, question, reads=reads, names=names)
+            refs = [r for k in ("findings", "may_say", "ask") for f in b.get(k) or [] for r in f["refs"]]
+            refs += [r for s in (b.get("run") or {}).get("steps", []) for r in s["read"]]
+            cards = reads.check(lambda g: g.cards(refs)) if reads else self.agent_graph.cards(refs)
+            if reads:       # a record read from the office but not in the copy still gets its card
+                rest = [r for r in dict.fromkeys(refs) if r not in cards]
+                cards.update(reads.office(lambda g: g.cards(rest)) if rest else {})
+            return {"ref": ref, "name": self.cases.taxpayers[ref]["name"], "question": question, **b,
+                    "records": cards, "seconds": round(time.perf_counter() - t0, 1)}
+        return self.agent_pool.submit(run).result()
 
     def brief_reads(self, ref):
         """Where Brief me reads (step 4zr, research 95): the office store through the office reader (Neo4j when it
@@ -602,6 +648,8 @@ def handler(world):
                 return world.sources(qs)
             if path == "/api/ledger":
                 return world.ledger_all()
+            if path == "/api/agent/queue":
+                return world.agent_queue(qs)
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)
             if m:
                 return {"node": world.graph_node, "expand": world.graph_expand,
@@ -662,9 +710,13 @@ def handler(world):
             try:
                 if cm and cm.group(2) == "decide":
                     return self.json(*world.decide(cm.group(1), body))
+                ticket = body.get("ticket") if isinstance(body.get("ticket"), str) \
+                    and TICKET.fullmatch(body["ticket"]) else None     # the page's place in the agent's line (4zm)
+                if cm and cm.group(2) in ("guesses", "explanations"):
+                    fn = world.propose if cm.group(2) == "guesses" else world.explain
+                    return self.json(*fn(cm.group(1), ticket=ticket))
                 if cm:
-                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "guesses": world.propose,
-                          "refresh": world.refresh, "explanations": world.explain}[cm.group(2)]
+                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "refresh": world.refresh}[cm.group(2)]
                     return self.json(*fn(cm.group(1)))
                 if m:
                     q = body.get("question")
@@ -673,7 +725,7 @@ def handler(world):
                     q = " ".join((q or "").split())
                     if len(q) > QUESTION_MAX:
                         return self.json(400, {"error": f"keep the question under {QUESTION_MAX} characters"})
-                    return self.json(*world.brief(m.group(1), q or None))
+                    return self.json(*world.brief(m.group(1), q or None, ticket=ticket, again=body.get("again") is True))
                 if not isinstance(body.get("query"), str):
                     return self.json(400, {"error": "send {\"query\": \"...\"}"})
                 return self.json(*world.cypher(body["query"]))

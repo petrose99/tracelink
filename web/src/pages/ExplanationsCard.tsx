@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
 import { caseExplanations, type CaseExplanations, type ExplLine, type Explanation } from "../data";
+import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 
@@ -60,9 +61,12 @@ export function ExplanationsCard({ firm }: { firm: string }) {
     return () => { live = false; };
   }, [firm]);
 
+  const call = useAgentCall();
   const test = async () => {
     setBusy(true); setErr(null);
-    const r = await caseExplanations(firm, true);
+    const { ticket, signal } = call.start();
+    const r = await caseExplanations(firm, true, ticket, signal);
+    call.done();
     setBusy(false);
     if (r.ok) setD(r.data); else setErr(r.message);
   };
@@ -83,15 +87,19 @@ export function ExplanationsCard({ firm }: { firm: string }) {
           records against it and what no record shows. It does not pick one.
         </p>
       </details>
-      {err && <p className="small" role="alert">{err}</p>}
+      {err && <AgentError message={err} busy={busy} onRetry={test} />}
       <div className="row">
         <button type="button" className="btn" onClick={test} disabled={busy}>
-          {busy ? "Testing each explanation on its own copy…" : d?.state === "done" ? "Test them again" : "Test the explanations"}
+          {d?.state === "done" ? "Test them again" : "Test the explanations"}
         </button>
-        {d?.state === "done" && (
+        {busy && <AgentWait call={call} doing="Testing each explanation on its own copy…" />}
+        {!busy && d?.state === "done" && (
           <span className="small muted">
-            {scripted ? (d.note?.startsWith("No model answered") ? "The model did not answer: the scripted list for this demo." : "Explanations from the scripted list (no model key).")
+            {scripted ? (d.note?.startsWith("No model answered") ? "The model did not answer: the scripted list for this demo."
+              : d.note ? "The model's pick could not be used: the scripted list for this demo."
+              : d.agent?.live ? "Explanations from the scripted list." : "Explanations from the scripted list (no model key).")
               : `Named by the agent (${d.by}); tested by Tracelink.`}
+            {usageWords(d.usage) ? ` ${usageWords(d.usage)}.` : ""}
           </span>
         )}
       </div>

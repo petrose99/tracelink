@@ -276,6 +276,9 @@ model calls per brief (one of them the refused Gemma try), median 30 s, 2 briefs
 held up, 41 lines kept and none removed in the end. The old free loop on 7 of the same firms (the call budget ran out
 before the last 2): 5.0 calls per brief, median 27 s, one brief with no finding at all, 22 lines kept and 3 removed. Nine
 firms are a small sample; the times depend mostly on the model service.
+On 4 Dec, through the running app, Brief me on the same nine firms took 5 s at the median and 1.1 model calls, and an
+unchanged case showed its last brief again, dated, with no model call. Agent requests from several tabs wait their turn
+instead of failing. [docs/LIVE-MODEL.md](docs/LIVE-MODEL.md) has every button's numbers and what still does not work.
 
 Point at a line of the brief (hover, tap, or Tab and Enter) and the records it cites light up in the case drawing beside
 the brief; everything else fades. A line about the payments between two firms lights those two firms and the payment

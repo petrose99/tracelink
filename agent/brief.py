@@ -16,6 +16,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -30,8 +31,11 @@ from agent import style as S  # noqa: E402
 
 MAX_TURNS = 14
 CHAT_TIMEOUT_S = 60
+RUN_S = int(os.environ.get("LLM_RUN_SECONDS") or 120)  # one agent run's model calls end by then (step 4zm)
 RETRY = {408, 429, 500, 502, 503, 504}     # busy or down: try the next model
 GOOGLE_FALLBACK = "gemini-3.5-flash-lite"
+REST_S = int(os.environ.get("LLM_REST_SECONDS") or 600)    # a model that was busy is skipped this long (step 4zm)
+RESTING = {}        # model -> time.monotonic() until which runs start on the next model in the list
 
 SYSTEM = """You are a case agent at the Norvale Revenue Office. You help a tax officer understand one taxpayer
 by reading a graph of records: the company register, bank payments, customs declarations, invoices, tax
@@ -85,8 +89,28 @@ def chat(messages, cfg, tools=None):
                       | ({"tools": tools} if tools else {})).encode()
     req = urllib.request.Request(cfg["base"].rstrip("/") + "/chat/completions", data=body, method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {cfg['key']}"})
-    with urllib.request.urlopen(req, timeout=CHAT_TIMEOUT_S) as r:
-        return json.loads(r.read())["choices"][0]["message"]
+    with urllib.request.urlopen(req, timeout=min(CHAT_TIMEOUT_S, left(cfg))) as r:
+        body = json.loads(r.read())
+    cfg["_usage"] = body.get("usage") or {}         # tokens, when the endpoint says (OpenAI-compatible ones do)
+    return body["choices"][0]["message"]
+
+
+def left(cfg):
+    """Seconds this run may still wait for a model (cfg['deadline'] is set by config(); none: no limit)."""
+    d = cfg.get("deadline")
+    return CHAT_TIMEOUT_S if d is None else max(0.0, d - time.monotonic())
+
+
+def usage(cfg):
+    """What this run cost: model calls (answered and failed), tokens in and out, seconds spent waiting for models, and
+    how long after the run began the first answer came. Kept in the run trace and results/ (step 4zm)."""
+    log = (cfg or {}).get("log") or []
+    ok = [c for c in log if c["ok"]]
+    return {"calls": len(log), "answered": len(ok), "failed": len(log) - len(ok),
+            "tokensIn": sum(c["in"] for c in log), "tokensOut": sum(c["out"] for c in log),
+            "modelSeconds": round(sum(c["ms"] for c in log) / 1000, 1),
+            "firstAnswerSeconds": round(ok[0]["at"] / 1000, 1) if ok else None,
+            "models": sorted({c["model"] for c in ok})}
 
 
 class ModelDown(Exception):
@@ -105,17 +129,33 @@ def busy(e):
 def ask_model(messages, cfg, tools=None):
     """One chat turn. A busy or unreachable model hands over to the next in cfg['queue'] for the rest of the run;
     cfg['model'] always names the one that answered last, and cfg['tried'] lists the ones that did not."""
+    log = cfg.setdefault("log", [])
+    t_run = cfg.setdefault("t0", time.monotonic())
     while True:
+        if left(cfg) < 3:
+            raise ModelDown(f"no answer within the run's {RUN_S} s")
+        t0 = time.monotonic()
+        cfg["_usage"] = {}
+        entry = {"model": cfg["model"], "ok": False, "in": 0, "out": 0}
         try:
-            return chat(messages, cfg, tools) if tools is not None else chat(messages, cfg)
+            msg = chat(messages, cfg, tools) if tools is not None else chat(messages, cfg)
+            u = cfg.get("_usage") or {}
+            entry.update(ok=True, **{"in": int(u.get("prompt_tokens") or 0), "out": int(u.get("completion_tokens") or 0)})
+            return msg
         except Exception as e:      # noqa: BLE001 - sorted by busy(): retry, or give up on this run
+            entry["error"] = type(e).__name__
             why = busy(e)
             if why is None:
                 raise
             cfg.setdefault("tried", []).append({"model": cfg["model"], "error": why})
+            if cfg.get("queue"):    # the next runs start on the backup for a while, not on a model that just failed
+                RESTING[cfg["model"]] = time.monotonic() + REST_S
             if not cfg.get("queue"):
                 raise ModelDown(", ".join(f"{t['model']}: {t['error']}" for t in cfg["tried"])) from e
             cfg["model"] = cfg["queue"].pop(0)
+        finally:
+            now = time.monotonic()
+            log.append({**entry, "ms": round((now - t0) * 1000), "at": round((now - t_run) * 1000)})
 
 
 def load_env(path=ROOT / ".env"):
@@ -139,7 +179,12 @@ def config():
     if fb is None:
         fb = GOOGLE_FALLBACK if "generativelanguage.googleapis.com" in base else ""
     queue = [m.strip() for m in fb.split(",") if m.strip() and m.strip() != model]
-    return {"key": key, "base": base, "model": model, "queue": queue, "tried": []}
+    now, skipped = time.monotonic(), []
+    while queue and RESTING.get(model, 0) > now:      # busy a moment ago: start on the next one
+        skipped.append({"model": model, "error": "busy on an earlier run, so not asked this time"})
+        model = queue.pop(0)
+    return {"key": key, "base": base, "model": model, "queue": queue, "tried": skipped,
+            "t0": time.monotonic(), "deadline": time.monotonic() + RUN_S, "log": []}
 
 
 def describe():
@@ -539,6 +584,7 @@ def walk_brief(g, tin, cfg, reads=None):
     state, run = R.walk(proc, hs, {"firm": tin, "failure": None},
                         model=lambda: cfg["model"] if cfg and cfg.get("calls") else None)
     run["modelCalls"] = cfg.get("calls", 0) if cfg else 0
+    run["usage"] = usage(cfg)
     run["office"] = office_note
     return {**state["brief"], "run": run, "procedure": R.outline(proc)}
 

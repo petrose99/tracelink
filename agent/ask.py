@@ -20,7 +20,7 @@ import sys
 
 from agent import runtime as R
 from agent import style as S
-from agent.brief import (SECTIONS, Reads, ROOT, cited, config, model_json, pulled_words, strings,  # noqa: F401
+from agent.brief import (SECTIONS, Reads, ROOT, cited, config, model_json, pulled_words, strings, usage,  # noqa: F401
                          verify)
 
 LABEL = "AI draft: a lead to check, not a finding"
@@ -381,6 +381,7 @@ def ask(g, tin, question, reads=None, names=None, cfg=None):
             "calls": []}
     state, run = R.walk(proc, hs, init, model=lambda: cfg["model"] if cfg and cfg.get("calls") else None)
     run["modelCalls"] = cfg.get("calls", 0) if cfg else 0
+    run["usage"] = usage(cfg)
     run["office"] = office_note
     run["question"] = question      # the officer's words; no prompt, model text or key is kept
     run["dropped"] = [f"{d.get('text') or ''} | removed: {d['reason']}" for d in state["answer"].get("dropped") or []]

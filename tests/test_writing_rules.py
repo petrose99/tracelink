@@ -156,7 +156,7 @@ def a_payment(world):
 
 def test_brief_me_marks_the_lines_that_break_a_rule_and_keeps_them(site, monkeypatch):
     base, world, _ = site
-    world.briefs.clear()
+    world.forget_briefs()
     pid = a_payment(world)
     model(monkeypatch, json.dumps({
         "summary": "The firm's bank shows a payment.", "raises_question": True,

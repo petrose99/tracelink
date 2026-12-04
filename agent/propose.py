@@ -194,6 +194,9 @@ def dispatch(desk, name, args):
     return call(desk.graph, name, args)
 
 
+EMPTY = "The model gave no suggestions."
+
+
 def scripted(ref, path=SCRIPT):
     data = json.loads(pathlib.Path(path).read_text())
     return data["by"], data["cases"].get(ref) or []
@@ -243,18 +246,20 @@ def investigate(run, ref, cfg=None, log=None, script=SCRIPT, rejected=()):
             summary = str(B.parse_final(msg.get("content")).get("summary") or "")
         except (ValueError, AttributeError):
             summary = ""
-        return _out(desk, "agent", cfg["model"], summary, steps, cfg)
+        if desk.made or desk.refused:
+            return _out(desk, "agent", cfg["model"], summary, steps, cfg)
+        why = EMPTY      # the model answered but proposed nothing: never a blank card (step 4zm)
     except B.ModelDown as e:
         why = f"No model answered ({e})."
         if desk.made:
             return {**_out(desk, "agent", cfg["model"], "", steps, cfg), "note": why}
-        return {**investigate(run, ref, cfg=False, script=script, rejected=rejected), "tried": cfg.get("tried", []),
-                "note": why + " These are the scripted guesses for the demo case."}
+    return {**investigate(run, ref, cfg=False, script=script, rejected=rejected), "tried": cfg.get("tried", []),
+            "usage": B.usage(cfg), "fallback": True, "note": why + " These are the scripted guesses for the demo case."}
 
 
 def _out(desk, mode, model, summary, steps, cfg):
     return {"ref": desk.ref, "mode": mode, "model": model, "summary": summary, "made": [g["guessId"] for g in desk.made],
-            "refused": desk.refused, "steps": steps, "tried": (cfg or {}).get("tried", [])}
+            "refused": desk.refused, "steps": steps, "tried": (cfg or {}).get("tried", []), "usage": B.usage(cfg)}
 
 
 def main(argv=None):

@@ -249,6 +249,17 @@ for (const width of [1440, 390]) {
           if (!lit.dots && !lit.list) errs.push("agent steps: picking a step lit nothing");
         } else errs.push("agent steps: no step to pick");
       }
+      // 4zm: Brief me on an unchanged case copy shows the kept brief, dated, with "Brief me again" (no model call).
+      if (!isStatic && name === "NV-T-047") {
+        const again = page.waitForResponse((r) => r.url().endsWith("/brief"), { timeout: 180000 });
+        await page.getByRole("button", { name: "Brief me", exact: true }).click();
+        const kb = await (await again).json();
+        await page.waitForSelector(".brief-out", { timeout: 10000 });
+        const line = await page.locator(".brief-out .brief-note", { hasText: "not changed since" }).count();
+        const btn = await page.getByRole("button", { name: "Brief me again", exact: true }).count();
+        info.reuse = { kept: !!kb.kept, line, btn };
+        if (!kb.kept || !line || !btn) errs.push(`reuse: kept ${kb.kept}, dated line ${line}, Brief me again ${btn}`);
+      }
       // 4zq: with a brief out the nudge is gone and the letter offers the brief's questions, ticked; unticking one removes it.
       const draftBtn = page.locator(".next-step button", { hasText: "Draft information request" });
       if (await draftBtn.count()) {

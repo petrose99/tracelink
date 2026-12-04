@@ -71,13 +71,17 @@ def write_procedure(db, proc):
 def write_run(db, proc, run, case=None):
     """One run's path. Returns how many READ links it made (records the step read that are in this copy)."""
     write_procedure(db, proc)
+    u = run.get("usage") or {}      # what the run cost (step 4zm): model calls, tokens, seconds waiting for models
     db.execute("MATCH (p:Procedure {name: $name, version: $version}) "
                "CREATE (r:AgentRun {id: $id, started: $started, model: $model, outcome: $outcome, ms: $ms, "
-               "case: $case, office: $office, question: $question, dropped: $dropped})-[:OF_PROCEDURE]->(p)",
+               "case: $case, office: $office, question: $question, dropped: $dropped, modelCalls: $calls, "
+               "tokensIn: $tin, tokensOut: $tout, modelSeconds: $msec})-[:OF_PROCEDURE]->(p)",
                {"name": proc["procedure"], "version": proc["version"], "id": run["id"], "started": run["started"],
                 "model": run.get("model") or "none", "outcome": run["outcome"], "ms": run["ms"],
                 "case": case or "", "office": office_engine(run), "question": run.get("question") or "",
-                "dropped": [str(x) for x in run.get("dropped") or []]})
+                "dropped": [str(x) for x in run.get("dropped") or []],
+                "calls": int(u.get("calls") or 0), "tin": int(u.get("tokensIn") or 0),
+                "tout": int(u.get("tokensOut") or 0), "msec": float(u.get("modelSeconds") or 0)})
     reads, prev = 0, None
     for i, s in enumerate(run["steps"]):
         sid = f"{run['id']}/{i}"
@@ -136,6 +140,8 @@ def read_runs(db):
         runs.append({"id": r["id"], "procedure": proc, "texts": texts, "started": r["started"], "model": r["model"],
                      "outcome": r["outcome"], "ms": r["ms"], "case": r.get("case"), "office": r.get("office") or "",
                      "question": r.get("question") or "", "dropped": list(r.get("dropped") or []),
+                     "usage": {"calls": r.get("modelCalls") or 0, "tokensIn": r.get("tokensIn") or 0,
+                               "tokensOut": r.get("tokensOut") or 0, "modelSeconds": r.get("modelSeconds") or 0},
                      "steps": [{"step": s["step"], "kind": None, "ms": s["ms"], "inputKeys": list(s["inputKeys"]),
                                 "summary": s["summary"], "read": list(s["read"]),
                                 "office": list(s.get("readOffice") or []), "pulled": list(s.get("pulled") or [])}
