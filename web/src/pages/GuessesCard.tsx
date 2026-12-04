@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { caseGuesses, decideGuess, refreshCopy, type CaseGuess, type CaseGuesses, type GuessRecord } from "../data";
+import { caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessRecord, type MatchReason } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
 const short = (s: string) => s.replace("T", " ").replace(/:\d\dZ$/, " UTC");
@@ -161,6 +161,80 @@ function Decide({ firm, g, records, queries, open, onDone }: { firm: string; g: 
   );
 }
 
+const kindWord = (k: string) => k === "Taxpayer" ? "one firm" : k === "Person" ? "one person" : "one party abroad";
+const signed = (x: number) => `${x >= 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(2)}`;
+
+/** Field by field: what each field added to the match weight, and the starting weight, so the parts add up. */
+function MatchWhy({ reasons, start, weight }: { reasons: MatchReason[]; start: number; weight: number }) {
+  return (
+    <table className="match-why small">
+      <caption className="sr-only">How the match weight adds up</caption>
+      <tbody>
+        {reasons.map((r) => (
+          <tr key={r.field}><th scope="row">{r.field}</th><td>{r.level}</td><td className="num">{signed(r.weight)}</td></tr>
+        ))}
+        <tr><th scope="row">starting point</th><td>before any field is compared: a second entry for one person is rare</td><td className="num">{signed(start)}</td></tr>
+        <tr className="match-total"><th scope="row">weight</th><td></td><td className="num">{weight.toFixed(2)}</td></tr>
+      </tbody>
+    </table>
+  );
+}
+
+/** Record-linkage matches in the case copy at or above the officer's cutoff (tracelink/matches.cypher). No model. */
+function Matches({ firm, m, open, onData }: { firm: string; m: CaseMatches; open: boolean; onData: (d: CaseGuesses) => void }) {
+  const [cut, setCut] = useState(String(m.cutoff));
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { setCut(String(m.cutoff)); }, [m.cutoff]);
+  const list = async (c: number | null) => {
+    setBusy(true); setErr(null);
+    const r = await caseGuesses(firm, false, undefined, undefined, c);
+    setBusy(false);
+    if (r.ok) onData(r.data); else setErr(r.message);
+  };
+  const weigh = async (a: string, b: string) => {
+    setBusy(true); setErr(null);
+    const r = await weighMatch(firm, a, b, m.cutoff);
+    setBusy(false);
+    if (r.ok) onData(r.data); else setErr(r.message);
+  };
+  const off = m.cutoff !== m.default;
+  return (
+    <div className="stack-sm matches" aria-busy={busy}>
+      <h3 id="match-h" style={{ fontSize: 17 }}>Entries that may be one: record linkage</h3>
+      <p className="small">
+        Record linkage compares register entries field by field (such as name and home address) and gives each pair a weight: the higher, the likelier they are one.
+        Pairs at or above the cutoff are listed here. No model takes part; each line shows what every field added.
+      </p>
+      <form className="row match-cut" onSubmit={(e) => { e.preventDefault(); const n = Number(cut); if (Number.isFinite(n)) list(n); }}>
+        <label className="field small" htmlFor={`${firm}-cut`}>Cutoff (weight)</label>
+        <input id={`${firm}-cut`} type="number" inputMode="decimal" step={0.25} min={m.floor} max={30} value={cut}
+          onChange={(e) => setCut(e.target.value)} style={{ width: "7em" }} aria-describedby={`${firm}-cut-note`} />
+        <button type="submit" className="btn" disabled={busy}>List</button>
+        {off && <button type="button" className="btn" disabled={busy} onClick={() => list(null)}>Back to {m.default.toFixed(2)}</button>}
+      </form>
+      <p id={`${firm}-cut-note`} className="note-line">
+        The linkage run ({m.settings}) set {m.default.toFixed(2)} before anyone looked at the results. Changing it changes this list for you, never a record.
+      </p>
+      {err && <p role="alert" className="small guess-warn">{err}</p>}
+      <div role="status" className="small">
+        {m.rows.length === 0 ? `No pair in this case copy reaches ${m.cutoff.toFixed(2)}.`
+          : `${m.rows.length} pair${m.rows.length === 1 ? "" : "s"} at or above ${m.cutoff.toFixed(2)}.`}
+      </div>
+      {m.rows.map((r) => (
+        <article key={r.a + r.b} className="stack-sm match" aria-label={`${r.aWritten ?? r.a} and ${r.bWritten ?? r.b}`}>
+          <p className="small"><strong>{r.aWritten ?? r.aName ?? r.a}</strong> <span className="mono muted">{r.a}</span> and{" "}
+            <strong>{r.bWritten ?? r.bName ?? r.b}</strong> <span className="mono muted">{r.b}</span> may be {kindWord(r.kind)}</p>
+          <MatchWhy reasons={r.reasons} start={r.start} weight={r.weight} />
+          {r.guessId ? <p className="small">Weighed below as <a href={`#${r.guessId}-h`}>{r.guessId}</a>.</p>
+            : open && <div className="row"><button type="button" className="btn" disabled={busy} onClick={() => weigh(r.a, r.b)}>See what the checks would find</button>
+              <span className="small muted">Adds it to the suggestions below, where you decide.</span></div>}
+        </article>
+      ))}
+    </div>
+  );
+}
+
 /** The agent's suggested links on the case copy: guesses, never records; Tracelink says what each would change. */
 export function GuessesCard({ firm }: { firm: string }) {
   const [d, setD] = useState<CaseGuesses | null>(null);
@@ -171,7 +245,10 @@ export function GuessesCard({ firm }: { firm: string }) {
     let live = true;
     setD(null);
     setErr(null);
-    caseGuesses(firm).then((r) => {
+    // The case page opens the copy as it loads; if this asks first, open it here too (opening twice keeps one copy),
+    // so the record-linkage matches in the copy are listed without asking the agent.
+    caseGuesses(firm).then(async (r) => {
+      if (live && r.ok && r.data.copy === "none" && (await caseCopy(firm, "open")).ok) r = await caseGuesses(firm);
       if (!live) return;
       if (r.ok) setD(r.data);
       else setErr(r.message);
@@ -192,8 +269,9 @@ export function GuessesCard({ firm }: { firm: string }) {
   };
 
   const run = d?.run;
-  const scripted = run ? run.mode === "scripted" : (d?.guesses?.length ? d.guesses.every((g) => g.by.startsWith("scripted")) : !d?.agent?.live);
   const gs = d?.guesses ?? [];
+  const agentGs = gs.filter((g) => g.source !== "linkage");     // record-linkage suggestions are not the agent's
+  const scripted = run ? run.mode === "scripted" : (agentGs.length ? agentGs.every((g) => g.by.startsWith("scripted")) : !d?.agent?.live);
   const isRuled = (x: { error: string }) => x.error.startsWith("an officer ruled");
   const pairOf = (k: string, a: string, b: string) => k === "same" ? [a, b].sort().join("|") : `${a}>${b}`;
   const shown = new Set(gs.filter((g) => g.status === "rejected").map((g) => pairOf(g.kind, g.a, g.b)));
@@ -216,7 +294,7 @@ export function GuessesCard({ firm }: { firm: string }) {
       {d && d.copy !== "sealed" && (
         <div className="row">
           <button type="button" className="btn" onClick={ask} disabled={busy}>
-            {gs.length ? "Ask the agent again" : "Ask the agent for suggestions"}
+            {agentGs.length ? "Ask the agent again" : "Ask the agent for suggestions"}
           </button>
           {busy ? <AgentWait call={call} doing="The agent is reading the case copy…" />
             : <span className="small muted">{run?.fallback || run?.note?.startsWith("No model answered")
@@ -236,13 +314,18 @@ export function GuessesCard({ firm }: { firm: string }) {
           : run.summary || `${run.made.length} suggestion${run.made.length === 1 ? "" : "s"} stored.`}{run.note && !run.fallback && !run.note.startsWith("No model answered") ? ` ${run.note}` : ""}
           {usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</>}
       </div>
+      {d?.matches && <Matches firm={firm} m={d.matches} open={d.copy === "open"} onData={(x) => setD((old) => ({ ...x, run: old?.run }))} />}
+      {d?.matches && gs.length > 0 && <h3 style={{ fontSize: 17 }}>Suggestions to decide</h3>}
       {gs.map((g) => (
         <article key={g.guessId} className="stack-sm guess" aria-labelledby={`${g.guessId}-h`}>
-          <h3 id={`${g.guessId}-h`} style={{ fontSize: 17 }}>{what(g)}</h3>
+          <h3 id={`${g.guessId}-h`} tabIndex={-1} style={{ fontSize: 17 }}>{what(g)}</h3>
           {g.whatIf.gone.length > 0 && (
             <p className="small guess-warn"><strong>Careful:</strong> if accepted, this guess would make a finding go away. Check the records first.</p>
           )}
-          <p className="small">Agent's reason: “{g.reason}”</p>
+          {g.source === "linkage" && g.matchReasons
+            ? <><p className="small">Why record linkage suggests it (weight {g.matchWeight?.toFixed(2)}, cutoff {g.matchCutoff?.toFixed(2)}):</p>
+                <MatchWhy reasons={g.matchReasons.reasons} start={g.matchReasons.start} weight={g.matchWeight ?? 0} /></>
+            : <p className="small">{g.by.startsWith("scripted") ? "Scripted reason" : "Agent's reason"}: “{g.reason}”</p>}
           <Findings g={g} />
           <Decide firm={firm} g={g} records={d?.records ?? {}} queries={d?.whyNotQueries ?? {}} open={d?.copy === "open"} onDone={(x) => setD((old) => ({ ...x, run: old?.run }))} />
           <p className="note-line">

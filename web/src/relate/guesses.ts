@@ -23,6 +23,7 @@ export interface GuessConf {
   ruledOut: string;                                   // review/ruled-out.cypher: has an officer ruled this guess out?
   carry: string;                                      // review/carry.cypher: rejections into the copy, as links
   whyNot: WhyNotConf;                                 // review/why-not/*.cypher: what argues against a guess
+  matches?: { query: string; by: string };            // tracelink/matches.cypher: record-linkage matches at a cutoff (4zu)
 }
 export interface WhyNotConf { files: [string, string][]; nothing: string }
 export interface Finding { check: string; title: string; members: string[]; names: string[] }
@@ -64,6 +65,7 @@ export function listing(exec: Exec): Guess[] {
   const gs = rows(exec, "MATCH (g:Guess) RETURN properties(g) AS g").map((r) => {
     const g = { ...(r.g as Record<string, unknown>) };
     if (typeof g.whatIf === "string") g.whatIf = JSON.parse(g.whatIf);
+    if (typeof g.matchReasons === "string") g.matchReasons = JSON.parse(g.matchReasons);
     g.type ??= null;
     return g as unknown as Guess;
   });
@@ -210,4 +212,66 @@ export function propose(copyExec: Exec, part: Dump, files: CheckFile[], conf: Gu
   const stored = { ...g, whatIf: JSON.stringify(w), says: say(w) };
   rows(copyExec, "CREATE (x:Guess) SET x = $g", { g: Object.fromEntries(Object.entries(stored).filter(([, v]) => v != null)) });
   return { ...g, whatIf: w, says: stored.says } as Guess;
+}
+
+// ---------- suggestions from record linkage (tracelink/guesses.py matches / add_match, step 4zu part 4) ----------
+
+export interface MatchReason { field: string; level: string; weight: number }
+export interface MatchRow {
+  a: string; b: string; kind: string; aName: string | null; bName: string | null; aWritten: string | null; bWritten: string | null;
+  weight: number; probability: number; fields: string[]; levels: string[]; fieldWeights: number[]; evidenceIds: string[];
+  aboveCutoff: boolean; reasons: MatchReason[]; start: number; guessId: string | null;
+}
+export interface Matches { settings: string; method: string; cutoff: number; default: number; floor: number; rows: MatchRow[] }
+
+const round2 = (x: number) => Math.round(x * 100) / 100;
+
+/** The officer's cutoff clamped to the run's floor and 30, else the linkage run's own (tracelink/guesses.py cutoff_of). */
+export function cutoffOf(run: { cutoff: number; floor: number }, asked: unknown): number {
+  const c = typeof asked === "number" ? asked : typeof asked === "string" && asked.trim() !== "" ? Number(asked) : NaN;
+  if (!Number.isFinite(c)) return Number(run.cutoff);
+  return round2(Math.min(Math.max(c, Number(run.floor)), 30));
+}
+
+/** The record-linkage matches in the copy at or above the cutoff, with field reasons and the guess each became. */
+export function matches(exec: Exec, conf: GuessConf, cutoff: unknown = null): Matches | null {
+  if (!conf.matches) return null;
+  const run = rows(exec, "MATCH (l:LinkageRun) RETURN l.settings AS settings, l.cutoff AS cutoff, l.floor AS floor, l.method AS method LIMIT 1")[0];
+  if (!run) return null;
+  const c = cutoffOf(run as { cutoff: number; floor: number }, cutoff);
+  const stored = new Map(listing(exec).filter((g) => g.kind === "same").map((g) => [[g.a, g.b].sort().join("|"), g.guessId]));
+  const out = rows(exec, conf.matches.query, { cutoff: c }).map((m0) => {
+    const m = m0 as unknown as MatchRow;
+    const reasons = (m.fields ?? []).map((f, i) => ({ field: f, level: m.levels[i], weight: round2(Number(m.fieldWeights[i])) }));
+    const start = round2(Number(m.weight) - reasons.reduce((t, r) => t + r.weight, 0));
+    return { ...m, reasons, start, guessId: stored.get([m.a, m.b].sort().join("|")) ?? null };
+  });
+  return { settings: run.settings as string, method: run.method as string, cutoff: c, default: Number(run.cutoff), floor: Number(run.floor), rows: out };
+}
+
+/** The plain one-line reason stored with a match suggestion (the same template as tracelink/guesses.py match_reason). */
+export function matchReason(m: MatchRow, cutoff: number, max: number): string {
+  const line = `Record linkage: \u201c${m.aWritten || m.aName}\u201d and \u201c${m.bWritten || m.bName}\u201d, ${m.reasons.map((r) => r.level).join("; ")}. Weight ${Number(m.weight).toFixed(2)}, cutoff ${cutoff.toFixed(2)}.`;
+  return line.length <= max ? line : line.slice(0, max - 1) + "\u2026";
+}
+
+/** One listed match becomes a suggestion on the copy, with its what-if (tracelink/guesses.py add_match). */
+export function addMatch(copyExec: Exec, part: Dump, files: CheckFile[], conf: GuessConf, ref: string, a: string, b: string, cutoff: unknown,
+                         scratch: () => { exec: Exec; free: () => void }, ruled: RuledOut = null): Guess {
+  const ms = matches(copyExec, conf, cutoff);
+  if (!ms) throw new Refused("this case copy has no record linkage");
+  const m = ms.rows.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+  if (!m) throw new Refused(`${a} and ${b} are not a match at or above the cutoff ${ms.cutoff.toFixed(2)}`);
+  if (m.guessId) throw new Refused(`already a suggestion: ${m.guessId}`);
+  const refs = [...new Set([m.a, m.b, ...(m.evidenceIds ?? [])])];
+  const c = checkGuess(copyExec, conf, "same", m.a, m.b, null, refs, matchReason(m, ms.cutoff, conf.reasonMax), ruled);
+  const n = rows(copyExec, "MATCH (g:Guess) RETURN count(g) AS n")[0].n as number;
+  const at = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const matchReasons = JSON.stringify({ reasons: m.reasons, start: m.start });
+  const g = { ...c, guessId: `G-${ref}-${Number(n) + 1}`, case: ref, by: `${conf.matches!.by} (${ms.settings})`, status: "proposed", at,
+              source: "linkage", matchWeight: m.weight, matchCutoff: ms.cutoff, matchSettings: ms.settings, matchReasons };
+  const w = whatIf(copyExec, part, files, conf, g, ref, scratch);
+  const stored = { ...g, whatIf: JSON.stringify(w), says: say(w) };
+  rows(copyExec, "CREATE (x:Guess) SET x = $g", { g: Object.fromEntries(Object.entries(stored).filter(([, v]) => v != null)) });
+  return { ...g, matchReasons: JSON.parse(matchReasons), whatIf: w, says: stored.says } as unknown as Guess;
 }

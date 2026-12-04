@@ -80,7 +80,7 @@ const KIND_WORD: Record<string, string> = {
   Address: "Address", BankAccount: "Bank account", VatReturn: "VAT return",
   CitReturn: "Company income tax return", WhtReturn: "Withholding tax return", Return: "Tax return",
   LedgerEntry: "Taxpayer account entry", Declaration: "Customs declaration", Invoice: "Invoice",
-  Payment: "Payment", Entity: "Entity (record linkage)",
+  Payment: "Payment", Entity: "Entity (the entries record linkage joins)",
 };
 const CAPTION_PROPERTY: Record<string, string> = {
   Taxpayer: "label", Person: "label", ForeignParty: "label", ClearingAgent: "label", Address: "label",
@@ -131,6 +131,7 @@ function captionOf(labels: string[], props: Props): string {
   if (key === "period" && v !== undefined && v !== null) return `${KIND_WORD[kind] ?? kind} ${monthText(v) ?? v}`;
   if (kind === "Payment" && props.valueDate) return `Payment ${iso(props.valueDate)}`;
   if (kind === "Declaration" && props.dateRegistered) return `Import ${iso(props.dateRegistered)}`;
+  if (kind === "Entity" && Number(props.size ?? 0) > 1) return `${props.label ?? props.id} (${Number(props.size)} entries)`;
   return String(v !== undefined && v !== null && v !== "" ? v : props.id || (KIND_WORD[kind] ?? kind));
 }
 

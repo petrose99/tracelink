@@ -74,6 +74,10 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
         <div className="demo-strip">
           <DemoCard refId={first} title="The first case on the list" text="The largest amount behind a pattern. Open it to see each claim and the records behind it." />
           <DemoCard refId={meta.demo.ordinary} title="An ordinary firm" text="No check fired and no firm shares a director, address or account with it. Nothing to ask." />
+          {meta.linkageDemo && (
+            <DemoCard refId={meta.demo.linkage} title="Two entries, maybe one person"
+              text={`No check fires yet. Record matching (no AI) found \u201c${meta.linkageDemo.aName}\u201d and \u201c${meta.linkageDemo.bWritten}\u201d in the register, which may be one person. See what the checks would find if so.`} />
+          )}
         </div>
       </section>
 

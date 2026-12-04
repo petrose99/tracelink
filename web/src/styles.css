@@ -712,3 +712,12 @@ details .blind-notes { margin-top: 6px; }
 /* 4zs: a line whose words break a writing rule (a mark, never a removal) */
 .wording-mark { color: var(--ink-2); margin: 0; }
 .wording-mark .badge { margin-right: 2px; }
+
+/* Record-linkage matches (4zu): what each field added to the weight */
+.match-why { border-collapse: collapse; width: 100%; max-width: 560px; }
+.match-why th, .match-why td { padding: 2px 8px 2px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-weight: 400; }
+.match-why th { color: var(--ink-2); white-space: nowrap; background: none; text-transform: none; letter-spacing: normal; font-size: inherit; }
+.match-why td.num { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.match-why .match-total th, .match-why .match-total td { font-weight: 600; border-bottom: 0; }
+.match { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.match-cut { align-items: center; }

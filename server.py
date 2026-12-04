@@ -49,6 +49,8 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   rejected (on any case) is refused in code with the officer's reason: rejections
                                   are NOT_SAME / NOT_LINKED links in cases/review.rl, carried into the copy, and
                                   review/ruled-out.cypher finds them
+  GET /api/case/<ref>/guesses?cutoff=  also lists the record-linkage matches in the copy at or above the cutoff
+  POST /api/case/<ref>/match {a, b, cutoff?}  one listed match becomes a suggestion (no model), with its what-if
   POST /api/case/<ref>/decide {guessId, decision: accept|reject, reason, seen: [ids], officer?}
                                   the officer's decision (tracelink/review.py): accept needs every cited record
                                   opened; the cited records are read again from the office store first, and if one
@@ -213,8 +215,9 @@ class World:
         s = self.copies.seal(ref, self.ledger.entries())
         return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
 
-    def guesses(self, ref):
-        """GET /api/case/<ref>/guesses: the agent's guesses on the case copy, each with what the checks would find."""
+    def guesses(self, ref, cutoff=None):
+        """GET /api/case/<ref>/guesses[?cutoff=]: the guesses on the case copy, each with what the checks would find,
+        and the record-linkage matches at or above the officer's cutoff (default: the linkage run's own)."""
         bad = self._firm(ref)
         if bad:
             return bad
@@ -223,10 +226,12 @@ class World:
         def look(db):
             gs = Guess.listing(db)
             qs = Review.why_not_shown(db, gs)
-            return gs, Review.cards(db, [r for g in gs for r in g["refs"]]), qs
-        gs, recs, qs = self.copies.run(ref, look) if st["state"] != "none" else ([], {}, {})
+            ms = Guess.matches(db, cutoff)
+            ids = [r for g in gs for r in g["refs"]] + [x for m in (ms or {}).get("rows", []) for x in (m["a"], m["b"])]
+            return gs, Review.cards(db, ids), qs, ms
+        gs, recs, qs, ms = self.copies.run(ref, look) if st["state"] != "none" else ([], {}, {}, None)
         return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "records": recs, "agent": A.describe(),
-                     "whyNotQueries": qs,
+                     "whyNotQueries": qs, "matches": ms,
                      "ledger": {"file": "cases/ledger.jsonl", "decisions": len(self.ledger.entries())}}
 
     def decide(self, ref, body):
@@ -269,6 +274,32 @@ class World:
         self.copies.run(ref, mark)
         return 200, {**self.guesses(ref)[1], "decided": e, "ruling": Review.ruling(e) if e["decision"] == "reject"
                      else None}
+
+    def weigh_match(self, ref, body):
+        """POST /api/case/<ref>/match {a, b, cutoff?}: one record-linkage match becomes a suggestion on the copy, with
+        what the nine checks would find if the two entries were one (tracelink/guesses.py add_match). No model."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        a, b, cutoff = body.get("a"), body.get("b"), body.get("cutoff")
+        if not isinstance(a, str) or not isinstance(b, str) or len(a) > 120 or len(b) > 120:
+            return 400, {"error": "send a and b, the two entries' ids"}
+        if cutoff is not None and not isinstance(cutoff, (int, float)):
+            return 400, {"error": "cutoff is a number"}
+        st = self.copies.status(ref)
+        if st["state"] == "none":
+            return 409, {"error": "this case has no copy yet"}
+        if st["state"] == "sealed":
+            return 409, {"error": "this case copy is sealed: nothing more can be added"}
+
+        def work(db):
+            Review.carry(db, self.review.rejections())     # an officer's rejection cuts the match before it is listed
+            return Guess.add_match(db, ref, a, b, cutoff)
+        try:
+            g = self.copies.run(ref, work)
+        except Guess.Refused as e:
+            return 409, {"error": str(e)}
+        return 200, {**self.guesses(ref, cutoff)[1], "added": g["guessId"]}
 
     def refresh(self, ref):
         """POST /api/case/<ref>/refresh: "Get changes" from the office store into the copy (guesses kept)."""
@@ -707,11 +738,13 @@ def handler(world):
                         "dealings": world.graph_dealings}[m.group(1)](m.group(2), qs)
             if path.startswith("/api/graph/export") or path == "/api/views" or path.startswith("/api/views/"):
                 return 503, {"error": "saved views and export are not on this server"}
+            m = re.fullmatch(r"/api/case/([^/]+)/guesses", path)
+            if m:
+                return world.guesses(m.group(1), qs.get("cutoff"))
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
                             (r"/api/case/([^/]+)/copy", world.copy_status),
                             (r"/api/case/([^/]+)/since", world.since),
-                            (r"/api/case/([^/]+)/guesses", world.guesses),
-                            (r"/api/case/([^/]+)/explanations", world.explanations),
+                                                        (r"/api/case/([^/]+)/explanations", world.explanations),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
                             (r"/api/group/([^/]+)", world.group),
@@ -738,7 +771,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh|explanations|pull)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh|explanations|pull|match)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -762,6 +795,8 @@ def handler(world):
             try:
                 if cm and cm.group(2) == "decide":
                     return self.json(*world.decide(cm.group(1), body))
+                if cm and cm.group(2) == "match":
+                    return self.json(*world.weigh_match(cm.group(1), body))
                 ticket = body.get("ticket") if isinstance(body.get("ticket"), str) \
                     and TICKET.fullmatch(body["ticket"]) else None     # the page's place in the agent's line (4zm)
                 if cm and cm.group(2) in ("guesses", "explanations"):

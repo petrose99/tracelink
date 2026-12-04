@@ -60,6 +60,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
       </nav>
       <div className="case-head">
         {c.demo === "ordinary" && <div className="row"><span className="badge outline">An ordinary firm</span></div>}
+        {c.demo === "linkage" && <div className="row"><span className="badge outline">No check fired: two register entries may be one person</span></div>}
         {isGroup ? (
           <h1>
             Group case <span className="muted" style={{ fontWeight: 400 }}>·</span> {nMembers === 1 ? "1 firm" : `${nMembers} firms`}

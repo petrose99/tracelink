@@ -7,10 +7,14 @@ the cases): cases ordered by the biggest amount behind them, the first SLOTS ask
 ("queued"). Each case is asked of one member, the addressee: the one with the most money on the pattern.
 """
 
+import pathlib
+
 from checks import findings as F
 from checks import run as C
 
 from . import records as R
+
+MATCH_DEMO = (pathlib.Path(__file__).with_name("match_demo.cypher")).read_text()
 
 SLOTS = 5
 STATUS_LABEL = {"slot": "Contact this month", "queued": "Waits for a slot"}
@@ -182,7 +186,24 @@ class Cases:
             c.update({"lever": "no_action", "lane": None, "top": None, "demo": "ordinary",
                       "why": "no relationship check fired on this firm", "kind": "firm", "rel": [], "hits": []})
             cases[ordinary] = c
+        lk = self.linkage_demo()
+        if lk and lk["firm"] not in cases:
+            c = self._base(lk["firm"], self.taxpayers[lk["firm"]].get("sector"))
+            c.update({"lever": "no_action", "lane": None, "top": None, "demo": "linkage",
+                      "why": "no relationship check fired on this firm; record linkage suggests two register entries "
+                             "may be one person", "kind": "firm", "rel": [], "hits": []})
+            cases[lk["firm"]] = c
         return cases
+
+    def linkage_demo(self):
+        """The firm to open for the record-linkage demo (tracelink/match_demo.cypher), or None without linkage."""
+        if not hasattr(self, "_linkage_demo"):
+            try:
+                r = [dict(x) for x in self.db.execute(MATCH_DEMO)]
+            except Exception:   # noqa: BLE001 - a store without record linkage
+                r = []
+            self._linkage_demo = r[0] if r and r[0]["firm"] in self.taxpayers else None
+        return self._linkage_demo
 
     def ordinary(self):
         """The first active firm no check fired on and no other firm shares a director, address or account with."""
@@ -225,7 +246,9 @@ class Cases:
             "source": "synthetic", "build": "relate",
             "label": "Norvale, a made-up country. Every firm (NV-), person and amount (XTS) is invented; not real data.",
             "filers": len(self.taxpayers), "cases": len(self.cases),
-            "demo": {"ordinary": ordinary} if ordinary else {},
+            "demo": {**({"ordinary": ordinary} if ordinary else {}),
+                     **({"linkage": self.linkage_demo()["firm"]} if self.linkage_demo() else {})},
+            "linkageDemo": self.linkage_demo(),
             "relChecks": rel,
             "groups": {"cases": len(self.groups), "firms": len({m for g in self.groups for m in g["members"]}),
                        "status": status},

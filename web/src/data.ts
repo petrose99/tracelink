@@ -1,7 +1,7 @@
 import type { Lane, Lever, RelId } from "./checks";
 import { isStaticSite, relateCall, relateHealth } from "./relate/client";
 
-export type Demo = "ordinary";
+export type Demo = "ordinary" | "linkage";
 
 /** One relationship check as the server describes it: its plain name, what it asks, and where it fired. */
 export interface RelCheck {
@@ -25,6 +25,8 @@ export interface Meta {
   filers: number;
   cases: number;
   demo: Partial<Record<Demo, string>>;
+  /** The record-linkage demo (tracelink/match_demo.cypher): two register entries that may be one person. */
+  linkageDemo?: { firm: string; a: string; b: string; aName: string; bWritten: string; weight: number } | null;
   /** R1–R9: names, questions and where each fired. */
   relChecks?: Partial<Record<RelId, RelCheck>>;
   /** Cases from the relationship checks, by routing status. */
@@ -874,7 +876,17 @@ export interface CaseGuess {
   whyNot?: string[]; whyNotFrom?: string[];
   decisionReason?: string; decidedBy?: string; decidedAt?: string;
   whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
+  /** A suggestion from record linkage (4zu): the match weight, the cutoff it was listed at, and what each field added. */
+  source?: "linkage"; matchWeight?: number; matchCutoff?: number; matchSettings?: string;
+  matchReasons?: { reasons: MatchReason[]; start: number };
 }
+/** Record-linkage matches in the case copy at or above the officer's cutoff (tracelink/matches.cypher). */
+export interface MatchReason { field: string; level: string; weight: number }
+export interface MatchRow {
+  a: string; b: string; kind: string; aName: string | null; bName: string | null; aWritten: string | null; bWritten: string | null;
+  weight: number; probability: number; reasons: MatchReason[]; start: number; guessId: string | null;
+}
+export interface CaseMatches { settings: string; method: string; cutoff: number; default: number; floor: number; rows: MatchRow[] }
 export interface GuessRun { mode: "agent" | "scripted"; model: string | null; summary: string; made: string[];
   refused: { kind: string; type: string | null; a: string; b: string; error: string }[]; seconds?: number; note?: string;
   /** 4zm: the model failed or gave nothing, so these are the scripted ones (note says which). */
@@ -891,14 +903,14 @@ export interface LedgerEntry {
 export interface CaseGuesses { ref: string; copy: "none" | "open" | "sealed"; guesses: CaseGuess[]; inBrowser?: boolean;
   records?: Record<string, GuessRecord>; ledger?: { file: string; decisions: number };
   /** The why-not files these guesses' lines came from: {file name: query}. */
-  whyNotQueries?: Record<string, string>;
+  whyNotQueries?: Record<string, string>; matches?: CaseMatches | null;
   agent?: { live: boolean; model: string | null }; run?: GuessRun; decided?: LedgerEntry; ruling?: string | null }
 export type GuessResult = { ok: true; data: CaseGuesses } | { ok: false; message: string };
 
-export async function caseGuesses(ref: string, propose = false, ticket?: string, signal?: AbortSignal): Promise<GuessResult> {
+export async function caseGuesses(ref: string, propose = false, ticket?: string, signal?: AbortSignal, cutoff?: number | null): Promise<GuessResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Guesses are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
-    const r = await relateCall(propose ? "propose" : "guesses", propose ? [ref, localRejections()] : [ref]);
+    const r = await relateCall(propose ? "propose" : "guesses", propose ? [ref, localRejections()] : [ref, cutoff ?? null, localRejections()]);
     return r.status === 200 ? { ok: true, data: withLocalLedger(r.body as unknown as CaseGuesses) } : { ok: false, message: String(r.body.error ?? r.status) };
   }
   let res: Response;
@@ -906,13 +918,25 @@ export async function caseGuesses(ref: string, propose = false, ticket?: string,
     const path = `api/case/${encodeURIComponent(ref)}/guesses`;
     res = propose
       ? await fetch(path, { method: "POST", cache: "no-store", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(ticket ? { ticket } : {}) })
-      : await fetch(path, { cache: "no-store" });
+      : await fetch(cutoff != null ? `${path}?cutoff=${encodeURIComponent(String(cutoff))}` : path, { cache: "no-store" });
   } catch {
     return { ok: false, message: signal?.reason === TIMED_OUT ? TIMED_OUT_SAYS : "The server did not answer. Is python server.py running?" };
   }
   const b = (await res.json().catch(() => null)) as (CaseGuesses & { error?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+}
+
+/** `POST /api/case/<ref>/match`: one record-linkage match becomes a suggestion, with what the checks would find. */
+export async function weighMatch(ref: string, a: string, b: string, cutoff: number | null): Promise<GuessResult> {
+  if (isStaticSite) {
+    const r = await relateCall("match", [ref, { a, b, cutoff }, localRejections()]);
+    return r.status === 200 ? { ok: true, data: withLocalLedger(r.body as unknown as CaseGuesses) } : { ok: false, message: String(r.body.error ?? r.status) };
+  }
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/match`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ a, b, cutoff }) }).catch(() => null);
+  const d = res ? ((await res.json().catch(() => null)) as (CaseGuesses & { error?: string }) | null) : null;
+  if (res?.ok && d) return { ok: true, data: d };
+  return { ok: false, message: d?.error ?? "The server did not answer. Is python server.py running?" };
 }
 
 // ---------- the officer's decisions (tracelink/review.py; relate/review.ts in the browser) ----------

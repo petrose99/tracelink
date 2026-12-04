@@ -89,7 +89,7 @@ KIND_WORD = {
     "Address": "Address", "BankAccount": "Bank account", "VatReturn": "VAT return",
     "CitReturn": "Company income tax return", "WhtReturn": "Withholding tax return", "Return": "Tax return",
     "LedgerEntry": "Taxpayer account entry", "Declaration": "Customs declaration", "Invoice": "Invoice",
-    "Payment": "Payment", "Entity": "Entity (record linkage)",
+    "Payment": "Payment", "Entity": "Entity (the entries record linkage joins)",
 }
 CAPTION_PROPERTY = {
     "Taxpayer": "label", "Person": "label", "ForeignParty": "label", "ClearingAgent": "label", "Address": "label",
@@ -153,6 +153,8 @@ def caption_of(labels, props):
         return f"Payment {iso(props['valueDate'])}"
     if kind == "Declaration" and props.get("dateRegistered"):
         return f"Import {iso(props['dateRegistered'])}"
+    if kind == "Entity" and (props.get("size") or 0) > 1:
+        return f"{props.get('label') or props.get('id')} ({props['size']} entries)"
     return str(v if v not in (None, "") else props.get("id") or KIND_WORD.get(kind, kind))
 
 

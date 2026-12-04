@@ -23,6 +23,7 @@ guess's effect ("with this guess, R4 also raises Zephyr Pharma").
 
 import datetime as dt
 import json
+import pathlib
 import re
 
 import relate
@@ -77,6 +78,8 @@ def listing(db):
         g["refs"] = list(g.get("refs") or [])
         if isinstance(g.get("whatIf"), str):
             g["whatIf"] = json.loads(g["whatIf"])
+        if isinstance(g.get("matchReasons"), str):
+            g["matchReasons"] = json.loads(g["matchReasons"])
         out.append(g)
     return sorted(out, key=lambda g: int(g["guessId"].rsplit("-", 1)[1]))
 
@@ -218,3 +221,105 @@ def say(w):
     parts = [f"{h['check']} would also raise {' and '.join(h['names'])}" for h in w["added"]]
     parts += [f"{h['check']} would no longer raise {' and '.join(h['names'])}" for h in w["gone"]]
     return "With this guess, " + "; ".join(parts) + "."
+
+
+# ---------- suggestions from record linkage (step 4zu part 4) ----------
+# Two register entries that may be one person, firm or party abroad are suggested from the record-linkage matches
+# stored in the copy (MAY_BE_SAME, written by world/linkage.py), not by a model: the match carries its weight and what
+# each field added. The officer's cutoff is a Cypher parameter; changing it changes the list, never a record.
+MATCHES = (pathlib.Path(__file__).with_name("matches.cypher")).read_text()
+LINKAGE_BY = "record linkage"
+
+
+def linkage_run(db):
+    """The copy's LinkageRun (settings, cutoff, floor), or None when the store has no record linkage."""
+    r = _rows(db, "MATCH (l:LinkageRun) RETURN l.settings AS settings, l.cutoff AS cutoff, l.floor AS floor, "
+                  "l.method AS method LIMIT 1")
+    return r[0] if r else None
+
+
+def cutoff_of(run, asked=None):
+    """The cutoff to list matches at: the officer's (clamped to the run's floor and 30), else the run's own."""
+    if run is None:
+        return None
+    try:
+        c = float(asked)
+    except (TypeError, ValueError):
+        return float(run["cutoff"])
+    if c != c:      # NaN
+        return float(run["cutoff"])
+    return round(min(max(c, float(run["floor"])), 30.0), 2)
+
+
+def reasons(m):
+    """A match's field-by-field reasons: [{field, level, weight}] plus the starting weight (how rare a second entry
+    is before any field is compared), so the parts add up to the match weight."""
+    rows = [{"field": f, "level": lv, "weight": round(float(w), 2)}
+            for f, lv, w in zip(m.get("fields") or [], m.get("levels") or [], m.get("fieldWeights") or [])]
+    start = round(float(m["weight"]) - sum(r["weight"] for r in rows), 2)
+    return rows, start
+
+
+def match_reason(m, cutoff):
+    """The plain one-line reason stored with a match suggestion (no model: a template from the match's fields)."""
+    said = "; ".join(r["level"] for r in reasons(m)[0])
+    line = (f"Record linkage: “{m['aWritten'] or m['aName']}” and “{m['bWritten'] or m['bName']}”, "
+            f"{said}. Weight {m['weight']:.2f}, cutoff {cutoff:.2f}.")
+    return line if len(line) <= REASON_MAX else line[:REASON_MAX - 1] + "…"
+
+
+def matches(db, cutoff=None):
+    """The record-linkage matches in the copy at or above the cutoff, with reasons and the guess each became, if any.
+
+    {"settings", "method", "cutoff", "default", "floor", "rows": [...]} or None when the copy has no linkage run."""
+    run = linkage_run(db)
+    if run is None:
+        return None
+    c = cutoff_of(run, cutoff)
+    stored = {frozenset((g["a"], g["b"])): g["guessId"] for g in listing(db) if g["kind"] == "same"}
+    rows = []
+    for m in _rows(db, MATCHES, {"cutoff": c}):
+        rs, start = reasons(m)
+        rows.append({**m, "reasons": rs, "start": start, "guessId": stored.get(frozenset((m["a"], m["b"])))})
+    return {"settings": run["settings"], "method": run["method"], "cutoff": c, "default": float(run["cutoff"]),
+            "floor": float(run["floor"]), "rows": rows}
+
+
+def match_guess(db, a, b, cutoff=None):
+    """The guess a listed match becomes when the officer weighs it: kind 'same', the two entries as refs, the template
+    reason and the match's fields kept with it. Refused when the pair is not a listed match at this cutoff."""
+    ms = matches(db, cutoff)
+    if ms is None:
+        raise Refused("this case copy has no record linkage")
+    m = next((r for r in ms["rows"] if {r["a"], r["b"]} == {a, b}), None)
+    if m is None:
+        raise Refused(f"{a} and {b} are not a match at or above the cutoff {ms['cutoff']:.2f}")
+    if m["guessId"]:
+        raise Refused(f"already a suggestion: {m['guessId']}")
+    refs = list(dict.fromkeys([m["a"], m["b"], *(m.get("evidenceIds") or [])]))
+    g = check_guess(db, "same", m["a"], m["b"], None, refs, match_reason(m, ms["cutoff"]))
+    g.update({"source": "linkage", "matchWeight": m["weight"], "matchCutoff": ms["cutoff"],
+              "matchSettings": ms["settings"],
+              "matchReasons": json.dumps({"reasons": m["reasons"], "start": m["start"]}, separators=(",", ":"))})
+    return g
+
+
+def add_match(db, case, a, b, cutoff=None):
+    """Store one listed match as a suggestion on the copy and work out what the nine checks would find with it (the
+    same path as the agent's guesses: check, store, what-if). Run on the copy's own thread. Refused → Refused."""
+    if _rows(db, "MATCH (c:CaseCopy) WHERE c.sealed = true RETURN 1 AS x"):
+        raise Refused("this case copy is sealed: nothing more can be added")
+    g = match_guess(db, a, b, cutoff)
+    try:
+        g = store(db, case, g, f"{LINKAGE_BY} ({g['matchSettings']})")
+    except Exception as e:     # noqa: BLE001 - a sealed copy is opened read-only and Relate refuses the write
+        if "read" in str(e).lower():
+            raise Refused("this case copy is sealed: nothing more can be added") from e
+        raise
+    w = what_if(db, g, case, D.dump(db))
+    g["whatIf"], g["says"] = w, say(w)
+    db.execute("MATCH (x:Guess {guessId: $id}) SET x.whatIf = $w, x.says = $s",
+               {"id": g["guessId"], "w": json.dumps(w, separators=(",", ":")), "s": g["says"]})
+    db.flush()
+    g["matchReasons"] = json.loads(g["matchReasons"])
+    return g

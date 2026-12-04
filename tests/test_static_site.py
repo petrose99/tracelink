@@ -325,3 +325,29 @@ def test_the_writing_check_in_the_browser_matches_python(files):
     assert got[0]["body"]["hits"] == want and len(want) == 5
     assert got[0]["body"]["texts"] == 4 and got[0]["body"]["rules"] == len(S.rules()["rules"])
     assert got[1]["status"] == 200 and got[1]["body"]["hits"] == []
+
+
+def test_record_linkage_suggestions_in_the_browser_match_python(db, files, tmp_path):
+    """4zu part 4: the matches listed at a cutoff and a weighed match say the same in the browser as on the server."""
+    from tracelink import guesses as GS
+    got = browser(files, [{"op": "matches", "args": ["NV-T-003", None, [["NV-P-065", "NV-P-003"], ["NV-P-003", "NV-P-065"]]]},
+                          {"op": "matches", "args": ["NV-T-003", 30, []]}])
+    cc = CC.CaseCopy("NV-T-003", tmp_path)
+    cc.make(db, "demo file", checks.run(db))
+    cx = cc.open()
+    before = GS.matches(cx)
+    made, refused = [], []
+    for a, b in (("NV-P-065", "NV-P-003"), ("NV-P-003", "NV-P-065")):
+        try:
+            made.append(GS.add_match(cx, "NV-T-003", a, b))
+        except GS.Refused as e:
+            refused.append(str(e))
+    body = got[0]["body"]
+    assert body["before"] == before
+    assert body["after"] == GS.matches(cx)
+    assert body["refused"] == refused
+    for b, p in zip(body["made"], made):
+        for k in ("guessId", "kind", "a", "b", "refs", "reason", "by", "says", "matchReasons", "matchWeight"):
+            assert b[k] == p[k], k
+    assert got[1]["body"]["before"] == GS.matches(cx, 30)
+    cc.close()

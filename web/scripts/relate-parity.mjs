@@ -73,6 +73,25 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       out.push({ status: 200, body: { made: listed, refused, hitsAfter } });
       continue;
     }
+    if (op === "matches") {     // 4zu part 4: [ref, cutoff, [[a, b], ...] to weigh]
+      const ref = args[0];
+      const sel = CC.select(exec, checks.copy, ref, checks.hits);
+      const part = CC.cut(dump, sel, ref, "2026-01-01T00:00:00Z");
+      const cdb = new RelateDb();
+      const cx = (cy, p) => JSON.parse(cdb.execute(cy, p ? JSON.stringify(p) : null));
+      X.load(cx, part);
+      const scratch = () => { const s = new RelateDb(); return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => s.free() }; };
+      const before = GS.matches(cx, checks.guess, args[1] ?? null);
+      const made = [], refused = [];
+      for (const [a, b] of args[2] ?? []) {
+        try { made.push(GS.addMatch(cx, part, checks.files, checks.guess, ref, a, b, args[1] ?? null, scratch)); }
+        catch (e) { if (e instanceof GS.Refused) refused.push(e.message); else throw e; }
+      }
+      const after = GS.matches(cx, checks.guess, args[1] ?? null);
+      cdb.free();
+      out.push({ status: 200, body: { before, after, made, refused } });
+      continue;
+    }
     if (op === "explain") {
       const ref = args[0];
       const sel = CC.select(exec, checks.copy, ref, checks.hits);

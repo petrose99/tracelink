@@ -71,7 +71,8 @@ def guess_conf():
             "script": {"by": script["by"], "cases": script["cases"]},
             "whatIf": F.text(F.WHATIF), "whatIfWrite": F.SIDES.strip(),
             "ruledOut": F.text(RV.RULED_OUT), "carry": F.text(RV.CARRY),
-            "whyNot": {"files": RV.why_not_files(), "nothing": RV.NOTHING}}
+            "whyNot": {"files": RV.why_not_files(), "nothing": RV.NOTHING},
+            "matches": {"query": GS.MATCHES, "by": GS.LINKAGE_BY}}
 
 
 def copy_queries():

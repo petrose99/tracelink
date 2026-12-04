@@ -21,6 +21,7 @@ const meta = await (await fetch(`${base}/data/meta.json`)).json();
 const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
+if (meta.demo.linkage) refs.add(meta.demo.linkage);
 const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["graph-group", "#/graph?case=NV-T-043+NV-T-044&check=R3"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
 // 4ze: NV-T-048 after NV-T-047, so the officer's rejection on 047 is in the ledger when the agent is asked on 048.
 screens.sort((x, y) => (x[0] === "NV-T-048" ? 1 : 0) - (y[0] === "NV-T-048" ? 1 : 0));

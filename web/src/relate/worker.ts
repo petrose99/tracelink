@@ -5,7 +5,7 @@
  * its hits with the export's, then answers the Graph page: legend, search, node, expand and the Cypher box.
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
- *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh"|
+ *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh"|"match"|
  *                     "explanations"|"explain"|"writing", args, base}
  * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in,
  * and they are carried into the case copy as NOT_SAME / NOT_LINKED links before the agent proposes.
@@ -115,14 +115,31 @@ const scratch = () => {
   return { exec: ((cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null))) as X.Exec, free: () => s.free() };
 };
 
-function guessList(r: Ready, ref: string, run?: Record<string, unknown>): X.Answer {
+function guessList(r: Ready, ref: string, run?: Record<string, unknown>, cutoff: unknown = null): X.Answer {
   const c = r.copies.get(ref);
   const state = !c ? "none" : c.seal ? "sealed" : "open";
   const wn = r.guessConf?.whyNot ?? { files: [], nothing: "" };
   const shown = c ? RV.whyNotShown(copyExec(c), wn, GS.listing(copyExec(c))) : { guesses: [], queries: {} };
   const guesses = shown.guesses;
-  const records = c ? RV.cards(copyExec(c), guesses.flatMap((g) => g.refs)) : {};
-  return [200, { ref, copy: state, guesses, records, whyNotQueries: shown.queries, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+  const matches = c && r.guessConf ? GS.matches(copyExec(c), r.guessConf, cutoff) : null;
+  const ids = [...guesses.flatMap((g) => g.refs), ...(matches?.rows ?? []).flatMap((m) => [m.a, m.b])];
+  const records = c ? RV.cards(copyExec(c), ids) : {};
+  return [200, { ref, copy: state, guesses, records, whyNotQueries: shown.queries, matches, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+}
+
+/** One record-linkage match becomes a suggestion on the copy (the same rules as server.py weigh_match; no model). */
+function weighMatch(r: Ready, ref: string, body: Record<string, unknown>, rejected: RV.LedgerEntry[]): X.Answer {
+  const c = r.copies.get(ref);
+  if (!r.guessConf) return [503, { error: "this build of the site has no guesses" }];
+  if (!c) return [409, { error: "this case has no copy yet" }];
+  if (c.seal) return [409, { error: "this case copy is sealed: nothing more can be added" }];
+  if (typeof body.a !== "string" || typeof body.b !== "string") return [400, { error: "send a and b, the two entries' ids" }];
+  RV.carry(copyExec(c), r.guessConf.carry, rejected);     // an officer's rejection cuts the match before it is listed
+  let g: GS.Guess;
+  try { g = GS.addMatch(copyExec(c), c.part, r.files, r.guessConf, ref, body.a, body.b, body.cutoff ?? null, scratch, ruledOut(copyExec(c), r.guessConf)); }
+  catch (e) { if (e instanceof GS.Refused) return [409, { error: e.message }]; throw e; }
+  const [, list] = guessList(r, ref, undefined, body.cutoff ?? null);
+  return [200, { ...list, added: g.guessId }];
 }
 
 const ruledOut = (exec: X.Exec, conf: GS.GuessConf): GS.RuledOut => (kind, type, a, b) => {
@@ -207,13 +224,19 @@ async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
     if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
     return explain(r, ref, op === "explain");
   }
-  if (op === "guesses" || op === "propose" || op === "decide" || op === "refresh") {
+  if (op === "guesses" || op === "propose" || op === "decide" || op === "refresh" || op === "match") {
     const ref = String(a[0] ?? "");
     if (!FIRM.test(ref)) return [400, { error: "guesses are for one firm, NV-T-nnn" }];
     if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
     if (op === "decide") return decide(r, ref, (a[1] ?? {}) as Record<string, unknown>);
     if (op === "refresh") return refresh(r, ref);
-    return op === "guesses" ? guessList(r, ref) : propose(r, ref, (a[1] ?? []) as RV.LedgerEntry[]);
+    if (op === "match") return weighMatch(r, ref, (a[1] ?? {}) as Record<string, unknown>, (a[2] ?? []) as RV.LedgerEntry[]);
+    if (op === "guesses") {
+      const c = r.copies.get(ref);
+      if (c && !c.seal && r.guessConf) RV.carry(copyExec(c), r.guessConf.carry, (a[2] ?? []) as RV.LedgerEntry[]);
+      return guessList(r, ref, undefined, a[1] ?? null);
+    }
+    return propose(r, ref, (a[1] ?? []) as RV.LedgerEntry[]);
   }
   if (op === "copy" || op === "copyOpen" || op === "copySeal") {
     const ref = String(a[0] ?? "");
