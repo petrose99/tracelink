@@ -46,9 +46,10 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       const cx = (cy, p) => JSON.parse(cdb.execute(cy, p ? JSON.stringify(p) : null));
       X.load(cx, part);
       const hits = X.runChecks(cx, checks.files).filter((h) => h.members.includes(ref));
+      const pulled = cx("MATCH (n) WHERE n.pulledFrom IS NOT NULL RETURN n.id AS id ORDER BY id", null).rows.map((r) => r.id);
       const n = cx("MATCH (n) RETURN count(n) AS n", null).rows[0].n, m = cx("MATCH ()-[r]->() RETURN count(r) AS n", null).rows[0].n;
       cdb.free();
-      out.push({ status: 200, body: { ...sel, hits, nodes: n, relationships: m } });
+      out.push({ status: 200, body: { ...sel, hits, pulled, nodes: n, relationships: m } });
       continue;
     }
     if (op === "guesses") {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { caseCopy, type CaseCopy } from "../data";
+import { OFFICE_CHANGED, caseCopy, officeSince, pullSince, type CaseCopy, type OfficeSince } from "../data";
 
 /** The case's own Relate file: copied out of the office store when the case opens, sealed when it closes. */
 export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Partial<Record<string, string>> }) {
@@ -7,19 +7,38 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [since, setSince] = useState<OfficeSince | null>(null);
+  const [pulling, setPulling] = useState(false);
+  const [pulled, setPulled] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     setC(null);
     setErr(null);
     setAsking(false);
+    setSince(null);
+    setPulled(null);
     caseCopy(firm, "open").then((r) => {
       if (!live) return;
-      if (r.ok) setC(r.data);
+      if (r.ok) { setC(r.data); officeSince(firm).then((s) => { if (live) setSince(s); }); }
       else setErr(r.message);
     });
-    return () => { live = false; };
+    // Brief me looks too, before every brief: when it finds something new, look again here.
+    const again = (e: Event) => { if ((e as CustomEvent).detail === firm) officeSince(firm).then((s) => { if (live) setSince(s); }); };
+    window.addEventListener(OFFICE_CHANGED, again);
+    return () => { live = false; window.removeEventListener(OFFICE_CHANGED, again); };
   }, [firm]);
+
+  const pullIn = async () => {
+    setPulling(true);
+    const r = await pullSince(firm);
+    setPulling(false);
+    if (!r.ok) { setErr(r.message); return; }
+    setC(r.data.copy);
+    const n = r.data.pulled.length + r.data.updated.length;
+    setPulled(`${n === 1 ? "One record" : `${n.toLocaleString("en-GB")} records`} pulled in from the office store and marked as pulled.`);
+    setSince(await officeSince(firm));
+  };
 
   const seal = async () => {
     setBusy(true);
@@ -41,6 +60,19 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
       <h2 id="copy-h" className="sr-only">Case copy in Relate</h2>
       {err && <p className="small" role="alert">The case copy could not be made: {err}</p>}
       {!c && !err && <p className="small muted" role="status">Copying this case out of the office store…</p>}
+      {c && since && since.count > 0 && (
+        <div className="stack-sm" role="status">
+          <p className="small">
+            <strong>{since.count === 1 ? "One new or changed record" : `${since.count.toLocaleString("en-GB")} new or changed records`}</strong> in the office
+            since the copy{since.new.length > 0 && since.changed.length > 0 ? ` (${since.new.length} new, ${since.changed.length} changed)` : ""}.
+            {since.sealed ? " The copy is sealed, so they stay out of it." : ""}
+          </p>
+          {!since.sealed && c.state === "open" && (
+            <div className="row"><button type="button" className="btn" onClick={pullIn} disabled={pulling}>{pulling ? "Pulling them in…" : "Pull them in"}</button></div>
+          )}
+        </div>
+      )}
+      {pulled && <p className="small" role="status">{pulled}</p>}
       {c && c.state !== "none" && (
         <details>
           <summary>
@@ -59,13 +91,14 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
               {c.check.findings === 0 ? ": nothing for this firm." : <> ({c.check.findings === 1 ? "one finding" : `${c.check.findings} findings`}: {c.check.checks.map((id) => names[id] ? `${id} ${names[id]}` : id).join("; ")}).</>}
             </p>
           )}
-          {nFirms > 1 && c.why && (
+          {(nFirms > 1 || (c.matchedIn?.length ?? 0) > 0) && c.why && (
             <details>
-              <summary className="small">Which firms came along</summary>
+              <summary className="small">{(c.matchedIn?.length ?? 0) > 0 ? "Which firms and entries came along" : "Which firms came along"}</summary>
               <ul className="plain small stack-sm" style={{ marginTop: 6 }}>
                 {c.why.peers.length > 0 && <li>On a finding with it: <span className="mono">{c.why.peers.join(", ")}</span></li>}
                 {c.why.register.length > 0 && <li>Share a director, address or account: <span className="mono">{c.why.register.join(", ")}</span></li>}
                 {c.why.payments.length > 0 && <li>Paid it or were paid by it: <span className="mono">{c.why.payments.join(", ")}</span></li>}
+                {(c.matchedIn?.length ?? 0) > 0 && <li>Reached by a possible same-entry match, copied in and marked as pulled: <span className="mono">{c.matchedIn!.join(", ")}</span></li>}
               </ul>
             </details>
           )}
@@ -116,6 +149,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
               </details>
             </div>
           )}
+          {since?.fixed && <p className="note-line">On this demo the office store is a fixed file, so nothing new can arrive in it after the copy.</p>}
           {c.inBrowser && <p className="note-line">On this demo the copy is an in-memory Relate graph in your browser and goes when you close the page; the server keeps a file per case.</p>}
           </div>
         </details>

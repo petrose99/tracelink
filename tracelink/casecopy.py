@@ -14,6 +14,10 @@ What is copied ("two steps out"):
   step two    - what those records name: the payments on its accounts and the account at the other end with its
                 holder, the clearing agent and supplier on a customs entry, the parties a return names, the supplier
                 on an invoice, and the other firms a person, party abroad or address is on the register of;
+  matches    - record linkage (4zu): the Entity over each copied register entry and every MAY_BE_SAME link on one.
+                When an entity or a match reaches an entry outside the copy, that far entry, its firm and their
+                entities come in too, stamped like a pulled record (pulledFrom, pulledAt, pulledSha256), so no
+                match link points at nothing and the officer sees what is on the other side;
   plus the office's settings (GraphMeta: the window and floor the checks use) and a CaseCopy note.
 Every link between two copied records comes too. Records are matched on their lasting keys (tax numbers, register
 and record ids: the `id` property), never on the store's internal ids.
@@ -34,6 +38,7 @@ import datetime as dt
 import hashlib
 import json
 import pathlib
+import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -66,6 +71,12 @@ Q_STEP2_PARTIES = ("MATCH (x)-[:DIRECTS|OWNS|LOCATED_AT]-(o:Taxpayer) WHERE x.id
                    "RETURN DISTINCT o.id AS id")
 Q_FAR_END = ("MATCH (p:Payment)-[:PAID_FROM|PAID_TO]->(a:BankAccount) WHERE p.id IN $ids "
              "OPTIONAL MATCH (h)-[:HOLDS]->(a) RETURN DISTINCT a.id AS a, h.id AS h")
+# Record linkage (4zu): the entities over copied entries, their other entries, the entries a match reaches, and the
+# firm a far entry belongs to (a director's or owner's firm, an account's holder; a firm is its own).
+Q_ENTITIES = "MATCH (e:Entity)-[:RESOLVES]->(x) WHERE x.id IN $ids RETURN DISTINCT e.id AS id"
+Q_ENTRIES = "MATCH (e:Entity)-[:RESOLVES]->(x) WHERE e.id IN $ids RETURN DISTINCT x.id AS id"
+Q_MATCHED = "MATCH (a)-[:MAY_BE_SAME]-(b) WHERE a.id IN $ids RETURN DISTINCT b.id AS id"
+Q_FAR_FIRM = "MATCH (x)-[:DIRECTS|OWNS|HOLDS]-(t:Taxpayer) WHERE x.id IN $ids RETURN DISTINCT t.id AS id"
 Q_NODES = "MATCH (n) WHERE n.id IN $ids RETURN labels(n) AS labels, properties(n) AS props"
 # The settings that have no id: the checks' window and floor (GraphMeta) and the record-linkage run (LinkageRun: settings,
 # cutoff), so a copy knows how its match links were scored.
@@ -90,8 +101,25 @@ def firms_of(db, ref, hits):
                                                  "payments": sorted(paid)}
 
 
-def select(db, ref, hits):
-    """(ids to copy, the firms whose records came along, why each firm is there)."""
+def matches(db, ids):
+    """Record linkage around the selected ids: (entity ids, far ids). Far ids are entries outside the selection that an
+    entity or a MAY_BE_SAME link reaches, and their firms; their own entities are among the entity ids. One round:
+    a far entry's own matches are not followed further."""
+    ids = sorted(ids)
+    ents = {r["id"] for r in rows(db, Q_ENTITIES, {"ids": ids})}
+    reach = {r["id"] for r in rows(db, Q_ENTRIES, {"ids": sorted(ents)})}
+    reach |= {r["id"] for r in rows(db, Q_MATCHED, {"ids": ids})}
+    far = reach - set(ids)
+    far |= {r["id"] for r in rows(db, Q_FAR_FIRM, {"ids": sorted(far)})} - set(ids)
+    far.discard(None)
+    ents |= {r["id"] for r in rows(db, Q_ENTITIES, {"ids": sorted(far)})}
+    ents.discard(None)
+    return sorted(ents), sorted(far)
+
+
+def select(db, ref, hits, far=False):
+    """(ids to copy, the firms whose records came along, why each firm is there). With far=True also the ids that
+    record linkage pulled in from outside the two steps (a fourth value)."""
     firms, why = firms_of(db, ref, hits)
     ids = set(firms)
     step1 = rows(db, Q_STEP1, {"firms": firms, "derived": DERIVED})
@@ -105,22 +133,32 @@ def select(db, ref, hits):
     for r in rows(db, Q_FAR_END, {"ids": payments}):
         ids |= {x for x in (r["a"], r["h"]) if x}
     ids.discard(None)
-    return sorted(ids), firms, why
+    ents, outside = matches(db, ids)
+    ids |= set(ents) | set(outside)
+    return (sorted(ids), firms, why, outside) if far else (sorted(ids), firms, why)
 
 
 def extract(db, ref, hits, source):
     """The case copy as a load script (tracelink/dump.py's format), read from `db` (Relate or Bolt) with plain reads."""
-    ids, firms, why = select(db, ref, hits)
+    ids, firms, why, outside = select(db, ref, hits, far=True)
     meta = rows(db, Q_META)
-    nodes = rows(db, Q_NODES, {"ids": ids}) + meta
+    at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    nodes = [stamp(n, source, at) if n["props"].get("id") in outside else n
+             for n in rows(db, Q_NODES, {"ids": ids})] + meta
     links = rows(db, Q_LINKS, {"ids": ids})
-    note = {"case": ref, "source": source, "copiedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "firms": firms}
+    note = {"case": ref, "source": source, "copiedAt": at, "firms": firms, "matchedIn": outside}
     extra = ["CREATE (:CaseCopy {case: " + checks.literal(ref) + ", source: " + checks.literal(source)
              + ", copiedAt: " + checks.literal(note["copiedAt"]) + ", firms: ["
              + ", ".join(checks.literal(f) for f in firms) + "]})"]
     script = D.build(nodes, links, names=True, extra=extra)
     return script, {**note, "why": why, "records": len(nodes) - len(meta), "links": len(links)}
+
+
+def stamp(node, source, at):
+    """A record copied in from outside the two steps, marked as pulled (as tracelink/pull.py marks one)."""
+    p = dict(node["props"])
+    return {"labels": node["labels"], "props": {**p, "pulledFrom": source, "pulledAt": at,
+                                                "pulledSha256": P.fingerprint(p)}}
 
 
 def load(db, script):
@@ -307,7 +345,7 @@ class Desk:
             return {"ref": ref, "state": "none", "file": self.shown(ref)}
         out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": self.shown(ref),
                **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
-                                           "writeMs", "check")}}
+                                           "writeMs", "check", "matchedIn")}}
         if cc.sealed:
             out["seal"] = cc.seal_info()
         return out
@@ -406,6 +444,41 @@ class Desk:
         return {"pulled": [i for i in missing if i in found], "notFound": [i for i in missing if i not in found],
                 "from": name, "nodes": n, "links": m}
 
+    def changes(self, ref):
+        """Records added or changed in the office store since the copy was made (step 4zu, 3c): {"new", "changed",
+        "count", "from", "sealed"}, or None if there is no copy. Reads only."""
+        pool, cc, busy = self._desk(ref)
+        if not cc.exists() or cc.info() is None:
+            return None
+        ids, now, name = self.read(lambda db, name: (lambda ids: (ids, view(db, ids), name))(
+            select(db, ref, self.hits)[0]))
+        mine = self.run(ref, lambda db: view(db, ids))
+        new = sorted(i for i in now if i not in mine)
+        changed = sorted(i for i in now if i in mine and now[i] != mine[i])
+        return {"new": new, "changed": changed, "count": len(new) + len(changed), "from": name, "sealed": cc.sealed}
+
+    def pull_changes(self, ref):
+        """"Pull them in": the records new in the office since the copy come in (with what P.gather brings), and the
+        changed ones are written over as the office holds them now; each is stamped as pulled. ValueError if sealed.
+        Returns {"pulled": ids, "updated": ids, "from": name, "left": records still differing after the pull}."""
+        pool, cc, busy = self._desk(ref)
+        if cc.sealed:
+            raise ValueError("this case copy is sealed")
+        ch = self.changes(ref)
+        if ch is None:
+            return None
+        with busy:
+            got = self.pull(ref, ch["new"]) if ch["new"] else {"pulled": []}
+            if ch["changed"]:
+                nodes, links, name = self.read(lambda db, name: (rows(db, Q_NODES, {"ids": ch["changed"]}),
+                                                                 rows(db, Q_LINKS, {"ids": select(db, ref, self.hits)[0]}),
+                                                                 name))
+                pool.submit(lambda: _overwrite(cc.open(), nodes, links, ch["changed"], name)).result()
+        if got.get("nodes"):
+            pool.submit(cc.note, records=(cc.info() or {}).get("records", 0) + got["nodes"]).result()
+        left = self.changes(ref)
+        return {"pulled": got["pulled"], "updated": ch["changed"], "from": ch["from"], "left": left["count"]}
+
     def fingerprint(self, ref):
         """sha256 of the copy's records and links as a brief sees them (agent/fingerprint.cypher), or None when there
         is no copy. Brief me shows its kept brief again while this is unchanged (step 4zm)."""
@@ -425,6 +498,50 @@ class Desk:
                 pool.submit(cc.close).result()
                 pool.shutdown()
             self.desks.clear()
+
+
+SINCE_COPY = pathlib.Path(__file__).resolve().parent / "since_copy.cypher"
+PULL_STAMPS = ("pulledFrom", "pulledAt", "pulledSha256")
+
+
+def _overwrite(copy, nodes, links, changed, source):
+    """Write the office's version of changed records over the copy's (stamped as pulled), and add the links among the
+    copy's records that the office has and the copy lacks."""
+    at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # The load script's own node batches (dates and numbers typed as on a copy), turned from CREATE into SET.
+    for b in D.build([stamp(n, source, at) for n in nodes], [])["batches"]:
+        m = re.fullmatch(r"UNWIND \$rows AS row CREATE \(:[A-Za-z_:]+ (\{.*\})\)", b["cypher"])
+        if b["rows"] is not None and m:
+            copy.execute(f"UNWIND $rows AS row MATCH (n {{id: row.p.id}}) SET n = {m.group(1)}", {"rows": b["rows"]})
+    have = {(r["s"], r["type"], r["e"]) for r in rows(copy, P.Q_HAVE_LINKS,
+                                                      {"pairs": [[lk["s"], lk["e"]] for lk in links]})}
+    want = set(changed)
+    new = [lk for lk in links if (lk["s"], lk["type"], lk["e"]) not in have and (lk["s"] in want or lk["e"] in want)]
+    if new:
+        for b in D.build([], new)["batches"]:
+            if b["rows"] is not None:
+                copy.execute(b["cypher"], {"rows": b["rows"]})
+    copy.flush()
+
+
+def view(db, ids):
+    """{id: fingerprint} of each record among `ids` in `db`: its properties (less the pulled-in stamps) and its links
+    to the others (tracelink/since_copy.cypher)."""
+    out = {}
+    for r in rows(db, SINCE_COPY.read_text(), {"ids": sorted(ids)}):
+        props = {k: v for k, v in dict(r["props"]).items() if k not in PULL_STAMPS}
+        links = sorted((json.dumps(x, sort_keys=True, default=str) for x in r["out"] if x), key=str)
+        out[r["id"]] = P.fingerprint({"props": props, "out": links})
+    return out
+
+
+def since_copy(office, copy, ref, hits):
+    """Records the office store holds now, by the copy's own rule (two steps out plus what the matches reach), that
+    the copy lacks (new) or holds otherwise (changed): {"new": ids, "changed": ids}."""
+    ids = select(office, ref, hits)[0]
+    now, mine = view(office, ids), view(copy, ids)
+    return {"new": sorted(i for i in now if i not in mine),
+            "changed": sorted(i for i in now if i in mine and now[i] != mine[i])}
 
 
 FINGERPRINT = pathlib.Path(__file__).resolve().parents[1] / "agent" / "fingerprint.cypher"

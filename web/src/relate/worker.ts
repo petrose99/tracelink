@@ -90,7 +90,7 @@ function copyOpen(r: Ready, ref: string): X.Answer {
   r.copies.set(ref, {
     db, part, seal: null,
     info: {
-      source: "demo file", copiedAt, firms: sel.firms, why: sel.why, records: sel.ids.length, links, readMs, writeMs,
+      source: "demo file", copiedAt, firms: sel.firms, why: sel.why, matchedIn: sel.matchedIn, records: sel.ids.length, links, readMs, writeMs,
       check: { findings: mine.length, same: X.sameHits(mine, theirs), checks: [...new Set(mine.map((h) => h.check))].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1))) },
     },
   });

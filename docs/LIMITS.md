@@ -33,6 +33,10 @@ situations where the checks are wrong.
 - **Anything the records do not hold.** The checks see only links that a record shows: a director in the company
   register, an address, a bank account, a customs agent, a payment. Family ties, friendships and side agreements are
   in no record, so no check can see them.
+- **Links outside the case copy.** The nine checks run on the whole office store, so nothing escapes them. The case
+  copy is a working slice: the firm two steps out, the records Brief me's office reads pull in, and the entries a
+  possible same-entry match reaches with their firms. A link that none of these reaches is not in the copy. The case
+  page says how many records the office added or changed since the copy, and "Pull them in" brings them in.
 - **Intent.** Two firms sharing a director is lawful. What the check asks is why the link was left off the return.
 
 ## Example 1: a lawful pair the checks would question

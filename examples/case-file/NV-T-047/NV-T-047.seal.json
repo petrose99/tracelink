@@ -1,14 +1,14 @@
 {
  "case": "NV-T-047",
  "file": "NV-T-047.rl",
- "sha256": "de3b6c9fd9182e577b33e21cf354f82ca4cc31ffd8835c2626503d4b01db8628",
+ "sha256": "6daaf2121a7a9d6336cb75b9b7b7bcdc702583a33c1f77a8948552e0008c718a",
  "export": "NV-T-047.json",
- "exportSha256": "044a0591172543da5542bf6f57ffe3e0d553b3ed79aaf31a032ba77da5d12768",
- "nodes": 44,
- "relationships": 47,
+ "exportSha256": "88e629d0b8317d8d0293a86186d7cef9a5b2c280fdb76d0dc6ff0390c74c83fd",
+ "nodes": 48,
+ "relationships": 50,
  "checks": {
   "sha256": "d69804d425629e9b1137c92cf8ed62706796358a9490a54e4dd3fbbca58e4377",
-  "commit": "4ba1c5a60623162763cf0286a2bfc61c650ff1a9"
+  "commit": "ab3632ba9bc274c747e97687b550ea99f01a4578"
  },
  "relate": "1.5.0",
  "result": [
@@ -38,7 +38,7 @@
    "a": "NV-T-047",
    "aName": "Elm Minerals",
    "agentReason": "Rosa Lima is on the register of both firms and they pay each other; they may be one business under two names.",
-   "at": "2026-12-03T15:02:29Z",
+   "at": "2026-12-04T05:09:06Z",
    "b": "NV-T-048",
    "bName": "Zephyr Pharma",
    "by": "scripted demo (no model)",
@@ -65,6 +65,6 @@
    "type": null
   }
  ],
- "sealedAt": "2026-12-03T15:02:29Z",
- "sealSha256": "1cd610cd349b1a35992f2000dcfe7070d8353b5be189d978d4aa3e5a8f5117da"
+ "sealedAt": "2026-12-04T05:09:07Z",
+ "sealSha256": "3c43b0d6830c2ddd4ddf081f3a7f3c2c08cffd34f7c746c5d5ba42f345db0a81"
 }

@@ -407,13 +407,16 @@ copy has a server worker thread of its own (Relate allows one writer per file); 
 never into the office store. The nine checks then run on the copy and must give the case the same findings as the
 office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
 alike. Closing the case seals the copy: the file's sha256 plus a plain JSON export beside it that rebuilds it.
+The copy also carries record linkage: the entity over each register entry, and each possible same-entry match. A
+match that reaches an entry outside the copy brings that entry and its firm in, marked as pulled. What the copy
+leaves out: [docs/LIMITS.md](docs/LIMITS.md#what-the-numbers-cannot-show).
 
 ```bash
 python -m tracelink.casecopy NV-T-047 --seal      # cases/NV-T-047.rl (+ .json, .seal.json)
 relate --read-only -d cases/NV-T-047.rl "MATCH (c:CaseCopy) RETURN c.case, c.source, c.firms"
 ```
 
-Demo world: 21 to 206 records per case copy, about 0.3 s to copy and write. 800-firm world: median 240 records,
+Demo world: 19 to 269 records per case copy (entities included), about 0.3 s to copy and write. 800-firm world: median 240 records,
 under 0.5 s. On the no-install demo the case copy is an in-memory Relate graph in the browser, picked by the same
 queries. This is the use Neo4j described for Relate at its launch (11 Nov 2026): pull one slice of a larger graph
 into a file of its own, work it, and dispose of it as needed.

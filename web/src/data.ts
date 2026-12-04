@@ -206,6 +206,8 @@ export interface Brief {
   answered?: boolean; label?: string; answeredAt?: string; missing?: string; notAnswered?: BriefNotAnswered; records: Record<string, BriefRecord>; seconds: number; kept: boolean;
   /** 4zm: `kept` true = the brief written at `keptAt`, shown again because the case copy has not changed since. */
   keptAt?: string; waitedSeconds?: number;
+  /** Before every Brief me: records the office store added or changed since the case copy (4zu); null: no copy. */
+  officeChanges?: { count: number; sealed: boolean } | null;
   /** Brief me walks a fixed list of steps (agent/procedures/brief.yaml); `run` is this run, `procedure` the steps. */
   run?: BriefRun; procedure?: BriefProcedure; trace?: { kept: boolean; file?: string; why?: string; writing?: BriefWriting };
 }
@@ -835,6 +837,8 @@ export interface CaseCopy {
   readMs?: number;
   writeMs?: number;
   check?: { findings: number; same: boolean; checks: string[] };
+  /** Entries outside the two steps that a record match reached, copied in with their firms (4zu). */
+  matchedIn?: string[];
   seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string };
 }
 export type CopyAction = "status" | "open" | "seal";
@@ -956,6 +960,25 @@ export async function refreshCopy(ref: string): Promise<{ ok: true } | { ok: fal
   const b = res ? ((await res.json().catch(() => null)) as { error?: string } | null) : null;
   return res?.ok ? { ok: true } : { ok: false, message: b?.error ?? "The server did not answer." };
 }
+
+/** `GET /api/case/<ref>/since`: records added or changed in the office store since the case copy was made (4zu).
+ * The static site's office file never changes: `fixed` says so. */
+export interface OfficeSince { count: number; new: string[]; changed: string[]; sealed: boolean; from?: string; fixed?: boolean }
+export async function officeSince(ref: string): Promise<OfficeSince | null> {
+  if (isStaticSite) return { count: 0, new: [], changed: [], sealed: false, fixed: true };
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/since`, { cache: "no-store" }).catch(() => null);
+  return res?.ok ? ((await res.json().catch(() => null)) as OfficeSince | null) : null;
+}
+
+/** `POST /api/case/<ref>/pull`: "Pull them in": the office's new and changed records come into the case copy. */
+export async function pullSince(ref: string): Promise<{ ok: true; data: { pulled: string[]; updated: string[]; left: number; copy: CaseCopy } } | { ok: false; message: string }> {
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/pull`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as ({ error?: string; pulled: string[]; updated: string[]; left: number; copy: CaseCopy }) | null) : null;
+  return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer." };
+}
+
+/** Brief me found records new in the office since the copy: the case copy card looks again. */
+export const OFFICE_CHANGED = "tracelink:office-changed";
 
 // ---------- several explanations, each tested on its own throwaway copy (tracelink/explain.py; relate/explain.ts) ----------
 

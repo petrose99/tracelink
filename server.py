@@ -55,6 +55,10 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   changed or is gone the decision waits (409, "changed"); else one line is appended
                                   to cases/ledger.jsonl and the guess is marked on the copy
   POST /api/case/<ref>/refresh {} "Get changes": the copy made again from the office store, its guesses kept
+  GET /api/case/<ref>/since       records added or changed in the office store since the copy was made (by the
+                                  copy's own rule: two steps out plus what the matches reach); Brief me answers
+                                  the same count as `officeChanges`
+  POST /api/case/<ref>/pull {}    "Pull them in": those records come into the copy, stamped as pulled (sealed: 409)
   GET /api/ledger                 the review ledger, every decision, oldest first
   POST /api/case/<ref>/explanations {}
                                   the agent names 3-5 lawful and unlawful explanations (agent/explain.py; scripted
@@ -451,10 +455,11 @@ class World:
         bad = self._firm(ref)
         if bad:
             return bad
+        since = self._since(ref)
         if not question and not again:
             got = self.kept_brief(ref)
             if got:
-                return 200, got
+                return 200, {**got, "officeChanges": since}
         try:
             with self.queue.turn("ask" if question else "brief", ref, ticket) as waited:
                 out = self._brief(ref, question)
@@ -469,7 +474,37 @@ class World:
                 out["trace"]["writing"] = {**T.S.summary(hits, v, len(items)), "alone": True}
         if not question and not out.get("note"):
             self.keep_brief(ref, out)
-        return 200, {**out, "kept": False}
+        return 200, {**out, "kept": False, "officeChanges": since}
+
+    def _since(self, ref):
+        """Before every Brief me: how many records the office store added or changed since the copy (None: no copy
+        yet, or the office store could not be read)."""
+        try:
+            ch = self.copies.changes(ref)
+        except Exception:   # noqa: BLE001 - the brief goes on without the count
+            return None
+        return None if ch is None else {"count": ch["count"], "sealed": ch["sealed"]}
+
+    def since(self, ref):
+        """GET /api/case/<ref>/since: records added or changed in the office store since the case copy was made."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        ch = self.copies.changes(ref)
+        return (409, {"error": "this case has no copy yet"}) if ch is None else (200, {"ref": ref, **ch})
+
+    def pull_changes(self, ref):
+        """POST /api/case/<ref>/pull: bring the office's new and changed records into the case copy."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        try:
+            got = self.copies.pull_changes(ref)
+        except ValueError as e:
+            return 409, {"error": str(e)}
+        if got is None:
+            return 409, {"error": "this case has no copy yet"}
+        return 200, {"ref": ref, **got, "copy": self.copies.status(ref)}
 
     def forget_briefs(self):
         """Drop every kept brief, so the next Brief me asks the model again (tests)."""
@@ -674,6 +709,7 @@ def handler(world):
                 return 503, {"error": "saved views and export are not on this server"}
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
                             (r"/api/case/([^/]+)/copy", world.copy_status),
+                            (r"/api/case/([^/]+)/since", world.since),
                             (r"/api/case/([^/]+)/guesses", world.guesses),
                             (r"/api/case/([^/]+)/explanations", world.explanations),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
@@ -702,7 +738,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh|explanations)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh|explanations|pull)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -732,7 +768,8 @@ def handler(world):
                     fn = world.propose if cm.group(2) == "guesses" else world.explain
                     return self.json(*fn(cm.group(1), ticket=ticket))
                 if cm:
-                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "refresh": world.refresh}[cm.group(2)]
+                    fn = {"copy": world.copy_open, "seal": world.copy_seal, "refresh": world.refresh,
+                          "pull": world.pull_changes}[cm.group(2)]
                     return self.json(*fn(cm.group(1)))
                 if m:
                     q = body.get("question")

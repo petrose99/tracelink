@@ -4,7 +4,7 @@ import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun, type WritingHit,
-  type BriefRunStep, type BriefSection, type SourceCheck } from "../data";
+  type BriefRunStep, type BriefSection, type SourceCheck, OFFICE_CHANGED } from "../data";
 
 const TOOL_WORDS: Record<string, string> = {
   schema: "what is in the graph", taxpayer: "the firm's register entry", money: "its bank payments",
@@ -48,7 +48,10 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
     const r = await loadBrief(firm, question, signal, { ticket, again });
     if (signal.aborted && !r.ok && r.message === "Stopped.") return;
     call.done();
-    if (r.ok) { setB(r.data); window.setTimeout(() => out.current?.focus(), 0); }
+    if (r.ok) {
+      setB(r.data); window.setTimeout(() => out.current?.focus(), 0);
+      if (r.data.officeChanges?.count) window.dispatchEvent(new CustomEvent(OFFICE_CHANGED, { detail: firm }));
+    }
     else setErr(r.message);
   };
 
@@ -151,6 +154,13 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
         <p className="small brief-note">
           Written {shortWhen(b.keptAt)}. This case's records have not changed since, so this is the same brief
           {b.mode === "agent" ? " and the model was not asked again" : ", not written again"}. Use Brief me again for a new one.
+        </p>
+      )}
+      {b.officeChanges && b.officeChanges.count > 0 && (
+        <p className="small brief-note">
+          {b.officeChanges.count === 1 ? "One record was" : `${b.officeChanges.count.toLocaleString("en-GB")} records were`} added or changed in the office
+          store since this case was copied. This brief did not read {b.officeChanges.count === 1 ? "it" : "them"}.
+          {b.officeChanges.sealed ? " The case copy is sealed, so they stay out." : " Pull them in from the case copy card, then Brief me again."}
         </p>
       )}
       {b.note && <p className="small brief-note">{b.note}</p>}

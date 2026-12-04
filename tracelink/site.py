@@ -79,6 +79,7 @@ def copy_queries():
     from tracelink import casecopy as CC
     return {"register": CC.Q_REGISTER, "paid": CC.Q_PAID, "step1": CC.Q_STEP1, "step2Records": CC.Q_STEP2_RECORDS,
             "step2Parties": CC.Q_STEP2_PARTIES, "farEnd": CC.Q_FAR_END, "derived": CC.DERIVED,
+            "entities": CC.Q_ENTITIES, "entries": CC.Q_ENTRIES, "matched": CC.Q_MATCHED, "farFirm": CC.Q_FAR_FIRM,
             "records": sorted(CC.RECORDS)}
 
 

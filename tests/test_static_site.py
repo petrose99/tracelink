@@ -216,12 +216,15 @@ def test_case_copy_in_the_browser_matches_python(db, files, tmp_path):
     """The browser picks the same records for a case copy as tracelink/casecopy.py, its copy holds the same graph, and
     the nine checks give the case the same findings on it."""
     hits = checks.run(db)
-    refs = sorted({m for h in hits for m in h["members"]})[:6] + ["NV-T-063"]
+    refs = sorted({m for h in hits for m in h["members"]})[:6] + ["NV-T-063", "NV-T-072"]
     got = browser(files, [{"op": "casecopy", "args": [r]} for r in refs])
     for ref, g in zip(refs, got):
         assert g["status"] == 200, g
-        ids, firms, why = CC.select(db, ref, hits)
+        ids, firms, why, far = CC.select(db, ref, hits, far=True)
         assert g["body"]["ids"] == ids and g["body"]["firms"] == firms and g["body"]["why"] == why
+        assert g["body"]["matchedIn"] == far and g["body"]["pulled"] == far      # 4zu: marked as pulled there too
+        if ref == "NV-T-072":
+            assert {"NV-P-068", "NV-T-073"} <= set(far)
         cc = CC.CaseCopy(ref, tmp_path)
         cc.make(db, "demo file", hits)
         assert cc.counts() == {"nodes": g["body"]["nodes"], "relationships": g["body"]["relationships"]}
