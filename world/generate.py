@@ -61,6 +61,7 @@ class World:
                                       "BankAccount", "Declaration", "Invoice", "Payment", "Return", "LedgerEntry")}
         self.links = []                 # (type, from_label, from_id, to_label, to_id, props)
         self.planted = []
+        self.linkage = []               # world/registers.py: what each added register record is (self-test labels)
         self.n = {"T": 0, "P": 0, "A": 0, "ACC": 0, "D": 0, "I": 0, "PAY": 0, "R": 0, "L": 0}
         self.names = iter(self.r.sample([f"{a} {b}" for a in FIRST for b in LAST], 400))
         given = [x.split()[0] for x in PEOPLE]
@@ -205,9 +206,11 @@ class World:
         return [total * x / sum(w) for x in w]
 
 
-def build(seed, firms=None):
+def build(seed, firms=None, registers=False):
     """The world for a seed: 68 firms (36 ordinary, 32 in the planted cases and their lookalikes), or `firms` in
-    all, the rest an ordinary economy added by grow()."""
+    all, the rest an ordinary economy added by grow(). `registers` adds the mess real registers have
+    (world/registers.py: people entered twice, a re-registered firm, unkeyed payees abroad, namesakes) after
+    everything else, changing none of the records already there (off until step 4zu's linkage stage lands)."""
     if firms is not None and firms < BASE_FIRMS:
         raise ValueError(f"firms must be at least {BASE_FIRMS}")
     w = World(seed)
@@ -356,6 +359,9 @@ def build(seed, firms=None):
 
     if firms and firms > BASE_FIRMS:
         grow(w, firms - BASE_FIRMS)
+    if registers:
+        from world import registers as REG
+        REG.add(w, seed)
     spellings(w, seed)
     return w
 
@@ -806,14 +812,16 @@ def main(argv=None):
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--firms", type=int, default=BASE_FIRMS,
                     help=f"firms in all (default {BASE_FIRMS}, the demo); more adds an ordinary economy around the planted cases")
+    ap.add_argument("--registers", action="store_true",
+                    help="add the mess real registers have (world/registers.py): people entered twice, namesakes ...")
     ap.add_argument("--out", default="data/demo.rl")
     ap.add_argument("--planted", default=None, help="where to write planted.json (default: next to --out)")
     a = ap.parse_args(argv)
-    w = build(a.seed, a.firms)
+    w = build(a.seed, a.firms, registers=a.registers)
     tm = {}
     db = write(w, a.out, tm)
     planted = pathlib.Path(a.planted or pathlib.Path(a.out).with_name("planted.json"))
-    planted.write_text(json.dumps({"seed": a.seed, "planted": w.planted}, indent=1))
+    planted.write_text(json.dumps({"seed": a.seed, "planted": w.planted, "linkage": w.linkage}, indent=1))
     n = list(db.execute("MATCH (n) RETURN count(n) AS n"))[0]["n"]
     m = list(db.execute("MATCH ()-[r]->() RETURN count(r) AS n"))[0]["n"]
     print(f"Norvale world, seed {a.seed}: {len(w.nodes['Taxpayer'])} firms, {n} nodes, {m} links, "

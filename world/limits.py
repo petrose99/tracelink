@@ -38,7 +38,7 @@ def _label(w, tin):
 
 def lawful_pair():
     """Two unrelated firms, one supplier's list price, the port's usual agent: R3 questions them."""
-    w = build(SEED)
+    w = build(SEED, registers=False)   # the examples as written in docs/LIMITS.md
     agent = next(a for a in w.nodes["ClearingAgent"] if a["label"] == "Portside Clearing")["id"]
     supplier = w.fparty(13)                       # Northgate Metals, a steel supplier abroad (HS 7308.90: steel structures)
     list_price = 2_350.0                          # its published price per rack
@@ -57,7 +57,7 @@ def lawful_pair():
 
 def changed_director():
     """The R4 case with the shared director replaced at one firm by her brother: the checks no longer see it."""
-    w = build(SEED)
+    w = build(SEED, registers=False)   # the examples as written in docs/LIMITS.md
     case = next(p for p in w.planted if p["check"] == "R4" and p["role"] == "hit")
     a, b = case["members"]
     shared = next(fid for typ, fl, fid, tl, tid, _ in w.links if typ == "DIRECTS" and tid == a and any(
@@ -67,7 +67,7 @@ def changed_director():
     w.nodes["Person"].append({"id": brother, "label": "Tomas " + name.split()[-1]})
     w.links = [(typ, fl, brother if (typ == "DIRECTS" and fid == shared and tid == b) else fid, tl, tid, props)
                for typ, fl, fid, tl, tid, props in w.links]
-    before = [h for h in _hits(build(SEED)) if set(h["members"]) == {a, b}]
+    before = [h for h in _hits(build(SEED, registers=False)) if set(h["members"]) == {a, b}]
     after = [h for h in _hits(w) if set(h["members"]) & {a, b}]
     return {"firms": [{"id": t, "label": _label(w, t)} for t in (a, b)], "director": {"id": shared, "label": name},
             "brother": {"id": brother, "label": "Tomas " + name.split()[-1]}, "before": before, "after": after}
