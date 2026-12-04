@@ -1,0 +1,4 @@
+# Build only: the world generator's record-linkage stage (python -m world.generate --registers --linkage).
+# The app, the agent and the browser demo read the stored results and never need these.
+-r requirements.txt
+splink==5.0.0   # MIT licence; brings duckdb, pyarrow, sqlglot

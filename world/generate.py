@@ -206,11 +206,12 @@ class World:
         return [total * x / sum(w) for x in w]
 
 
-def build(seed, firms=None, registers=False):
+def build(seed, firms=None, registers=False, linkage=False):
     """The world for a seed: 68 firms (36 ordinary, 32 in the planted cases and their lookalikes), or `firms` in
     all, the rest an ordinary economy added by grow(). `registers` adds the mess real registers have
     (world/registers.py: people entered twice, a re-registered firm, unkeyed payees abroad, namesakes) after
-    everything else, changing none of the records already there (off until step 4zu's linkage stage lands)."""
+    everything else, changing none of the records already there. `linkage` (needs `registers`) then scores every
+    register entry against the others of its kind with Splink (world/linkage.py, build-only) into `w.matches`."""
     if firms is not None and firms < BASE_FIRMS:
         raise ValueError(f"firms must be at least {BASE_FIRMS}")
     w = World(seed)
@@ -363,6 +364,11 @@ def build(seed, firms=None, registers=False):
         from world import registers as REG
         REG.add(w, seed)
     spellings(w, seed)
+    if linkage:
+        if not registers:
+            raise ValueError("linkage needs registers=True")
+        from world import linkage as LK
+        w.matches = LK.link(w, seed)
     return w
 
 
@@ -755,10 +761,38 @@ def write_into(db, w, timings=None):
         db.execute(q)
     if timings is not None:
         timings.update(load=t1 - t0, derive=time.perf_counter() - t1)
+    if getattr(w, "matches", None):
+        write_matches(db, w.matches)
     db.execute(NAME_INDEX)
     db.execute("CREATE (:GraphMeta {synthetic: true, country: 'Norvale', currency: $cur, windowFrom: date($f), "
                "windowTo: date($t), floor: $floor})",
                {"cur": CUR, "f": w.start.isoformat(), "t": w.end.isoformat(), "floor": FLOOR})
+
+
+def write_matches(db, m):
+    """The linkage stage's scored pairs (world/linkage.py) as MAY_BE_SAME links between the two register records,
+    each with its match weight, Splink's probability, the prior and what each field added or took away (three
+    lists in the same order), and one LinkageRun node with the frozen settings. Records are never merged or
+    changed; the cutoff is a suggestion line, not a decision."""
+    db.execute("CREATE (:LinkageRun {settings: $s, cutoff: $c, floor: $f, seed: $seed, method: 'Splink 5 (EM, no labels)', "
+               "personRecords: $np, taxpayerRecords: $nt, abroadRecords: $na, pairs: $n})",
+               {"s": m["settings"], "c": m["cutoff"], "f": m["floor"], "seed": m["seed"], "n": len(m["pairs"]),
+                "np": m["records"]["Person"], "nt": m["records"]["Taxpayer"], "na": m["records"]["ForeignParty"]})
+    rows = {}
+    for x in m["pairs"]:
+        la = x["kind"]
+        lb = "BankAccount" if x["bSource"] == "bank" else la
+        la = "BankAccount" if x["aSource"] == "bank" else la
+        rows.setdefault((la, lb), []).append({
+            "a": x["a"], "b": x["b"], "p": {
+                "status": "suggested", "method": "record linkage", "settings": m["settings"],
+                "weight": x["weight"], "probability": x["probability"], "prior": x["prior"],
+                "aboveCutoff": x["weight"] >= m["cutoff"], "aWritten": x["aWritten"], "bWritten": x["bWritten"],
+                "fields": [f["field"] for f in x["fields"]], "levels": [f["level"] for f in x["fields"]],
+                "fieldWeights": [f["weight"] for f in x["fields"]], "evidenceIds": [x["a"], x["b"]]}})
+    for (la, lb), rs in rows.items():
+        db.execute(f"UNWIND $rows AS r MATCH (a:{la} {{id: r.a}}), (b:{lb} {{id: r.b}}) "
+                   f"CREATE (a)-[x:MAY_BE_SAME]->(b) SET x = r.p", {"rows": rs})
 
 
 # One full-text index over every copy of a name: the register's, customs' and the banks' (tracelink/names.py).
@@ -814,10 +848,12 @@ def main(argv=None):
                     help=f"firms in all (default {BASE_FIRMS}, the demo); more adds an ordinary economy around the planted cases")
     ap.add_argument("--registers", action="store_true",
                     help="add the mess real registers have (world/registers.py): people entered twice, namesakes ...")
+    ap.add_argument("--linkage", action="store_true",
+                    help="with --registers: score every register entry with Splink (world/linkage.py; pip install -r requirements-build.txt)")
     ap.add_argument("--out", default="data/demo.rl")
     ap.add_argument("--planted", default=None, help="where to write planted.json (default: next to --out)")
     a = ap.parse_args(argv)
-    w = build(a.seed, a.firms, registers=a.registers)
+    w = build(a.seed, a.firms, registers=a.registers or a.linkage, linkage=a.linkage)
     tm = {}
     db = write(w, a.out, tm)
     planted = pathlib.Path(a.planted or pathlib.Path(a.out).with_name("planted.json"))

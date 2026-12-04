@@ -1,0 +1,45 @@
+{
+ "seed": 7,
+ "firms": 68,
+ "note": "self-test, not evidence",
+ "settings": "linkage-1",
+ "cutoff": 4.25,
+ "records": {
+  "Person": 70,
+  "Taxpayer": 75,
+  "ForeignParty": 17
+ },
+ "pairs_kept": 8,
+ "pairs_above_cutoff": 4,
+ "report": {
+  "same_person": {
+   "planted": 4,
+   "above_cutoff": 4,
+   "weights": [
+    7.72,
+    6.99,
+    6.99,
+    6.99
+   ]
+  },
+  "unkeyed_payee": {
+   "planted": 4,
+   "above_cutoff": 0,
+   "weights": [
+    3.13,
+    3.13,
+    3.13,
+    1.35
+   ]
+  },
+  "namesake": {
+   "planted": 2,
+   "above_cutoff": 0,
+   "weights": [
+    null,
+    null
+   ]
+  },
+  "other_pairs_above_cutoff": []
+ }
+}
