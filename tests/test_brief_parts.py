@@ -145,3 +145,18 @@ def test_brief_over_http_has_name_and_cards_for_every_part(site):
         b = json.loads(r.read())
     assert b["name"] == "Elm Minerals" and b["ask"] and b["may_say"]
     assert {r for k in ("findings", "may_say", "ask") for x in b[k] for r in x["refs"]} <= set(b["records"])
+
+
+def test_in_short_names_who_and_what_without_codes_or_numbers(g):
+    """4zw: "In short" says who is linked to whom, by what, and that it is a question; the check code moves to a label."""
+    import re
+    b = B.offline(g, "NV-T-047")
+    s = b["summary"]
+    assert not re.search(r"\d", s) and "NV-" not in s
+    assert "Elm Minerals" in s and "Zephyr Pharma" in s and "not a finding" in s
+    f = b["findings"][0]
+    assert f["check"] == "R4" and f["checkName"].startswith("Common director") and not f["text"].startswith("R4")
+    group = B.offline(g, "NV-T-043")
+    ctx = [x for x in group["findings"] if x.get("context")]
+    assert len(ctx) >= 5 and not group["findings"][0].get("context")
+    assert B.offline(g, "NV-T-001")["summary"] == "No relationship check fired on Birch Hardware."

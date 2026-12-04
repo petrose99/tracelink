@@ -569,10 +569,32 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 .brief-checked li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--green-line); background: var(--green-wash); }
 .brief-checked li.gone { border-color: var(--red-line); background: var(--red-wash); }
 .brief-checked li .badge { justify-self: start; }
-.brief-refs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.brief-ref { min-height: 28px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--blue); font-size: 12px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
-.brief-ref:hover, .brief-ref.on { background: var(--blue-wash); border-color: var(--blue-line); }
-.btn.brief-more { min-height: 28px; padding: 0 6px; font-size: 12px; }
+/* 4zw: a brief a person can read. One muted status line, a plain lede, records once per line behind a closed toggle. */
+.brief-out { scroll-margin-top: 76px; }
+.brief-status { font-size: 12px; color: var(--muted); margin: 0; }
+.brief-short { font-size: 15px; max-width: 72ch; margin: 0; }
+.brief-check-label { justify-self: start; display: inline-block; max-width: 100%; white-space: normal; text-align: left; line-height: 1.4; }
+.brief-findings > li { display: grid; }
+.brief-cites { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 4px; margin-left: -4px; border: 0; background: none; color: var(--blue); font: inherit; font-size: 13px; cursor: pointer; text-align: left; border-radius: 4px; }
+.brief-cites::before { content: "›"; display: inline-block; width: 10px; transition: transform 120ms; }
+.brief-cites[aria-expanded="true"]::before { transform: rotate(90deg); }
+.brief-cites:hover { text-decoration: underline; }
+.brief-cites:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.brief-reflist { list-style: none; margin: 0; padding: 0 0 0 14px; display: grid; gap: 2px; }
+.brief-ref { display: flex; width: 100%; justify-content: space-between; gap: 12px; min-height: 28px; padding: 4px 8px; border: 0; border-radius: 4px; background: none; color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; text-align: left; overflow-wrap: anywhere; }
+.brief-ref:hover, .brief-ref.on { background: var(--blue-wash); }
+.brief-ref:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.brief-ref-id { color: var(--muted); font-size: 12px; flex: none; }
+.brief-context > summary, .brief-trust > summary { cursor: pointer; font-weight: 600; font-size: 13px; min-height: 28px; }
+.brief-context > div { margin-top: 6px; }
+.brief-trust { border-top: 1px solid var(--line-2); padding-top: 10px; }
+.brief-trust > summary .muted { font-weight: 400; }
+.brief-trust > div { margin-top: 8px; }
+@media (max-width: 760px) {
+  .brief-cites { min-height: 44px; }
+  .brief-ref { min-height: 44px; align-items: center; }
+  .brief-context > summary, .brief-trust > summary { min-height: 44px; }
+}
 .brief-card { background: var(--surface-3); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 6px; }
 
 /* About: an officer's morning (step 4l) */

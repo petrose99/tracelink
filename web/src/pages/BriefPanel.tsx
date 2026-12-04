@@ -10,7 +10,6 @@ const TOOL_WORDS: Record<string, string> = {
   schema: "what is in the graph", taxpayer: "the firm's register entry", money: "its bank payments",
   run_checks: "the nine checks", record: "a record", cypher: "its own Cypher query",
 };
-const REFS_SHOWN = 6;
 
 /** "Brief me": the case agent reads this firm's records in Relate (read-only tools) and drafts a brief. Every claim
  * names its records, each one opens on the record itself, and a claim citing a record not in the graph is dropped
@@ -56,6 +55,19 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   };
 
   if (agent === null) return null;
+  const askForm = agent !== "off" && !isStaticSite && agent.live && (<form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
+            <p className="small muted" id="ask-scope">
+              The agent answers only through {agent.questions?.length ?? "a few"} fixed questions on the records
+              {agent.questions?.length ? <> ({agent.questions.slice(0, 3).map((x) => x.toLowerCase()).join("; ")}; …)</> : null}.
+              Its answer is a draft to check, never part of the information request.
+            </p>
+            <label className="field">
+              Ask the agent about this firm
+              <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
+                placeholder={`e.g. ${EXAMPLE_Q}`} aria-describedby="ask-scope" />
+            </label>
+            <button type="submit" className="btn" disabled={busy}>{q.trim() ? "Ask" : "Ask the example"}</button>
+          </form>);
   const how = agent === "off"
     ? null
     : isStaticSite
@@ -68,7 +80,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
     <section className="card stack-sm brief" aria-labelledby="brief-h">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 id="brief-h">Case brief</h2>
-        <span className="badge outline">{agent !== "off" && agent.live ? "Drafted by an agent · the officer decides" : "Written from the checks · the officer decides"}</span>
+        <span className="badge outline">A draft · the officer decides</span>
       </div>
       {agent === "off" ? (
         <p className="small muted">The case agent runs next to the app: start it with <span className="mono">python server.py</span>.</p>
@@ -98,23 +110,12 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               the graph, or stating an amount, date, payer or register link its records do not show, is removed.
             </p>
           </details>
-          {!isStaticSite && agent.live && <form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
-            <p className="small muted" id="ask-scope">
-              The agent answers only through {agent.questions?.length ?? "a few"} fixed questions on the records
-              {agent.questions?.length ? <> ({agent.questions.slice(0, 3).map((x) => x.toLowerCase()).join("; ")}; …)</> : null}.
-              Its answer is a draft to check, never part of the information request.
-            </p>
-            <label className="field">
-              Ask the agent about this firm
-              <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
-                placeholder={`e.g. ${EXAMPLE_Q}`} aria-describedby="ask-scope" />
-            </label>
-            <button type="submit" className="btn" disabled={busy}>{q.trim() ? "Ask" : "Ask the example"}</button>
-          </form>}
+          {!b && askForm}
           {err && <AgentError message={err} busy={busy} onRetry={() => run(last.current.question, last.current.again)} />}
           {b && (b.question != null
             ? <AskOut b={b} at={out} onAsk={(x) => { setQ(x); run(x); }} />
-            : <BriefOut b={b} at={out} />)}
+            : <BriefOut b={b} at={out} live={agent.live} />)}
+          {b && askForm}
         </>
       )}
     </section>
@@ -137,25 +138,34 @@ export function requestText(asks: BriefAsk[], firm: string, name?: string | null
   return out.join("\n").trimEnd() + "\n";
 }
 
-function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) {
-  const tools = b.steps.map((s) => s.tool);
+/** The one muted line above a brief (4zw): who wrote it, in words. Which model was busy goes into "How the agent
+ * worked"; a failed model run never opens the brief with a fault. */
+function StatusLine({ b, live }: { b: Brief; live: boolean }) {
+  const checked = "Each line was checked against the records it cites.";
+  const said = b.mode === "agent"
+    ? `Drafted by an AI agent from this firm's records. ${checked}`
+    : isStaticSite || !live
+      ? `This demo has no AI model, so this brief is written straight from the nine checks. ${checked}`
+      : (b.run?.usage?.answered ?? 0) === 0
+        ? `The AI model did not answer this time, so this brief is written straight from the nine checks. ${checked}`
+        : `The AI model's lines did not match their records, so this brief is written straight from the nine checks. ${checked}`;
+  return (
+    <p className="brief-status">
+      {b.kept && b.keptAt ? <>Written {shortWhen(b.keptAt)}; the records have not changed since. </> : null}{said}
+    </p>
+  );
+}
+
+function BriefOut({ b, at, live }: { b: Brief; at: React.RefObject<HTMLDivElement>; live: boolean }) {
   const maySay = b.may_say ?? [];
   const asks = b.ask ?? [];
   const mk = marksOf(b);
+  const main = b.findings.map((f, i) => ({ f, i })).filter((x) => !x.f.context);
+  const context = b.findings.map((f, i) => ({ f, i })).filter((x) => x.f.context);
+  const gone = b.dropped.length;
   return (
     <div className="brief-out stack-sm" ref={at} tabIndex={-1} aria-label="The agent's brief">
-      <p className="note-line">
-        {b.mode === "agent"
-          ? <>Drafted by <span className="mono">{b.model}</span> in {b.seconds} s{tools.length ? <> after {tools.length} read{tools.length === 1 ? "" : "s"}: {tools.map((t) => TOOL_WORDS[t] ?? t).join(", ")}</> : null}.</>
-          : <>Offline brief from the nine checks{b.seconds ? ` (${b.seconds} s)` : ""}.</>}
-        {b.tried.length > 0 && b.mode === "agent" ? " (backup model: the first was busy)" : ""}
-      </p>
-      {b.kept && b.keptAt && (
-        <p className="small brief-note">
-          Written {shortWhen(b.keptAt)}. This case's records have not changed since, so this is the same brief
-          {b.mode === "agent" ? " and the model was not asked again" : ", not written again"}. Use Brief me again for a new one.
-        </p>
-      )}
+      <StatusLine b={b} live={live} />
       {b.officeChanges && b.officeChanges.count > 0 && (
         <p className="small brief-note">
           {b.officeChanges.count === 1 ? "One record was" : `${b.officeChanges.count.toLocaleString("en-GB")} records were`} added or changed in the office
@@ -163,25 +173,32 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
           {b.officeChanges.sealed ? " The case copy is sealed, so they stay out." : " Pull them in from the case copy card, then Brief me again."}
         </p>
       )}
-      {b.note && <p className="small brief-note">{b.note}</p>}
-      {b.question && <p className="small"><strong>You asked:</strong> {b.question}</p>}
-      {b.summary && <p><strong>In short</strong> (from the records below): {b.summary}</p>}
+      {b.summary && <p className="brief-short"><strong>In short:</strong> {b.summary}</p>}
       <WordingMark hits={mk.get("summary:0")} />
 
       <section className="brief-part stack-sm" aria-labelledby="bp-show">
         <h3 className="h-small" id="bp-show"><span className="brief-num" aria-hidden="true">1</span>{PART.findings}</h3>
-        {b.findings.length > 0 && <PointHint />}
-        {b.findings.length > 0
-          ? <ol className="brief-findings">{b.findings.map((f, i) => <Finding key={i} pkey={`findings:${i}`} wording={mk.get(`findings:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ol>
-          : <p className="small muted">No check fired on this firm, and it shares nothing with another firm.</p>}
+        {main.length > 0 && <PointHint />}
+        {main.length > 0
+          ? <ol className="brief-findings">{main.map(({ f, i }) => <Finding key={i} pkey={`findings:${i}`} part="findings" wording={mk.get(`findings:${i}`)} text={f.text} check={f.check} checkName={f.checkName} refs={f.refs} records={b.records} />)}</ol>
+          : <p className="small muted">{context.length ? "No check fired on this firm." : "No check fired on this firm, and it shares nothing with another firm."}</p>}
+        {context.length > 0 && (
+          <details className="brief-context">
+            <summary>Other firms linked to {b.name ?? "this firm"} where no check fired ({context.length})</summary>
+            <div className="stack-sm">
+              <p className="small muted">Shown for context. On their own these links raise no question.</p>
+              <ul className="brief-findings brief-may">{context.map(({ f, i }) => <Finding key={i} pkey={`findings:${i}`} part="findings" wording={mk.get(`findings:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ul>
+            </div>
+          </details>
+        )}
       </section>
 
       {(maySay.length > 0 || b.findings.length > 0) && (
         <section className="brief-part stack-sm" aria-labelledby="bp-say">
           <h3 className="h-small" id="bp-say"><span className="brief-num" aria-hidden="true">2</span>{PART.may_say}</h3>
-          <p className="small muted">Possibilities, not findings: lawful explanations the firm could give, each with the records that would bear it out or rule it out.</p>
+          <p className="small muted">Lawful reasons the firm may give. They are possibilities, not findings.</p>
           {maySay.length > 0
-            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} pkey={`may_say:${i}`} wording={mk.get(`may_say:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ul>
+            ? <ul className="brief-findings brief-may">{maySay.map((f, i) => <Finding key={i} pkey={`may_say:${i}`} part="may_say" wording={mk.get(`may_say:${i}`)} text={f.text} refs={f.refs} records={b.records} />)}</ul>
             : <p className="small muted">None drafted for these records.</p>}
         </section>
       )}
@@ -189,11 +206,12 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
       {asks.length > 0 && (
         <section className="brief-part stack-sm" aria-labelledby="bp-ask">
           <h3 className="h-small" id="bp-ask"><span className="brief-num" aria-hidden="true">3</span>{PART.ask}</h3>
+          <p className="small muted">These go into the information request. Edit them before it is sent.</p>
           <ol className="brief-findings">
             {asks.map((a, i) => (
-              <Finding key={i} pkey={`ask:${i}`} wording={mk.get(`ask:${i}`)} text={a.question} refs={a.refs} records={b.records}>
+              <Finding key={i} pkey={`ask:${i}`} part="ask" wording={mk.get(`ask:${i}`)} text={a.question} refs={a.refs} records={b.records}>
                 {a.documents.length > 0 && (
-                  <div className="small"><span className="muted">Documents to request:</span>
+                  <div className="small"><span className="muted">Documents to ask for:</span>
                     <ul className="brief-docs">{a.documents.map((d, j) => <li key={j}>{d}</li>)}</ul>
                   </div>
                 )}
@@ -204,16 +222,23 @@ function BriefOut({ b, at }: { b: Brief; at: React.RefObject<HTMLDivElement> }) 
         </section>
       )}
 
-      <FactCheck b={b} />
-      <WritingCheck b={b} />
-      <AgentSteps b={b} />
-      {b.next_steps.length > 0 && (
-        <>
-          <h3 className="h-small">Also worth checking</h3>
-          <ul className="brief-next">{b.next_steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
-        </>
-      )}
-      <SourcesCheck b={b} />
+      <details className="brief-trust">
+        <summary><span>How this brief was checked <span className="muted">· {gone
+          ? `${gone} line${gone === 1 ? "" : "s"} removed: ${gone === 1 ? "its records" : "their records"} did not bear ${gone === 1 ? "it" : "them"} out`
+          : "every line matched its records"}</span></span></summary>
+        <div className="stack-sm">
+          <FactCheck b={b} />
+          <WritingCheck b={b} />
+          <AgentSteps b={b} />
+          {b.next_steps.length > 0 && (
+            <>
+              <h3 className="h-small">Also worth checking</h3>
+              <ul className="brief-next">{b.next_steps.map((s, i) => <li key={i}>{s}</li>)}</ul>
+            </>
+          )}
+          <SourcesCheck b={b} />
+        </div>
+      </details>
     </div>
   );
 }
@@ -312,6 +337,7 @@ function AgentSteps({ b }: { b: Brief }) {
     return r?.route && b.procedure!.steps.find((x) => x.name === nxt)?.kind === "router" ? words(nxt, r.route.when) : null;
   };
   const isAsk = b.procedure.name === "ask";
+  const tools = b.steps.map((s) => s.tool);
   const calls = run.modelCalls;
   return (
     <details className="how agent-steps-box">
@@ -323,6 +349,8 @@ function AgentSteps({ b }: { b: Brief }) {
         {cp ? (cp.wide ? " Pick a step to light up the records it read in the drawing." : " Pick a step to list the records it read.") : null}
       </p>
       {b.trace && !b.trace.kept && b.trace.why && <p className="small muted">Not kept: {b.trace.why}.</p>}
+      {b.mode === "agent" && b.model && <p className="small">Drafted by <span className="mono">{b.model}</span>{b.seconds ? ` in ${b.seconds} s` : ""}{tools.length ? <> after {tools.length} read{tools.length === 1 ? "" : "s"}: {tools.map((t) => TOOL_WORDS[t] ?? t).join(", ")}</> : null}.</p>}
+      {b.tried.length > 0 && <p className="small">Models asked: {b.tried.map((t) => `${t.model}, ${triedWords(t.error)}`).join("; ")}.</p>}
       {usageWords(run.usage) && <p className="small">This run: {usageWords(run.usage)}.</p>}
       <OfficeLine run={run} kept={!!b.trace?.kept} />
       <ol className="agent-steps">
@@ -389,6 +417,11 @@ function AgentSteps({ b }: { b: Brief }) {
   );
 }
 
+/** Why a model was not used, in words: "HTTP 429" is the day's request limit. */
+function triedWords(e: string): string {
+  return /HTTP 429/.test(e) ? "too many requests today (HTTP 429)" : e;
+}
+
 /** Where the records came from (4zr): the office store, and which cited records were copied into this case's file.
  * Nothing on the static site, which reads one file in the browser. */
 function OfficeLine({ run, kept }: { run: BriefRun; kept: boolean }) {
@@ -409,10 +442,8 @@ function OfficeLine({ run, kept }: { run: BriefRun; kept: boolean }) {
 /** One quiet line saying the brief's lines can be pointed at (4y). */
 function PointHint() {
   const cp = useClaimPoint();
-  if (!cp) return null;
-  return <p className="small muted point-hint">{cp.wide
-    ? "Point at or press any line below to light up the records it cites in the drawing beside the brief."
-    : "Tap any line below to list the records it rests on."}</p>;
+  if (!cp?.wide) return null;
+  return <p className="small muted point-hint">Point at a line to light up its records in the drawing.</p>;
 }
 
 /** "N claims checked against the records": every line's facts were compared with the records it cites (agent/facts.py)
@@ -568,7 +599,7 @@ function SourcesCheck({ b }: { b: Brief }) {
   return (
     <section className="brief-part stack-sm brief-check" aria-labelledby="bp-check">
       <h3 className="h-small" id="bp-check">{b.question != null ? "Check the answer's sources" : "Check the brief's sources"}</h3>
-      <p className="small muted">Opens every record the {b.question != null ? "answer" : "brief"} cites from the store, and shows made-up claims removed by the same checks (one cites a record that is not there, one states the wrong amount for real records), so you can see that nothing is shown without a record that bears it out.</p>
+      <p className="small muted">Opens every record the {b.question != null ? "answer" : "brief"} cites, and two made-up claims, to show that the checks remove a claim its records do not bear out.</p>
       <div className="row">
         <button type="button" className="btn" onClick={run} disabled={busy}>{res ? "Check again" : "Check the sources"}</button>
         {busy && <span className="small" role="status">Opening the records…</span>}
@@ -607,58 +638,123 @@ function SourcesCheck({ b }: { b: Brief }) {
 
 const KIND_WORD: Record<string, [string, string]> = {
   Payment: ["bank payment", "bank payments"], Declaration: ["customs declaration", "customs declarations"],
-  "Register row": ["register row", "register rows"], Invoice: ["invoice", "invoices"], Return: ["tax return", "tax returns"],
+  "Register row": ["register entry", "register entries"], Invoice: ["invoice", "invoices"], Return: ["tax return", "tax returns"],
   LedgerEntry: ["taxpayer account entry", "taxpayer account entries"], ForeignParty: ["foreign party", "foreign parties"],
   ClearingAgent: ["clearing agent", "clearing agents"], Taxpayer: ["taxpayer", "taxpayers"], Person: ["person", "people"],
+  BankAccount: ["bank account", "bank accounts"], Address: ["address", "addresses"],
 };
 
-export function countKinds(kinds: string[]): string {
+function kindParts(kinds: string[]): string[] {
   const m = new Map<string, number>();
   for (const k of kinds) m.set(k, (m.get(k) ?? 0) + 1);
-  return [...m].map(([k, v]) => `${v} ${(KIND_WORD[k] ?? [k.toLowerCase(), k.toLowerCase()])[v === 1 ? 0 : 1]}`).join(", ");
+  return [...m].map(([k, v]) => `${v} ${(KIND_WORD[k] ?? [k.toLowerCase(), k.toLowerCase()])[v === 1 ? 0 : 1]}`);
 }
 
-function Finding({ pkey, text, refs, records, wording, children }: { pkey: string; text: string; refs: string[]; records: Brief["records"]; wording?: WritingHit[]; children?: React.ReactNode }) {
+export function countKinds(kinds: string[]): string {
+  return kindParts(kinds).join(", ");
+}
+
+/** "2 register entries and 6 bank payments". */
+function kindsAnd(kinds: string[]): string {
+  const p = kindParts(kinds);
+  return p.length < 2 ? p.join("") : `${p.slice(0, -1).join(", ")} and ${p[p.length - 1]}`;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "1 Feb 2025" (day) or "Feb 2012" (month) from an ISO date, without the browser's locale. */
+function dateWords(v: unknown, day = true): string | null {
+  const m = typeof v === "string" ? v.match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/) : null;
+  if (!m) return null;
+  const mon = MONTHS[Number(m[2]) - 1];
+  return day && m[3] ? `${Number(m[3])} ${mon} ${m[1]}` : `${mon} ${m[1]}`;
+}
+
+const whole = (v: unknown) => typeof v === "number" ? v.toLocaleString("en", { maximumFractionDigits: 0 }) : String(v ?? "");
+
+/** A cited record in words (4zw): "Rosa Lima, director of Elm Minerals, since Feb 2012". `id` is false when the
+ * words already carry the id or it is a long key (register entries). */
+export function recordWords(id: string, r?: BriefRecord): { text: string; id: boolean } {
+  if (!r) return { text: `record ${id}`, id: false };
+  const v = r.values, l = r.link;
+  const label = typeof v.label === "string" ? v.label : null;
+  if (r.kind === "Register row" && l) {
+    const since = dateWords(v.validFrom, false);
+    return { text: `${l.fromName ?? l.from}, ${l.type === "OWNS" ? "owner" : "director"} of ${l.toName ?? l.to}${since ? `, since ${since}` : ""}`, id: false };
+  }
+  if (r.kind === "Payment" && l) {
+    const on = dateWords(v.valueDate ?? v.date);
+    return { text: `${l.fromName ?? l.from} paid ${l.toName ?? l.to} ${whole(v.amount)} XTS${on ? ` on ${on}` : ""}`, id: true };
+  }
+  if (r.kind === "Declaration") {
+    const on = dateWords(v.dateRegistered);
+    return { text: `${v.importerName ?? "The importer"} imported ${whole(v.units)} units at ${whole(v.unitValue)} XTS each${on ? ` on ${on}` : ""}`, id: true };
+  }
+  if (r.kind === "ClearingAgent" && label) return { text: `${label}, clearing agent`, id: true };
+  if (r.kind === "ForeignParty" && label) return { text: `${label}, a firm abroad`, id: true };
+  if (r.kind === "Taxpayer" && label) return { text: `${label}, register entry`, id: true };
+  if (label) return { text: `${label}, ${(KIND_WORD[r.kind]?.[0] ?? r.kind.toLowerCase())}`, id: true };
+  return { text: `${KIND_WORD[r.kind]?.[0] ?? r.kind.toLowerCase()} ${id}`, id: false };
+}
+
+const CITES: Record<BriefSection, string> = { findings: "Rests on", may_say: "Check against", ask: "About" };
+const CHECK_LEAD = /^(R[1-9]) ([^:]+): /;
+
+/** One line of the brief (4zw). A check's line carries the check as a label above it. On wide screens the line is the
+ * control: hover or focus lights its records in the drawing, a press pins them. Below it, one closed toggle names its
+ * records by kind; opened, it pins the line and lists every record once, in words, each opening its card. */
+function Finding({ pkey, part = "findings", text, check, checkName, refs, records, wording, children }: { pkey: string; part?: BriefSection; text: string; check?: string; checkName?: string; refs: string[]; records: Brief["records"]; wording?: WritingHit[]; children?: React.ReactNode }) {
   const [open, setOpen] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
+  const [cites, setCites] = useState(false);
   const cp = useClaimPoint();
-  const shown = all ? refs : refs.slice(0, REFS_SHOWN);
+  let code = check, name = checkName, line = text;
+  const lead = !check ? text.match(CHECK_LEAD) : null;
+  if (lead) { code = lead[1]; name = lead[2]; line = text.slice(lead[0].length); }
   const me = { key: pkey, text, refs };
   const pressed = cp?.pinned?.key === pkey;
   const lit = pressed || cp?.hover?.key === pkey;
-  // 4y: the line itself is the control. Hover or focus previews its records in the drawing beside the brief; a press
-  // keeps them lit (press again or Esc clears). On narrow screens the press opens the line's record list instead.
   const hoverOn = () => cp?.setHover(me);
   const hoverOff = () => { if (cp?.hover?.key === pkey) cp.setHover(null); };
+  const toggle = () => {
+    const now = !cites;
+    setCites(now);
+    if (cp) { if (now) cp.setPinned(me); else if (pressed) { cp.setPinned(null); cp.setHover(null); } }
+    if (!now) setOpen(null);
+  };
+  const kinds = kindsAnd(refs.map((r) => records[r]?.kind).filter((k): k is string => !!k)) || `${refs.length} record${refs.length === 1 ? "" : "s"}`;
   return (
     <li className={`stack-sm${lit ? " claim-lit" : ""}`}>
-      {cp ? (
+      {code && <span className="badge outline brief-check-label"><span className="mono">{code}</span> · {name}</span>}
+      {cp?.wide ? (
         <button type="button" className={`claim-point${pressed ? " on" : ""}`} aria-pressed={pressed}
-          title={cp.wide ? "Light up its records in the drawing" : "Show the records it cites"}
+          title="Light up its records in the drawing"
           onClick={() => { cp.setPinned(pressed ? null : me); if (pressed) cp.setHover(null); }}
-          onMouseEnter={cp.wide ? hoverOn : undefined} onMouseLeave={cp.wide ? hoverOff : undefined}
-          onFocus={cp.wide ? hoverOn : undefined} onBlur={cp.wide ? hoverOff : undefined}>
-          {text}
+          onMouseEnter={hoverOn} onMouseLeave={hoverOff} onFocus={hoverOn} onBlur={hoverOff}>
+          {line}
         </button>
-      ) : <span>{text}</span>}
+      ) : <span>{line}</span>}
       <WordingMark hits={wording} />
-      {pressed && !cp?.wide && <ClaimRecords refs={refs} records={records} />}
       {children}
-      {!(pressed && !cp?.wide) && <span className="brief-refs">
-        <span className="small muted">Records:</span>
-        {shown.map((r) => (
-          <button key={r} type="button" className={`brief-ref mono${open === r ? " on" : ""}`} aria-expanded={open === r}
-            onClick={() => setOpen(open === r ? null : r)} title={`Show ${r}`}>
-            {short(r, records[r])}
-          </button>
-        ))}
-        {refs.length > REFS_SHOWN && (
-          <button type="button" className="btn ghost brief-more" onClick={() => setAll(!all)} aria-expanded={all}>
-            {all ? "fewer" : `+${refs.length - REFS_SHOWN} more`}
-          </button>
-        )}
-      </span>}
-      {open && <RecordCard id={open} r={records[open]} />}
+      {refs.length > 0 && (
+        <button type="button" className="brief-cites" aria-expanded={cites} onClick={toggle}>
+          {CITES[part]} {kinds}
+        </button>
+      )}
+      {cites && (
+        <ul className="brief-reflist">
+          {refs.map((r) => {
+            const w = recordWords(r, records[r]);
+            return (
+              <li key={r}>
+                <button type="button" className={`brief-ref${open === r ? " on" : ""}`} aria-expanded={open === r}
+                  onClick={() => setOpen(open === r ? null : r)}>
+                  <span>{w.text}</span>{w.id && <span className="mono brief-ref-id">{r}</span>}
+                </button>
+                {open === r && <RecordCard id={r} r={records[r]} />}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </li>
   );
 }
@@ -707,7 +803,7 @@ function RecordCard({ id, r }: { id: string; r?: BriefRecord }) {
     FIRM_REF.test(ref) ? <a href={`#/case/${ref}`}>{name ?? ref} <span className="mono">{ref}</span></a> : <>{name ?? ref} <span className="mono">{ref}</span></>;
   return (
     <div className="brief-card">
-      <p className="small"><strong>{r.kind}</strong>{r.kind === "Register row" ? null : <> <span className="mono">{id}</span></>}</p>
+      <p className="small"><strong>{r.kind === "Register row" ? "Register entry" : r.kind}</strong>{r.kind === "Register row" ? null : <> <span className="mono">{id}</span></>}</p>
       {r.link && <p className="small">{link(r.link.from, r.link.fromName)} {ROLE[r.link.type] ?? r.link.type.toLowerCase()} {link(r.link.to, r.link.toName)}</p>}
       {vals.length > 0 && (
         <dl className="kv">

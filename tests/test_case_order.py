@@ -125,7 +125,7 @@ def test_case_page_order_in_source():
     assert "No check or score closes a case; the officer decides." in src
     assert 'className="btn primary"' in src and "Draft information request" in src
     brief = (WEB / "src" / "pages" / "BriefPanel.tsx").read_text()
-    assert "Drafted by an agent · the officer decides" in brief
+    assert "A draft · the officer decides" in brief          # 4zw (owner yes, 4 Dec): one badge for every brief
     assert not re.search(r"useEffect\(\(\) => \{[^}]*run\(\)", brief), "Brief me must not run on page load"
 
 

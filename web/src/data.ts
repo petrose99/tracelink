@@ -180,7 +180,9 @@ export interface BriefRecord {
   values: Record<string, unknown>;
   link?: { type: string; from: string; fromName: string | null; to: string; toName: string | null };
 }
-export interface BriefFinding { text: string; refs: string[]; unknownRefs?: string[] }
+export interface BriefFinding { text: string; refs: string[]; unknownRefs?: string[];
+  /** 4zw: the check that fired (R4) and its name, shown as a label above the line; `context`: a link no check fired on. */
+  check?: string; checkName?: string; context?: boolean }
 /** A line of "What to ask the firm": the question, the documents to request, and the records it is about. */
 export interface BriefAsk { question: string; documents: string[]; refs: string[] }
 export type BriefSection = "findings" | "may_say" | "ask";

@@ -59,7 +59,7 @@ Rules:
   {"kind": "count", "n": 6, "of": "payments"}. A line whose facts do not match its records is removed.
 
 When you are done, reply with JSON only, no prose around it. Three parts, and every line cites records:
-{"summary": "two sentences at most",
+{"summary": "one or two sentences, no amounts and no record ids: who is linked to whom, by what, and that it is a question, not a finding",
  "raises_question": true or false,
  "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."], "facts": [{"kind": "..."}]}],
  "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"],
@@ -290,6 +290,33 @@ def done(g, msg, cfg, steps):
             "mode": "agent", "model": cfg["model"], "tried": cfg.get("tried", []), "steps": steps}
 
 
+def label(g, nid):
+    rows = g.rows("MATCH (n {id: $id}) RETURN n.label AS l", {"id": nid})
+    return rows[0]["l"] if rows else None
+
+
+def in_short(g, t, tin, hits):
+    """The brief's first sentence: who is linked to whom, by what, and that it is a question (step 4zw). No ids, codes
+    or amounts, so a newcomer reads it in ten seconds."""
+    name = t["taxpayer"]["label"]
+    if not hits:
+        return f"No relationship check fired on {name}."
+    names = {lk["other"]: lk["name"] for lk in t["links"]}
+    parts, bare = [], []
+    for h in hits:
+        title = h["title"][:1].lower() + h["title"][1:]
+        others = [names.get(m) or label(g, m) for m in h["members"] if m != tin]
+        others = [o for o in others if o]
+        (parts if others else bare).append((others, title))
+    said = []
+    for others, title in parts:
+        said.append(f"{', '.join(others[:-1]) + ' and ' if len(others) > 1 else ''}{others[-1]}: {title}")
+    if said:
+        head = f"The records link {name} to " + "; and to ".join(said) + "."
+        return head + " A question to put to the firm, not a finding."
+    return f"The records raise a question about {name}: " + "; and ".join(t_ for _, t_ in bare) + "."
+
+
 def offline(g, tin):
     """The briefing without a language model: the check hits and the direct connections, each with its records."""
     t = g.taxpayer(tin)
@@ -300,18 +327,17 @@ def offline(g, tin):
                 "model": None, "tried": [], "steps": []}
     name = t["taxpayer"]["label"]
     hits = g.run_checks(tin)
-    findings = [{"text": f"{h['check']} {h['title']}: {h['why']}.", "refs": h["refs"]} for h in hits]
+    findings = [{"text": f"{h['why']}.", "refs": h["refs"], "check": h["check"], "checkName": h["title"]}
+                for h in hits]
     for lk in t["links"]:
         if any(lk["other"] in h["members"] for h in hits) or lk.get("knownShared"):
             continue
         what = {"SHARES_DIRECTOR": "a director or owner", "SHARES_ADDRESS": "an address",
                 "SHARES_ACCOUNT": "a bank account", "SHARES_AGENT": "a clearing agent"}[lk["link"]]
         findings.append({"text": f"Shares {what} with {lk['name']} ({lk['other']}); no check fired on it.",
-                         "refs": lk["refs"] or [lk["via"]]})
+                         "refs": lk["refs"] or [lk["via"]], "context": True})
     n = len(hits)
-    summary = (f"{n} relationship check{'s' if n != 1 else ''} raised a question about {name} ({tin}). "
-               f"Part 3 lists what to ask the firm."
-               if n else f"{name} ({tin}): no relationship check fired.")
+    summary = in_short(g, t, tin, hits)
     may_say, ask = parts(g, tin, hits)
     return {**verify(g, {"summary": summary, "findings": findings, "may_say": may_say, "ask": ask, "next_steps": []}),
             "raisesQuestion": n > 0, "mode": "offline", "model": None, "tried": [], "steps": []}
@@ -334,7 +360,7 @@ Rules:
   {"kind": "count", "n": 6, "of": "payments"}. A line whose facts do not match its records is removed.
 
 Reply with JSON only, no prose around it. Three parts, and every line cites records:
-{"summary": "two sentences at most",
+{"summary": "one or two sentences, no amounts and no record ids: who is linked to whom, by what, and that it is a question, not a finding",
  "raises_question": true or false,
  "findings": [{"text": "what our records show, in plain words", "refs": ["id", "..."], "facts": [{"kind": "..."}]}],
  "may_say": [{"text": "a lawful explanation the firm could give, and which record would bear it out", "refs": ["id"],

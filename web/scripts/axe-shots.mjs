@@ -188,11 +188,26 @@ for (const width of [1440, 390]) {
       if (res.status() !== 200 || !b.findings?.length) errs.push(`brief: ${res.status()}, ${b.findings?.length} findings`);
       const refs = b.findings?.flatMap((f) => f.refs) ?? [];
       if (refs.some((r) => !b.records?.[r])) errs.push("brief: a cited record has no card");
+      // 4zw: records are behind one closed toggle per line; no model name or HTTP in a note; the group case's
+      // no-check links sit in one closed fold.
+      const first = await page.evaluate(() => ({
+        refs: document.querySelectorAll(".brief-out .brief-ref").length,
+        noteModel: [...document.querySelectorAll(".brief-out .brief-note")].some((n) => /gemma|gemini|HTTP/i.test(n.textContent ?? "")),
+        context: [...document.querySelectorAll(".brief-out details.brief-context")].map((d) => d.open),
+        trust: [...document.querySelectorAll(".brief-out details.brief-trust")].map((d) => d.open),
+      }));
+      info.briefFirst = first;
+      if (name === "NV-T-047" && first.refs) errs.push(`brief: ${first.refs} record rows shown before any 'Rests on' was opened`);
+      if (first.noteModel) errs.push("brief: a note names a model or an HTTP error");
+      if (b.findings?.some((f) => f.context) && (first.context.length !== 1 || first.context[0])) errs.push(`brief: group case context fold ${JSON.stringify(first.context)}`);
+      if (first.trust.length !== 1 || first.trust[0]) errs.push(`brief: 'How this brief was checked' fold ${JSON.stringify(first.trust)}`);
+      await page.click(".brief-cites >> nth=0");
       await page.click(".brief-ref >> nth=0");
       if (!(await page.isVisible(".brief-card"))) errs.push("brief: the record card did not open");
       // 4r: three parts, the request text, and "Check the sources" with its labelled made-up claim removed.
       if (!b.may_say?.length || !b.ask?.length) errs.push(`brief: parts 2/3 missing (${b.may_say?.length}, ${b.ask?.length})`);
       await page.evaluate(() => document.querySelectorAll("details.brief-request").forEach((d) => { d.open = true; }));
+      await page.evaluate(() => document.querySelectorAll("details.brief-trust").forEach((d) => { d.open = true; }));
       await page.getByRole("button", { name: "Check the sources", exact: true }).click();
       await page.waitForSelector(".brief-check .brief-checked li", { timeout: 60000 });
       const chk = await page.evaluate(() => ({
@@ -256,7 +271,7 @@ for (const width of [1440, 390]) {
         await page.getByRole("button", { name: "Brief me", exact: true }).click();
         const kb = await (await again).json();
         await page.waitForSelector(".brief-out", { timeout: 10000 });
-        const line = await page.locator(".brief-out .brief-note", { hasText: "not changed since" }).count();
+        const line = await page.locator(".brief-out .brief-status", { hasText: "not changed since" }).count();
         const btn = await page.getByRole("button", { name: "Brief me again", exact: true }).count();
         info.reuse = { kept: !!kb.kept, line, btn };
         if (!kb.kept || !line || !btn) errs.push(`reuse: kept ${kb.kept}, dated line ${line}, Brief me again ${btn}`);
