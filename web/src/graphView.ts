@@ -719,7 +719,7 @@ export class NeoGraphView {
         ctx.beginPath();
         for (const n of ns) { const { x, y } = pos(n.key); ctx.moveTo(x + n.r, y); ctx.arc(x, y, n.r, 0, Math.PI * 2); }
         ctx.fillStyle = sw.fill; ctx.fill();
-        ctx.strokeStyle = sw.border; ctx.stroke();
+        ctx.lineWidth = sw.width ?? NODE_BORDER; ctx.strokeStyle = sw.border; ctx.stroke();
         if (showNodeCaps) {
           ctx.font = nodeFont(); ctx.fillStyle = sw.text; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
           for (const n of ns) { const { x, y } = pos(n.key); for (const l of this.captionOf(n)) ctx.fillText(l.text, x, y + l.y); }

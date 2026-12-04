@@ -1,26 +1,29 @@
 import type { DrawKind } from "./data";
 
-/* The Neo4j drawing style (research 85, principles P1–P8; DESIGN.md The Neo4j Drawing Rule). Design values only, from
- * Neo4j Browser's published defaults; the code is ours (Neo4j Browser is GPL-3.0 and NVL is licensed to Neo4j products,
- * so neither is copied or depended on). Everything is drawn in layout units, which are Neo4j's pixels at zoom 1: one
- * canvas transform scales the whole picture, as Browser's SVG does. */
+/* The drawing style (research 85, principles P1–P8; DESIGN.md The Drawing Rule): a property-graph look (round dots,
+ * captions inside, arrowed lines) drawn by our own code with Tracelink's own colours. No Neo4j code or palette is used
+ * and nothing here implies Neo4j's endorsement. Everything is drawn in layout units (pixels at zoom 1): one canvas
+ * transform scales the whole picture. */
 
 export const NODE_R = 25;                 // diameter 50px
 export const NODE_BORDER = 2;
+export const CASE_BORDER = 4;            // the case dot's thicker ring
 export const NODE_FONT = 10;
 export const REL_WIDTH = 1;
-export const REL_COLOR = "#A5ABB6";
+export const REL_COLOR = "#8A909C";       // 3.2:1 on white
 export const REL_FONT = 8;
 export const REL_PAD = 3;
-export const REL_TEXT = "#000000";
+export const REL_TEXT = "#232733";        // 14.9:1 on white
 export const HEAD = REL_WIDTH + 6;        // arrowhead width = length = shaft + 6
 export const DEFLECTION_STEP = 30;        // degrees between parallel lines
 export const DEFLECTION_MAX = 150;
 export const RING_GAP = 4, RING_WIDTH = 8;  // ring at r + 4, 8px stroke → covers r..r+8
 export const REL_BAND = 16;               // hover/selection band along a line
-export const HOVER = "rgba(106, 198, 255, 0.3)";    // #6ac6ff at 30%
-export const FOCUS = "rgba(106, 198, 255, 0.6)";    // keyboard focus: the hover ring, stronger so it is seen
-export const SELECTED = "rgba(253, 204, 89, 0.3)";  // #fdcc59 at 30%
+/* Halos round a hovered, focused or selected dot (and bands along a line). Opaque, so the pale blue reads the same on
+ * any fill; selection is a pale form of the case's orange. */
+export const HOVER = "#CFDDEF";
+export const FOCUS = "#9DB8DB";         // keyboard focus: the hover halo, stronger so it is seen
+export const SELECTED = "#F5C9B3";
 export const ZOOM_MIN = 0.1, ZOOM_MAX = 2, ZOOM_FIT_PAD = 0.05;
 /* Captions are drawn only while they can be read (P8): below these on-screen sizes they are left out whole, as Neo4j
  * NVL and Explore do when zoomed out, and come back on zoom-in. Desktop keeps 5 px. Phones (step 14) need more: an
@@ -37,44 +40,41 @@ export const FADED_ALPHA = 0.18;          // what hover leaves outside the neigh
 export const FONT_FAMILY = "Roboto, system-ui, sans-serif";
 export const SIZE_STEPS = [20, 35, 50, 65, 80];   // diameters offered by the style editor
 
-export interface Swatch { fill: string; border: string; text: string }
+export interface Swatch { fill: string; border: string; text: string; width?: number }
 /** A drawing kind, the case itself, or a graph label the drawing has no kind for ("l:VatReturn"): each such label is
- * its own kind with its own colour, as in Neo4j, instead of all sharing the trading-partner colour. */
+ * its own kind; record labels (returns, payments, declarations, invoices, ledger entries) share the records grey. */
 export type KindKey = DrawKind | "seed" | `l:${string}`;
 
-/** The palette (fill, darker border, caption text): Neo4j's twelve pairs, then twelve more (step 10) so the 8 drawing
- * kinds and every graph label get a colour of their own by default. Every caption meets WCAG AA (4.5:1) on its fill:
- * three of Neo4j's white captions are dark here, and three fills are darkened 14–20% to carry white text (research 85).
- * The twelve added colours avoid red and orange hues, are at least ΔE2000 16 from every other colour (Neo4j's own
- * closest pair, 2 and 8, is 12.4), stay apart under deuteranopia and protanopia simulation, and have a border at
- * least 3:1 against the white frame (WCAG 1.4.11). The index is what a viewer's saved style stores: append, never reorder. */
-/* Borders are 3:1 or better on the white frame (WCAG 1.4.11). Step 13 darkened Neo4j's four pale outlines that fell
- * short (cyan, beige, green, yellow: 2.35–2.52:1 → 3.10–3.12:1), same hue, fills and captions unchanged. */
+/** The palette (fill, darker border, caption text). 0–8 are the fixed kinds; 9–23 a muted cycle for other graph labels.
+ * Only the case is orange. Captions are WCAG AA (4.5:1) on their fill, borders 3:1 on the white frame (WCAG 1.4.11);
+ * ratios below. The case fill is #F05A28 lightened a little (#F26535) so its dark caption passes (4.4 → 4.75:1), and the
+ * address border #A39C8C darkened to #9A9383 (2.7 → 3.05:1), hues kept. The index is what a viewer's saved style
+ * stores: append, never reorder (the saved-style key went to v2 when this palette replaced the first one). */
 export const PALETTE: Swatch[] = [
-  { fill: "#604A0E", border: "#423204", text: "#FFFFFF" },
-  { fill: "#C990C0", border: "#b261a5", text: "#2A2C34" },
-  { fill: "#F79767", border: "#f36924", text: "#2A2C34" },
-  { fill: "#57C7E3", border: "#1f9fbf", text: "#2A2C34" },
-  { fill: "#F16667", border: "#eb2728", text: "#2A2C34" },
-  { fill: "#D9C8AE", border: "#b18c57", text: "#2A2C34" },
-  { fill: "#8DCC93", border: "#4aa452", text: "#2A2C34" },
-  { fill: "#ECB5C9", border: "#da7298", text: "#2A2C34" },
-  { fill: "#4077B7", border: "#2a5f9e", text: "#FFFFFF" },
-  { fill: "#FFC454", border: "#ba8a10", text: "#2A2C34" },
-  { fill: "#AE5A76", border: "#8f4460", text: "#FFFFFF" },
-  { fill: "#4A7F6E", border: "#3a6557", text: "#FFFFFF" },
-  { fill: "#7A2097", border: "#621a79", text: "#FFFFFF" },   // 13 purple: caption 8.5:1
-  { fill: "#DAE481", border: "#929956", text: "#2A2C34" },   // 14 pale lime: caption 10.2:1
-  { fill: "#365A63", border: "#2b484f", text: "#FFFFFF" },   // 15 slate: caption 7.5:1
-  { fill: "#A2EBE0", border: "#6d9d96", text: "#2A2C34" },   // 16 mint: caption 10.3:1
-  { fill: "#63364A", border: "#4f2b3b", text: "#FFFFFF" },   // 17 plum: caption 9.7:1
-  { fill: "#A9A44C", border: "#87833d", text: "#2A2C34" },   // 18 khaki: caption 5.4:1
-  { fill: "#4249D7", border: "#353aac", text: "#FFFFFF" },   // 19 royal blue: caption 6.6:1
-  { fill: "#8FA4D6", border: "#7283ab", text: "#2A2C34" },   // 20 periwinkle: caption 5.6:1
-  { fill: "#2F3B6A", border: "#262f55", text: "#FFFFFF" },   // 21 navy: caption 10.7:1
-  { fill: "#25B125", border: "#1e8e1e", text: "#2A2C34" },   // 22 green: caption 4.9:1
-  { fill: "#5D7722", border: "#4a5f1b", text: "#FFFFFF" },   // 23 olive: caption 5.1:1
-  { fill: "#25B1A3", border: "#1e8e82", text: "#2A2C34" },   // 24 sea green: caption 5.2:1
+  { fill: "#F26535", border: "#9F3309", text: "#232733", width: CASE_BORDER },  //  0 this case: caption 4.75, border 7.1
+  { fill: "#1D4F91", border: "#143765", text: "#FFFFFF" },   //  1 firm: caption 8.1, border 11.9
+  { fill: "#157347", border: "#0E5031", text: "#FFFFFF" },   //  2 person: caption 5.9, border 9.5
+  { fill: "#6B2E5F", border: "#4A2042", text: "#FFFFFF" },   //  3 party abroad: caption 9.6, border 13.3
+  { fill: "#0F766E", border: "#0A524D", text: "#FFFFFF" },   //  4 bank account: caption 5.5, border 9.0
+  { fill: "#D8D2C4", border: "#9A9383", text: "#232733" },   //  5 address: caption 9.9, border 3.05
+  { fill: "#E3E6EB", border: "#8A909C", text: "#232733" },   //  6 records: caption 11.9, border 3.2
+  { fill: "#4B5D73", border: "#344150", text: "#FFFFFF" },   //  7 trading partner: caption 6.7, border 10.4
+  { fill: "#5B4B8A", border: "#3F3460", text: "#FFFFFF" },   //  8 clearing agent: caption 7.5, border 11.2
+  { fill: "#3E6B8A", border: "#2B4A60", text: "#FFFFFF" },   //  9 steel: caption 5.7, border 9.3
+  { fill: "#5E6E2F", border: "#414D20", text: "#FFFFFF" },   // 10 moss: caption 5.6, border 9.1
+  { fill: "#8C4A5A", border: "#62333E", text: "#FFFFFF" },   // 11 rose: caption 6.5, border 10.2
+  { fill: "#2F5D50", border: "#204138", text: "#FFFFFF" },   // 12 pine: caption 7.5, border 11.2
+  { fill: "#B4C3D3", border: "#6F7882", text: "#232733" },   // 13 pale steel: caption 8.3, border 4.5
+  { fill: "#C3CFB0", border: "#78806D", text: "#232733" },   // 14 pale sage: caption 9.1, border 4.1
+  { fill: "#CDBFD8", border: "#7F7685", text: "#232733" },   // 15 pale lilac: caption 8.5, border 4.3
+  { fill: "#A9CFCA", border: "#68807D", text: "#232733" },   // 16 pale teal: caption 8.8, border 4.2
+  { fill: "#EADFB0", border: "#8B856B", text: "#232733" },   // 17 pale straw: caption 11.1, border 3.7
+  { fill: "#3D4451", border: "#2A2F38", text: "#FFFFFF" },   // 18 charcoal: caption 9.8, border 13.4
+  { fill: "#7B5C7E", border: "#564058", text: "#FFFFFF" },   // 19 mauve: caption 5.7, border 9.3
+  { fill: "#7A6E2E", border: "#554D20", text: "#FFFFFF" },   // 20 olive gold: caption 5.1, border 8.4
+  { fill: "#A3B18A", border: "#656D55", text: "#232733" },   // 21 sage: caption 6.5, border 5.4
+  { fill: "#9AA8C8", border: "#5F687C", text: "#232733" },   // 22 periwinkle: caption 6.2, border 5.6
+  { fill: "#B8B2A7", border: "#726E67", text: "#232733" },   // 23 stone: caption 7.1, border 5.1
 ];
 
 const FIXED_NAME: Record<DrawKind | "seed", string> = {
@@ -87,13 +87,15 @@ const isLabelKey = (k: KindKey): k is `l:${string}` => k.startsWith("l:");
 export type CaptionKey = "name" | "ref" | "kind";
 /** A style rule per kind (P19): colour, diameter, caption, and optionally size by "other taxpayers linked". */
 export interface KindStyle { color: number; diameter: number; caption: CaptionKey; sizeByCount: boolean }
-const DEFAULT_COLOR: Record<DrawKind | "seed", number> = { seed: 1, firm: 8, account: 3, address: 5, person: 6, foreign: 7, party: 9, agent: 11 };
+const DEFAULT_COLOR: Record<DrawKind | "seed", number> = { seed: 0, firm: 1, person: 2, foreign: 3, account: 4, address: 5, party: 7, agent: 8 };
+export const RECORDS_COLOR = 6;
+/** Records: the evidence a link rests on (payments, customs declarations, returns, invoices, ledger entries). */
+export const isRecordLabel = (label: string) => /return|payment|declaration|customs|invoice|ledger|entry|transaction|statement|evidence|record/i.test(label);
 
-/* Graph labels with no drawing kind get palette colours in order of first appearance (Neo4j Browser's rule): first the
- * colours no drawing kind uses, then round the palette again once those run out; never red, orange or the case's
- * colour by default. With 24 colours, 14 are free for labels: the demo graph has 9 labels without a drawing kind and
- * the real one at most 12, so no label shares a colour by default (step 10). The order and the everyday names are kept per viewer (localStorage, like the style rules), so a label keeps its colour across cases, the
- * search, the legend and reloads. */
+/* Graph labels with no drawing kind: records take the records grey; any other label gets a colour of the muted cycle
+ * (9–23) in order of first appearance, then round the fixed kinds' colours once those run out; never the case's
+ * orange or the records grey by default. The order and the everyday names are kept per viewer (localStorage, like the
+ * style rules), so a label keeps its colour across cases, the search, the legend and reloads. */
 const LABELS_KEY = "tracelink.graph.labelColours.v1";
 type LabelReg = { order: string[]; names: Record<string, string> };
 const labelReg: LabelReg = (() => {
@@ -105,10 +107,7 @@ const labelReg: LabelReg = (() => {
   return { order: [], names: {} };
 })();
 const saveReg = () => { try { localStorage.setItem(LABELS_KEY, JSON.stringify(labelReg)); } catch { /* ignore */ } };
-const RED_ORANGE = [2, 4];   // the defaults avoid red and orange (The Neo4j Drawing Rule); a viewer may still pick them
-const CYCLE = PALETTE.map((_, i) => i).filter((i) => i !== DEFAULT_COLOR.seed && !RED_ORANGE.includes(i));   // never the case's colour
-const FREE = CYCLE.filter((i) => !Object.values(DEFAULT_COLOR).includes(i));
-const ORDER = [...FREE, ...CYCLE.filter((i) => !FREE.includes(i))];   // unused colours first, then the kinds' colours again
+const ORDER = [...PALETTE.keys()].filter((i) => i > 8).concat([7, 8, 2, 4, 5, 1, 3]);
 /** Note a graph label (and its everyday word) so it has a colour; idempotent. */
 export function noteLabel(label: string, name?: string | null): void {
   let dirty = false;
@@ -117,8 +116,9 @@ export function noteLabel(label: string, name?: string | null): void {
   if (dirty) saveReg();
 }
 function labelColor(label: string): number {
+  if (isRecordLabel(label)) return RECORDS_COLOR;
   noteLabel(label);
-  const i = labelReg.order.indexOf(label);
+  const i = labelReg.order.filter((l) => !isRecordLabel(l)).indexOf(label);
   return ORDER[i % ORDER.length];
 }
 /** "VatReturn" → "Vat return", unless the schema gave a word ("VAT return"). */
@@ -397,7 +397,7 @@ export function paintNode(ctx: CanvasRenderingContext2D, n: NodePaint, showCapti
   ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
   ctx.fillStyle = n.swatch.fill;
   ctx.fill();
-  ctx.lineWidth = NODE_BORDER;
+  ctx.lineWidth = n.swatch.width ?? NODE_BORDER;
   ctx.strokeStyle = n.swatch.border;
   ctx.stroke();
   if (showCaption && n.caption.length) {

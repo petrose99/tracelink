@@ -65,7 +65,7 @@ export function edgeWords(e: DrawEdge, byKey: Map<string, DrawNode>): string {
 
 /* ---------- Style rules, kept per viewer (P19) ---------- */
 
-const STYLE_KEY = "tracelink.graphStyle.v1";
+const STYLE_KEY = "tracelink.graphStyle.v2";   // v2: the palette was replaced (4z), so v1 colour numbers mean other colours
 export function loadStyles(): StyleRules {
   try { return JSON.parse(localStorage.getItem(STYLE_KEY) ?? "{}") as StyleRules; } catch { return {}; }
 }

@@ -33,58 +33,58 @@ colors:
   blue-wash: "#ebf1f9"
   blue-line: "#cfddef"
   white: "#ffffff"
-  graph-1-fill: "#604A0E"
-  graph-1-border: "#423204"
-  graph-2-fill: "#C990C0"
-  graph-2-border: "#b261a5"
-  graph-3-fill: "#F79767"
-  graph-3-border: "#f36924"
-  graph-4-fill: "#57C7E3"
-  graph-4-border: "#1f9fbf"
-  graph-5-fill: "#F16667"
-  graph-5-border: "#eb2728"
-  graph-6-fill: "#D9C8AE"
-  graph-6-border: "#b18c57"
-  graph-7-fill: "#8DCC93"
-  graph-7-border: "#4aa452"
-  graph-8-fill: "#ECB5C9"
-  graph-8-border: "#da7298"
-  graph-9-fill: "#4077B7"
-  graph-9-border: "#2a5f9e"
-  graph-10-fill: "#FFC454"
-  graph-10-border: "#ba8a10"
-  graph-11-fill: "#AE5A76"
-  graph-11-border: "#8f4460"
-  graph-12-fill: "#4A7F6E"
-  graph-12-border: "#3a6557"
-  graph-13-fill: "#7A2097"
-  graph-13-border: "#621a79"
-  graph-14-fill: "#DAE481"
-  graph-14-border: "#929956"
-  graph-15-fill: "#365A63"
-  graph-15-border: "#2b484f"
-  graph-16-fill: "#A2EBE0"
-  graph-16-border: "#6d9d96"
-  graph-17-fill: "#63364A"
-  graph-17-border: "#4f2b3b"
-  graph-18-fill: "#A9A44C"
-  graph-18-border: "#87833d"
-  graph-19-fill: "#4249D7"
-  graph-19-border: "#353aac"
-  graph-20-fill: "#8FA4D6"
-  graph-20-border: "#7283ab"
-  graph-21-fill: "#2F3B6A"
-  graph-21-border: "#262f55"
-  graph-22-fill: "#25B125"
-  graph-22-border: "#1e8e1e"
-  graph-23-fill: "#5D7722"
-  graph-23-border: "#4a5f1b"
-  graph-24-fill: "#25B1A3"
-  graph-24-border: "#1e8e82"
-  graph-caption-dark: "#2A2C34"
-  graph-line: "#A5ABB6"
-  graph-hover: "#6ac6ff"
-  graph-select: "#fdcc59"
+  graph-1-fill: "#F26535"
+  graph-1-border: "#9F3309"
+  graph-2-fill: "#1D4F91"
+  graph-2-border: "#143765"
+  graph-3-fill: "#157347"
+  graph-3-border: "#0E5031"
+  graph-4-fill: "#6B2E5F"
+  graph-4-border: "#4A2042"
+  graph-5-fill: "#0F766E"
+  graph-5-border: "#0A524D"
+  graph-6-fill: "#D8D2C4"
+  graph-6-border: "#9A9383"
+  graph-7-fill: "#E3E6EB"
+  graph-7-border: "#8A909C"
+  graph-8-fill: "#4B5D73"
+  graph-8-border: "#344150"
+  graph-9-fill: "#5B4B8A"
+  graph-9-border: "#3F3460"
+  graph-10-fill: "#3E6B8A"
+  graph-10-border: "#2B4A60"
+  graph-11-fill: "#5E6E2F"
+  graph-11-border: "#414D20"
+  graph-12-fill: "#8C4A5A"
+  graph-12-border: "#62333E"
+  graph-13-fill: "#2F5D50"
+  graph-13-border: "#204138"
+  graph-14-fill: "#B4C3D3"
+  graph-14-border: "#6F7882"
+  graph-15-fill: "#C3CFB0"
+  graph-15-border: "#78806D"
+  graph-16-fill: "#CDBFD8"
+  graph-16-border: "#7F7685"
+  graph-17-fill: "#A9CFCA"
+  graph-17-border: "#68807D"
+  graph-18-fill: "#EADFB0"
+  graph-18-border: "#8B856B"
+  graph-19-fill: "#3D4451"
+  graph-19-border: "#2A2F38"
+  graph-20-fill: "#7B5C7E"
+  graph-20-border: "#564058"
+  graph-21-fill: "#7A6E2E"
+  graph-21-border: "#554D20"
+  graph-22-fill: "#A3B18A"
+  graph-22-border: "#656D55"
+  graph-23-fill: "#9AA8C8"
+  graph-23-border: "#5F687C"
+  graph-24-fill: "#B8B2A7"
+  graph-24-border: "#726E67"
+  graph-caption-dark: "#232733"
+  graph-line: "#8A909C"
+  graph-hover: "#CFDDEF"
+  graph-select: "#F5C9B3"
   graph-focus: "#2870c2"
 typography:
   display:
@@ -338,13 +338,12 @@ A restrained institutional palette: cool neutrals, graphite ink, one brand orang
   - *Shortest path* (Bloom): pick two dots, press the button; the first shortest path among the dots drawn is selected (yellow rings, nothing else fades: Graph Interaction Rule 4 as changed) and said in words. Research 73 §8 limits stay: at most 4 steps, never through a hub, lines from records first; a path through a possible link says it is a question. None → "No path within 4 steps … among the dots drawn".
   - *Views* (Bloom scenes): save the drawing under a name; open or delete one. A view keeps the dots, places, pins, hidden dots, colours, layout, time window and how the drawing grew, on lasting keys. Opening asks the graph again and says how many dots are no longer in the records. Delete asks once more in place, never a pop-up. Views of another case link to that case.
   - *Export CSV*: through `/api/graph/export`, of what is drawn less hidden and out-of-window items, in Neo4j's three shapes. It is not shown when the server keeps no export log.
-- **Nodes:** filled circles, one colour per kind from a 24-colour palette (Neo4j's twelve plus twelve added in step 10), each with a 2px darker border of the same hue and its own caption colour. All kinds are 65px across by default (Neo4j's 65 step). The caption sits **inside** at 10px, wrapped to the circle and ended with "…"; the full name is in the inspector and the table.
-  - **The palette** (fill / border / caption, `graphStyle.ts` `PALETTE`), Neo4j's twelve with every caption at WCAG AA 4.5:1 on its fill (step 8, 1 Dec 2026): three of Neo4j's white captions are dark here, and three fills are darkened 14–20% to carry white. `#604A0E` / `#423204` / `#FFFFFF` · `#C990C0` / `#b261a5` / `#2A2C34` · `#F79767` / `#f36924` / `#2A2C34` · `#57C7E3` / `#1f9fbf` / `#2A2C34` · `#F16667` / `#eb2728` / `#2A2C34` · `#D9C8AE` / `#b18c57` / `#2A2C34` · `#8DCC93` / `#4aa452` / `#2A2C34` · `#ECB5C9` / `#da7298` / `#2A2C34` · `#4077B7` / `#2a5f9e` / `#FFFFFF` · `#FFC454` / `#ba8a10` / `#2A2C34` · `#AE5A76` / `#8f4460` / `#FFFFFF` · `#4A7F6E` / `#3a6557` / `#FFFFFF`. The same pairs colour the inspector's chips. The drawing's frame is `#fff`, its focus outline `#2870c2`.
-  - **Darker outlines on Neo4j's pale colours (step 13, owner decision, 1 Dec 2026):** four of Neo4j's twelve outlines were under 3:1 on the white frame (WCAG 1.4.11). Each is darkened in lightness only (same hue and saturation) to just over 3:1; fills, captions and palette order are unchanged (saved styles store colours by position). Outline on `#fff`, before → after: 4 cyan `#23b3d7` 2.47 → `#1f9fbf` 3.10 · 6 beige `#c0a378` 2.40 → `#b18c57` 3.11 · 7 green `#5db665` 2.52 → `#4aa452` 3.12 · 10 yellow `#d7a013` 2.35 → `#ba8a10` 3.12. Unchanged and measured: 1 brown 12.43 · 2 lilac 4.08 · 3 orange 3.06 · 5 red 4.33 · 8 pink 3.07 · 9 blue 6.50 · 11 rose 6.64 · 12 teal 6.61; colours 13–24 3.04–12.96 (step 10). Captions on their fills stay 4.53–10.74:1 (lowest red 4.53).
-  - **Twelve more colours (step 10, owner decision, 1 Dec 2026):** the graph has 18 node labels, 8 colours go to the drawing kinds, and Neo4j's twelve ran out, so labels shared a drawing kind's colour (VAT return = bank account). Palette colours 13–24 are added after Neo4j's twelve (fill / border / caption): `#7A2097` / `#621a79` / `#FFFFFF` purple · `#DAE481` / `#929956` / `#2A2C34` pale lime · `#365A63` / `#2b484f` / `#FFFFFF` slate · `#A2EBE0` / `#6d9d96` / `#2A2C34` mint · `#63364A` / `#4f2b3b` / `#FFFFFF` plum · `#A9A44C` / `#87833d` / `#2A2C34` khaki · `#4249D7` / `#353aac` / `#FFFFFF` royal blue · `#8FA4D6` / `#7283ab` / `#2A2C34` periwinkle · `#2F3B6A` / `#262f55` / `#FFFFFF` navy · `#25B125` / `#1e8e1e` / `#2A2C34` green · `#5D7722` / `#4a5f1b` / `#FFFFFF` olive · `#25B1A3` / `#1e8e82` / `#2A2C34` sea green. Each added colour must: avoid red and orange hues; carry its caption at WCAG AA 4.5:1 or better (lowest: green 4.9:1); have a border at 3:1 or better on the white frame (WCAG 1.4.11; the pale fills get a deeper border for this); be at least ΔE2000 16 from every other palette colour (Neo4j's own closest pair, colours 2 and 8, is 12.4) and stay apart under deuteranopia and protanopia simulation (lowest 4.4, Neo4j's twelve go to 3.6). The index is what a viewer's saved style stores, so colours are only ever appended, never reordered. With 24 colours, 14 are free for labels after the drawing kinds, the case's colour, red and orange: the demo graph has 9 labels with no drawing kind and the real one at most 12, so every kind has its own colour by default. The drawing is light only (Tracelink has no dark theme); five added fills are dark (purple, slate, plum, royal blue, navy) and would need a light border if a dark frame is ever added.
-  - **One colour per graph label (step 9, 1 Dec 2026):** a graph label the drawing has no kind for (Tax return, VAT return, Payment, Invoice and the other records) is its own kind with its own colour, not the trading-partner colour shared by all. As in Neo4j Browser, colours go in order of first appearance (the whole-graph legend notes the schema's labels in count order): first the palette colours no drawing kind uses (14 of them since step 10, enough for every label in the demo and real graphs), then round the palette again only if a graph ever has more; by default never red, orange or the case's own colour. The order is kept per viewer, so a label keeps its colour across cases, the search, the legend and reloads.
-- **Lines:** 1px `#A5ABB6` shafts with filled arrowheads at the target. The everyday caption ("Holds this bank account", "Possible link: ask about it") runs along the line at 8px in a gap cut in the shaft, never upside down. Parallel lines fan out in 30° steps (at most 150°); self-loops sit on the rim. A caption that does not fit its line is cut with "…" as in Neo4j; the hovered line and a selected line (up to 3) show the whole caption on a small white label with a grey border, 12px on screen at any zoom, kept inside the frame and below the search bar (step 16).
-- **State:** hover = ring `#6ac6ff` at 30% (8px, at r + 4) or a 16px band on a line; selection = the same in `#fdcc59`; keyboard focus = the hover ring at 60%. Captions are dropped below 5px on screen; on phones they are drawn only while readable, dot captions from 7px and line captions from 6px (left out whole below that, as Neo4j NVL and Explore do, and back on zoom-in). On a phone, the fit after an expand stops at 80% zoom (dot captions 8px) and centres the expanded dot and its new neighbours; the rest is a pan away. Phones: double-tap (second finger down within 400 ms of the first lift, within 30px) expands; a tap takes the nearest dot within 10px; the Time strip sits inside the drawing's frame, right under the canvas (step 14). *Cypher box (owner, 1 Dec 2026):* its cheat sheet starts open the first time on desktop and closed on phones (≤ 760px), so the box and the drawing come first; a tap on "Cheat sheet" opens it.
+- **Nodes:** filled circles, one colour per kind from a 24-colour palette (Tracelink's own since step 4z, 4 Dec 2026), each with a 2px darker border of the same hue (4px on the case dot) and its own caption colour. All kinds are 65px across by default. The caption sits **inside** at 10px, wrapped to the circle and ended with "…"; the full name is in the inspector and the table.
+  - **The palette (step 4z, owner, 3–4 Dec 2026)** replaces the Neo4j Browser defaults: nothing in the drawing should suggest Neo4j's endorsement, and the case dot was told apart only by a lilac fill close to the pink party-abroad dots. Fixed kinds (fill / border / caption): this case `#F26535` / `#9F3309` / `#232733`, 4px border, the only orange · firm `#1D4F91` / `#143765` / white · person `#157347` / `#0E5031` / white · party abroad `#6B2E5F` / `#4A2042` / white · bank account `#0F766E` / `#0A524D` / white · address `#D8D2C4` / `#9A9383` / `#232733` · records (every return, payment, declaration, invoice and ledger label) `#E3E6EB` / `#8A909C` / `#232733` · trading partner `#4B5D73` · clearing agent `#5B4B8A`. Colours 10–24 are a muted cycle for any other label (`graphStyle.ts` lists each with its ratios). Every caption is 4.5:1 or better on its fill and every border 3:1 or better on white: the owner's orange `#F05A28` was lightened to `#F26535` (dark caption 4.4 → 4.75:1) and the address border `#A39C8C` darkened to `#9A9383` (2.7 → 3.05:1), hues kept. The same colours fill the kind chips. Saved styles moved to a new key (`tracelink.graphStyle.v2`) because colour numbers changed meaning.
+  - ~~Darker outlines on Neo4j's pale colours (step 13)~~ and ~~twelve more colours (step 10)~~: replaced by the step 4z palette.
+  - **Graph labels (step 9, changed by step 4z):** record labels (returns, payments, declarations, invoices, ledger entries) share the records grey; any other label the drawing has no kind for gets the next colour of the muted cycle in order of first appearance, kept per viewer so it keeps its colour across cases, the search, the legend and reloads. By default never the case's orange.
+- **Lines:** 1px `#8A909C` shafts (captions `#232733`) with filled arrowheads at the target. The everyday caption ("Holds this bank account", "Possible link: ask about it") runs along the line at 8px in a gap cut in the shaft, never upside down. Parallel lines fan out in 30° steps (at most 150°); self-loops sit on the rim. A caption that does not fit its line is cut with "…" as in Neo4j; the hovered line and a selected line (up to 3) show the whole caption on a small white label with a grey border, 12px on screen at any zoom, kept inside the frame and below the search bar (step 16).
+- **State:** hover = halo `#CFDDEF` (8px, at r + 4) or a 16px band on a line; selection = the same in `#F5C9B3`; keyboard focus = `#9DB8DB`. Captions are dropped below 5px on screen; on phones they are drawn only while readable, dot captions from 7px and line captions from 6px (left out whole below that, as Neo4j NVL and Explore do, and back on zoom-in). On a phone, the fit after an expand stops at 80% zoom (dot captions 8px) and centres the expanded dot and its new neighbours; the rest is a pan away. Phones: double-tap (second finger down within 400 ms of the first lift, within 30px) expands; a tap takes the nearest dot within 10px; the Time strip sits inside the drawing's frame, right under the canvas (step 14). *Cypher box (owner, 1 Dec 2026):* its cheat sheet starts open the first time on desktop and closed on phones (≤ 760px), so the box and the drawing come first; a tap on "Cheat sheet" opens it.
 - **Layout:** a force layout with Neo4j's settings (charge −400, link r₁ + r₂ + 90, collision r + 25, centre pull 0.03), settled before the first paint; a "Tree" layout (top-down along arrows) beside it. Dragging pins a node; expand grows new nodes out of their parent; layout changes ease over 400ms (instant with reduced motion).
 - **Camera:** zoom 10%–200% by buttons (+, −, fit), Ctrl/Cmd + wheel and the + − 0 keys; drag empty space to pan; fit never passes 150%.
 - **Selection and scene:** click selects; Shift/Cmd/Ctrl-click and Shift-drag (box) add to it; Esc or empty space clears. Hide the selection, hide dots with no lines, Undo (button and Ctrl/Cmd + Z), show hidden again.
@@ -454,7 +453,7 @@ A card under the checks, above "In the graph". It holds one plain sentence and, 
 - the canvas, 520px high, with zoom (+, −, fit) at its bottom right and a "N dots pinned · Release" note at its bottom left;
 - a 300px inspector column on surface-2, stacked under the canvas on phones.
 
-Chips are 999px pills in the kind's fill, border and caption colours; a link type's chip is white with an `#A5ABB6` border. The property table has two columns, a muted key and an ink value, on hairline rows. "Show as a table" stays under the frame.
+Chips are 999px pills in the kind's fill, border and caption colours; a link type's chip is white with an `#8A909C` border. The property table has two columns, a muted key and an ink value, on hairline rows. "Show as a table" stays under the frame.
 
 
 ### Outcome (on every hit card and a line's detail)
