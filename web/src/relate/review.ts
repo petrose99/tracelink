@@ -1,6 +1,6 @@
 /**
  * The officer decides on the agent's guesses, in the browser: the same rules and words as tracelink/review.py.
- * "Why not" lines (what in the copy argues against a guess), the record cards the officer opens, record versions,
+ * "Why not" lines (what in the copy argues against a guess, from review/why-not/*.cypher), the record cards the officer opens, record versions,
  * and the rejection rule: a guess an officer ruled out, on any case, is refused with the officer's reason. Rejections are
  * NOT_SAME / NOT_LINKED links carried into the case copy; review/ruled-out.cypher finds them (same files as the server).
  * On the static site the review ledger lives in this browser's local storage (data.ts), not in cases/ledger.jsonl.
@@ -26,65 +26,31 @@ function rows(exec: Exec, q: string, p: Record<string, unknown> | null = null): 
   if (r.error) throw new Error(`review: ${r.error.split("\n")[0]}`);
   return r.rows;
 }
-const one = (exec: Exec, q: string, p: Record<string, unknown>) => rows(exec, q, p)[0] ?? {};
-const setOf = (exec: Exec, q: string, k: string) =>
-  [...new Set(rows(exec, q, { k }).map((r) => r.x).filter((x) => x != null).map(String))].sort();
-const disjoint = (x: string[], y: string[]) => !x.some((v) => y.includes(v));
-const ls = (xs: string[]) => xs.join(", ");
+type WhyNotConf = { files: [string, string][]; nothing: string };
 
-/** Plain lines saying what in the case copy argues against guess g (tracelink/review.py why_not, same words). */
-export function whyNot(exec: Exec, g: GuessLike): string[] {
-  const { a, b } = g, an = g.aName ?? a, bn = g.bName ?? b;
-  const lab: Record<string, Record<string, unknown>> = {};
-  for (const k of [a, b]) lab[k] = one(exec, "MATCH (n {id: $k}) RETURN labels(n) AS l, n.label AS name, n.sector AS sector, n.country AS country", { k });
-  const la = (lab[a].l as string[]) ?? [], lb = (lab[b].l as string[]) ?? [];
-  const both = (l: string) => la.includes(l) && lb.includes(l);
-  const out: string[] = [];
-  if (g.kind === "same") {
-    if (both("Taxpayer")) {
-      const ra = Number(one(exec, "MATCH (n {id: $k})-[:FILED]->(r) RETURN count(r) AS n", { k: a }).n ?? 0);
-      const rb = Number(one(exec, "MATCH (n {id: $k})-[:FILED]->(r) RETURN count(r) AS n", { k: b }).n ?? 0);
-      out.push(`Each has its own tax number (${a}, ${b})` + (ra && rb ? ` and files its own returns (${ra} and ${rb} in the copy).` : "."));
-      for (const [rel, what] of [["LOCATED_AT", "Registered at different addresses"], ["HOLDS", "Different bank accounts"]]) {
-        const q = `MATCH (n {id: $k})-[:${rel}]->(x) RETURN coalesce(x.label, x.id) AS x`;
-        const xa = setOf(exec, q, a), xb = setOf(exec, q, b);
-        if (xa.length && xb.length && disjoint(xa, xb)) out.push(`${what}: ${ls(xa)} / ${ls(xb)}.`);
-      }
-      const sa = lab[a].sector as string | null, sb = lab[b].sector as string | null;
-      if (sa && sb && sa !== sb) out.push(`Different trades on the register: ${sa} / ${sb}.`);
-    } else if (both("Person")) {
-      out.push(`The register keeps them as two people (${a}, ${b}).`);
-      const q = "MATCH (n {id: $k})-[:DIRECTS]->(t) RETURN t.label AS x";
-      const xa = setOf(exec, q, a), xb = setOf(exec, q, b);
-      if (xa.length && xb.length && disjoint(xa, xb)) out.push(`They direct different firms: ${ls(xa)} / ${ls(xb)}.`);
-    } else if (both("ForeignParty")) {
-      const ca = lab[a].country as string | null, cb = lab[b].country as string | null;
-      if (ca && cb && ca !== cb) out.push(`Different countries: ${ca} / ${cb}.`);
-    }
-    if (an === bn) out.push("Same name, different entries: they could be namesakes.");
-  } else {
-    const t = g.type;
-    if (t === "DIRECTS" || t === "OWNS") {
-      out.push(`No register row says ${an} ${t === "DIRECTS" ? "directs" : "owns part of"} ${bn}.`);
-      if (la.includes("Person")) {
-        const n = Number(one(exec, "MATCH (p:Person) WHERE p.label = $n AND p.id <> $k RETURN count(p) AS n", { n: an, k: a }).n ?? 0);
-        if (n) out.push(`${n} other ${n === 1 ? "person" : "people"} in the copy ${n === 1 ? "is" : "are"} also called ${an}: a namesake is possible.`);
-        const xa = setOf(exec, "MATCH ({id: $k})-[:DIRECTS]->(:Taxpayer)-[:LOCATED_AT]->(x) RETURN x.label AS x", a);
-        const xb = setOf(exec, "MATCH ({id: $k})-[:LOCATED_AT]->(x) RETURN x.label AS x", b);
-        if (xa.length && xb.length && disjoint(xa, xb)) out.push(`${an}'s firms are at other addresses than ${bn} (${ls(xa)} / ${ls(xb)}).`);
-      }
-      if (la.includes("ForeignParty")) {
-        out.push("Selling to a firm is also what an unrelated supplier does" + (lab[a].country ? `; ${an} is abroad (${lab[a].country}).` : "."));
-      }
-    } else if (t === "HOLDS") {
-      const h = setOf(exec, "MATCH (x)-[:HOLDS]->({id: $k}) RETURN x.label AS x", b);
-      if (h.length) out.push(`The bank's registry lists ${ls(h)} as the holder of ${b}.`);
-    } else if (t === "LOCATED_AT") {
-      const h = setOf(exec, "MATCH ({id: $k})-[:LOCATED_AT]->(x) RETURN x.label AS x", a);
-      if (h.length) out.push(`${an} is registered at ${ls(h)}.`);
-    }
-  }
-  return out.length ? out : ["Nothing in the copy argues against it; the records only hint at it."];
+/** [file name, line]: each file in review/why-not/ run on the case copy (shipped in checks.json guess.whyNot;
+ *  tracelink/review.py why_not_lines runs the same files). A row is a line. */
+export function whyNotLines(exec: Exec, conf: WhyNotConf, g: GuessLike): [string, string][] {
+  const p = { kind: g.kind, type: g.kind === "link" ? g.type : null, a: g.a, b: g.b, an: g.aName || g.a, bn: g.bName || g.b };
+  return conf.files.flatMap(([n, q]) => rows(exec, q, p).map((r) => r.line).filter((x): x is string => !!x).map((x): [string, string] => [n, x]));
+}
+
+/** Plain lines saying what in the case copy argues against guess g, or one line saying nothing does. */
+export function whyNot(exec: Exec, conf: WhyNotConf, g: GuessLike): string[] {
+  const out = whyNotLines(exec, conf, g).map(([, x]) => x);
+  return out.length ? out : [conf.nothing];
+}
+
+/** Each guess with whyNot and whyNotFrom (the files its lines came from), and {file: query} for those files. */
+export function whyNotShown<G extends GuessLike>(exec: Exec, conf: WhyNotConf, gs: G[]) {
+  const used = new Set<string>();
+  const out = gs.map((g) => {
+    const got = whyNotLines(exec, conf, g);
+    const whyNotFrom = [...new Set(got.map(([n]) => n))];
+    whyNotFrom.forEach((n) => used.add(n));
+    return { ...g, whyNot: got.length ? got.map(([, x]) => x) : [conf.nothing], whyNotFrom };
+  });
+  return { guesses: out, queries: Object.fromEntries(conf.files.filter(([n]) => used.has(n))) as Record<string, string> };
 }
 
 export interface RecordCard { kind: string; values: Record<string, string>; links?: { type: string; from: string; fromName: string | null; to: string; toName: string | null }[] }

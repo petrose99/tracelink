@@ -66,7 +66,7 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
         try { made.push(GS.propose(cx, part, checks.files, checks.guess, ref, checks.guess.script.by, step, scratch, ruledOut)); }
         catch (e) { if (e instanceof GS.Refused) refused.push(e.message); else throw e; }
       }
-      const listed = GS.listing(cx).map((g) => ({ ...g, whyNot: RV.whyNot(cx, g), records: Object.keys(RV.cards(cx, g.refs)) }));
+      const listed = GS.listing(cx).map((g) => ({ ...g, whyNot: RV.whyNot(cx, checks.guess.whyNot, g), records: Object.keys(RV.cards(cx, g.refs)) }));
       const hitsAfter = X.runChecks(cx, checks.files).filter((h) => h.members.includes(ref));
       cdb.free();
       out.push({ status: 200, body: { made: listed, refused, hitsAfter } });

@@ -200,11 +200,11 @@ class World:
 
         def look(db):
             gs = Guess.listing(db)
-            for g in gs:
-                g["whyNot"] = Review.why_not(db, g)
-            return gs, Review.cards(db, [r for g in gs for r in g["refs"]])
-        gs, recs = self.copies.run(ref, look) if st["state"] != "none" else ([], {})
+            qs = Review.why_not_shown(db, gs)
+            return gs, Review.cards(db, [r for g in gs for r in g["refs"]]), qs
+        gs, recs, qs = self.copies.run(ref, look) if st["state"] != "none" else ([], {}, {})
         return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "records": recs, "agent": A.describe(),
+                     "whyNotQueries": qs,
                      "ledger": {"file": "cases/ledger.jsonl", "decisions": len(self.ledger.entries())}}
 
     def decide(self, ref, body):

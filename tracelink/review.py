@@ -95,79 +95,42 @@ def cards(db, refs):
 
 # ---------- why not: what in the copy argues against a guess ----------
 
-def _one(db, q, p):
-    r = _rows(db, q, p)
-    return r[0] if r else {}
+WHY_NOT = pathlib.Path(__file__).resolve().parent.parent / "review" / "why-not"   # one .cypher file per reason
+NOTHING = "Nothing in the copy argues against it; the records only hint at it."
 
 
-def _set(db, q, key):
-    return sorted({str(r["x"]) for r in _rows(db, q, {"k": key}) if r["x"] is not None})
+def why_not_files():
+    """The reasons, in the order the officer reads them: [(name, query)], same list as the browser gets."""
+    return [(f.stem, cypher_text(f)) for f in sorted(WHY_NOT.glob("*.cypher"))]
 
 
-def _ls(xs):
-    return ", ".join(xs)
+def why_not_params(g):
+    return {"kind": g["kind"], "type": g.get("type") if g["kind"] == "link" else None, "a": g["a"], "b": g["b"],
+            "an": g.get("aName") or g["a"], "bn": g.get("bName") or g["b"]}
+
+
+def why_not_lines(db, g):
+    """[(file name, line)]: each file in review/why-not/ run on the case copy (step 4zt part 4); a row is a line.
+    Reads only. The browser runs the same files (web/src/relate/review.ts)."""
+    p = why_not_params(g)
+    return [(n, r["line"]) for n, q in why_not_files() for r in _rows(db, q, p) if r.get("line")]
 
 
 def why_not(db, g):
-    """Plain lines saying what in the case copy argues against guess g. Reads only. Same wording as the browser's."""
-    a, b, an, bn = g["a"], g["b"], g.get("aName") or g["a"], g.get("bName") or g["b"]
-    lab = {k: _one(db, "MATCH (n {id: $k}) RETURN labels(n) AS l, n.label AS name, n.sector AS sector, "
-                       "n.country AS country", {"k": k}) for k in (a, b)}
-    la, lb = set(lab[a].get("l") or []), set(lab[b].get("l") or [])
-    out = []
-    if g["kind"] == "same":
-        if "Taxpayer" in la & lb:
-            ra = _one(db, "MATCH (n {id: $k})-[:FILED]->(r) RETURN count(r) AS n", {"k": a}).get("n", 0)
-            rb = _one(db, "MATCH (n {id: $k})-[:FILED]->(r) RETURN count(r) AS n", {"k": b}).get("n", 0)
-            out.append(f"Each has its own tax number ({a}, {b})" +
-                       (f" and files its own returns ({ra} and {rb} in the copy)." if ra and rb else "."))
-            for rel, what in (("LOCATED_AT", "Registered at different addresses"), ("HOLDS", "Different bank accounts")):
-                q = f"MATCH (n {{id: $k}})-[:{rel}]->(x) RETURN coalesce(x.label, x.id) AS x"
-                xa, xb = _set(db, q, a), _set(db, q, b)
-                if xa and xb and not set(xa) & set(xb):
-                    out.append(f"{what}: {_ls(xa)} / {_ls(xb)}.")
-            sa, sb = lab[a].get("sector"), lab[b].get("sector")
-            if sa and sb and sa != sb:
-                out.append(f"Different trades on the register: {sa} / {sb}.")
-        elif "Person" in la & lb:
-            out.append(f"The register keeps them as two people ({a}, {b}).")
-            q = "MATCH (n {id: $k})-[:DIRECTS]->(t) RETURN t.label AS x"
-            xa, xb = _set(db, q, a), _set(db, q, b)
-            if xa and xb and not set(xa) & set(xb):
-                out.append(f"They direct different firms: {_ls(xa)} / {_ls(xb)}.")
-        elif "ForeignParty" in la & lb:
-            ca, cb = lab[a].get("country"), lab[b].get("country")
-            if ca and cb and ca != cb:
-                out.append(f"Different countries: {ca} / {cb}.")
-        if an == bn:
-            out.append("Same name, different entries: they could be namesakes.")
-    else:
-        t = g.get("type")
-        if t in ("DIRECTS", "OWNS"):
-            out.append(f"No register row says {an} {'directs' if t == 'DIRECTS' else 'owns part of'} {bn}.")
-            if "Person" in la:
-                n = _one(db, "MATCH (p:Person) WHERE p.label = $n AND p.id <> $k RETURN count(p) AS n",
-                         {"n": an, "k": a}).get("n", 0)
-                if n:
-                    out.append(f"{n} other {'person' if n == 1 else 'people'} in the copy {'is' if n == 1 else 'are'} "
-                               f"also called {an}: a namesake is possible.")
-                q = "MATCH ({id: $k})-[:DIRECTS]->(:Taxpayer)-[:LOCATED_AT]->(x) RETURN x.label AS x"
-                xa = _set(db, q, a)
-                xb = _set(db, "MATCH ({id: $k})-[:LOCATED_AT]->(x) RETURN x.label AS x", b)
-                if xa and xb and not set(xa) & set(xb):
-                    out.append(f"{an}'s firms are at other addresses than {bn} ({_ls(xa)} / {_ls(xb)}).")
-            if "ForeignParty" in la:
-                out.append(f"Selling to a firm is also what an unrelated supplier does"
-                           + (f"; {an} is abroad ({lab[a]['country']})." if lab[a].get("country") else "."))
-        elif t == "HOLDS":
-            h = _set(db, "MATCH (x)-[:HOLDS]->({id: $k}) RETURN x.label AS x", b)
-            if h:
-                out.append(f"The bank's registry lists {_ls(h)} as the holder of {b}.")
-        elif t == "LOCATED_AT":
-            h = _set(db, "MATCH ({id: $k})-[:LOCATED_AT]->(x) RETURN x.label AS x", a)
-            if h:
-                out.append(f"{an} is registered at {_ls(h)}.")
-    return out or ["Nothing in the copy argues against it; the records only hint at it."]
+    """Plain lines saying what in the case copy argues against guess g, or one line saying nothing does."""
+    return [x for _, x in why_not_lines(db, g)] or [NOTHING]
+
+
+def why_not_shown(db, gs):
+    """Fill each guess's whyNot and whyNotFrom (the files its lines came from) and return {file: query} for those
+    files, for "Show the Cypher" on the case page."""
+    used = set()
+    for g in gs:
+        got = why_not_lines(db, g)
+        g["whyNot"] = [x for _, x in got] or [NOTHING]
+        g["whyNotFrom"] = list(dict.fromkeys(n for n, _ in got))
+        used.update(g["whyNotFrom"])
+    return {n: q for n, q in why_not_files() if n in used}
 
 
 # ---------- the ledger ----------

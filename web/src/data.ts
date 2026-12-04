@@ -845,8 +845,8 @@ export interface GuessFinding { check: string; title: string; members: string[];
 export interface CaseGuess {
   guessId: string; kind: "link" | "same"; type: string | null; a: string; b: string; aName: string | null; bName: string | null;
   refs: string[]; reason: string; by: string; at: string; status: string; says: string;
-  /** What in the copy argues against it (tracelink/review.py why_not). */
-  whyNot?: string[];
+  /** What in the copy argues against it (review/why-not/*.cypher), and the files those lines came from. */
+  whyNot?: string[]; whyNotFrom?: string[];
   decisionReason?: string; decidedBy?: string; decidedAt?: string;
   whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
 }
@@ -863,6 +863,8 @@ export interface LedgerEntry {
 }
 export interface CaseGuesses { ref: string; copy: "none" | "open" | "sealed"; guesses: CaseGuess[]; inBrowser?: boolean;
   records?: Record<string, GuessRecord>; ledger?: { file: string; decisions: number };
+  /** The why-not files these guesses' lines came from: {file name: query}. */
+  whyNotQueries?: Record<string, string>;
   agent?: { live: boolean; model: string | null }; run?: GuessRun; decided?: LedgerEntry; ruling?: string | null }
 export type GuessResult = { ok: true; data: CaseGuesses } | { ok: false; message: string };
 

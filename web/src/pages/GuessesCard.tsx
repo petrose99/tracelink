@@ -63,8 +63,31 @@ function RecordCard({ id, rec, onOpen }: { id: string; rec: GuessRecord | undefi
 const ruled = (g: CaseGuess) => g.kind === "same" ? `${g.a} is not ${g.b}`
   : `${g.a} ${({ DIRECTS: "does not direct", OWNS: "does not own part of", HOLDS: "does not hold", LOCATED_AT: "is not at" } as Record<string, string>)[g.type ?? ""] ?? "is not linked to"} ${g.b}`;
 
+/** "Show the Cypher" for the why-not lines: each line comes from one file in review/why-not/, run on the case copy. */
+function WhyNotCypher({ from, queries }: { from: string[]; queries: Record<string, string> }) {
+  if (!from.length) return null;
+  return (
+    <details className="hit-more">
+      <summary>Show the Cypher</summary>
+      <div className="stack-sm">
+        <p className="small">
+          Each line above is one query in Tracelink's review/why-not folder, run on this case's copy with the guess's two
+          records as $a and $b. A query that returns no row adds no line.
+        </p>
+        {from.map((n) => (
+          <div key={n} className="stack-sm">
+            <p className="small"><code>review/why-not/{n}.cypher</code></p>
+            <pre className="rel-cypher-code" tabIndex={0} aria-label={`Cypher of review/why-not/${n}.cypher`}>{queries[n]}</pre>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 /** The officer's part: what argues against the guess, the records to open, and accept or reject with a reason. */
-function Decide({ firm, g, records, open, onDone }: { firm: string; g: CaseGuess; records: Record<string, GuessRecord>; open: boolean;
+function Decide({ firm, g, records, queries, open, onDone }: { firm: string; g: CaseGuess; records: Record<string, GuessRecord>;
+  queries: Record<string, string>; open: boolean;
   onDone: (d: CaseGuesses) => void }) {
   const [seen, setSeen] = useState<string[]>([]);
   const [reason, setReason] = useState("");
@@ -96,6 +119,7 @@ function Decide({ firm, g, records, open, onDone }: { firm: string; g: CaseGuess
       <div className="guess-against">
         <p className="small"><strong>What argues against it</strong></p>
         <ul className="small">{(g.whyNot ?? []).map((w) => <li key={w}>{w}</li>)}</ul>
+        <WhyNotCypher from={(g.whyNotFrom ?? []).filter((n) => queries[n])} queries={queries} />
       </div>
       <div className="stack-sm">
         <p className="small"><strong>The records it rests on</strong>{!decided && open && <> (open each one before accepting: {g.refs.length - left} of {g.refs.length} opened)</>}</p>
@@ -212,7 +236,7 @@ export function GuessesCard({ firm }: { firm: string }) {
           )}
           <p className="small">Agent's reason: “{g.reason}”</p>
           <Findings g={g} />
-          <Decide firm={firm} g={g} records={d?.records ?? {}} open={d?.copy === "open"} onDone={(x) => setD((old) => ({ ...x, run: old?.run }))} />
+          <Decide firm={firm} g={g} records={d?.records ?? {}} queries={d?.whyNotQueries ?? {}} open={d?.copy === "open"} onDone={(x) => setD((old) => ({ ...x, run: old?.run }))} />
           <p className="note-line">
             {g.guessId}, suggested by {g.by}, {short(g.at)}. A guess, not a record: no check, search or brief uses it.
           </p>

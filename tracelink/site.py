@@ -70,7 +70,8 @@ def guess_conf():
             "links": {t: [sorted(a), sorted(b)] for t, (a, b) in GS.LINKS.items()}, "reasonMax": GS.REASON_MAX,
             "script": {"by": script["by"], "cases": script["cases"]},
             "whatIf": F.text(F.WHATIF), "whatIfWrite": F.SIDES.strip(),
-            "ruledOut": F.text(RV.RULED_OUT), "carry": F.text(RV.CARRY)}
+            "ruledOut": F.text(RV.RULED_OUT), "carry": F.text(RV.CARRY),
+            "whyNot": {"files": RV.why_not_files(), "nothing": RV.NOTHING}}
 
 
 def copy_queries():

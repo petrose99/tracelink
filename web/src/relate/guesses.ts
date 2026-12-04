@@ -22,7 +22,9 @@ export interface GuessConf {
   whatIfWrite: string;                                // checks/findings.py SIDES: both sides as Finding nodes
   ruledOut: string;                                   // review/ruled-out.cypher: has an officer ruled this guess out?
   carry: string;                                      // review/carry.cypher: rejections into the copy, as links
+  whyNot: WhyNotConf;                                 // review/why-not/*.cypher: what argues against a guess
 }
+export interface WhyNotConf { files: [string, string][]; nothing: string }
 export interface Finding { check: string; title: string; members: string[]; names: string[] }
 export interface WhatIf { added: Finding[]; gone: Finding[]; caseFirm: { before: number; after: number }; ms: number }
 export interface Guess {

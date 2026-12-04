@@ -269,6 +269,10 @@ for (const width of [1440, 390]) {
       // agent's same guess is then refused by Tracelink with that reason.
       if (name === "NV-T-047") {
         const art = page.locator("section[aria-labelledby='guess-h'] article.guess").first();
+        // 4zt part 4: the why-not lines come from review/why-not/*.cypher; "Show the Cypher" under them shows the files.
+        const wn = art.locator(".guess-against details.hit-more");
+        if (await wn.count()) { await wn.first().locator("summary").click(); info.whyNotCypher = await wn.first().locator("pre").first().textContent(); }
+        if (!info.whyNotCypher?.includes("MATCH")) errs.push("why not: no Cypher shown under the lines");
         if (await art.locator("form.guess-decide").count()) {
           const accept = art.getByRole("button", { name: "Accept", exact: true });
           for (const s of await art.locator("details.guess-rec > summary").all()) await s.click();

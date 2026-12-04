@@ -118,9 +118,11 @@ const scratch = () => {
 function guessList(r: Ready, ref: string, run?: Record<string, unknown>): X.Answer {
   const c = r.copies.get(ref);
   const state = !c ? "none" : c.seal ? "sealed" : "open";
-  const guesses = c ? GS.listing(copyExec(c)).map((g) => ({ ...g, whyNot: RV.whyNot(copyExec(c), g) })) : [];
+  const wn = r.guessConf?.whyNot ?? { files: [], nothing: "" };
+  const shown = c ? RV.whyNotShown(copyExec(c), wn, GS.listing(copyExec(c))) : { guesses: [], queries: {} };
+  const guesses = shown.guesses;
   const records = c ? RV.cards(copyExec(c), guesses.flatMap((g) => g.refs)) : {};
-  return [200, { ref, copy: state, guesses, records, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+  return [200, { ref, copy: state, guesses, records, whyNotQueries: shown.queries, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
 }
 
 const ruledOut = (exec: X.Exec, conf: GS.GuessConf): GS.RuledOut => (kind, type, a, b) => {
