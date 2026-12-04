@@ -188,7 +188,7 @@ export type BriefDropped = Partial<BriefFinding & BriefAsk> & { refs: string[]; 
   isSummary?: boolean; verdictWord?: boolean };
 /** How many lines (claims) and facts (amounts, dates, payer → payee, register links, counts) were checked against the
  * records each line cites (agent/facts.py), and how many lines were kept. */
-export interface BriefChecked { claims: number; facts: number; kept: number }
+export interface BriefChecked { claims: number; facts: number; kept: number; query?: string }
 /** A made-up claim citing real records with the wrong amount, removed by the same fact check: for "Check the brief's
  * sources" only, never part of the brief. */
 export interface BriefDemo { text: string; refs: string[]; section: BriefSection; reason: string }

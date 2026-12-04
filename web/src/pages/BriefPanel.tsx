@@ -415,6 +415,19 @@ function FactCheck({ b }: { b: Brief }) {
         {c ? <>{c.kept === c.claims ? <>All {c.claims} kept: </> : <>{c.kept} kept, {c.claims - c.kept} removed: </>}
           every record they cite is in the store, and every amount, date, payment and register link they state matches those records ({c.facts} fact{c.facts === 1 ? "" : "s"} checked).</> : null}
       </p>
+      {c?.query && (
+        <details className="hit-more">
+          <summary>Show the Cypher</summary>
+          <div className="stack-sm">
+            <p className="small">
+              For each line, Relate lists every amount the records it cites show: each record's own amounts, and the
+              totals of its payments, customs values, invoices and unpaid tax. An amount the line states must be within
+              1% of one of these.
+            </p>
+            <pre className="rel-cypher-code" tabIndex={0} aria-label="Cypher: the amounts a line's records show">{c.query}</pre>
+          </div>
+        </details>
+      )}
       {gone.length > 0 && (
         <ul className="brief-checked">
           {gone.map((d, i) => (

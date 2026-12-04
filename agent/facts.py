@@ -19,12 +19,19 @@ An amount matches when it is within 1% (rounding) of a value the cited records g
 unit value or unpaid tax; the total of the cited payments (all, by payer and payee, into or out of one party, and what
 stayed); the total customs value, invoices or unpaid tax; the gap between payments and customs value; or the checks'
 money floor. A date matches when a cited record carries it (a return's period counts by its first and last day).
+
+The amounts come from Relate: agent/facts.cypher, run on the line's cited ids (step 4zt part 5). Python keeps reading
+numbers and dates out of the line's words, the 1% match, the office's peer prices (JSON in a Setting) and the wording.
 """
 
 import datetime as dt
 import json
+import pathlib
 import re
 
+from checks.findings import text as cypher_text
+
+FACTS = pathlib.Path(__file__).with_name("facts.cypher")   # the amounts the cited records give
 TOL = 0.01                  # amounts within 1% count as the same (the agent rounds)
 DATE_KEYS = ("valueDate", "dateRegistered", "issueDate", "filedAt", "regDate", "validFrom")
 
@@ -71,81 +78,38 @@ def num(v):
         return None
 
 
+def amounts(g, ids, floor=None):
+    """{amount: what it is}: every amount the cited records give, from agent/facts.cypher run on Relate (step 4zt
+    part 5), first mention first. Python only reads the office's peer prices (kept as JSON in a Setting) and drops
+    repeats and amounts that are not above zero."""
+    vals = {}
+    for r in g.rows(cypher_text(FACTS), {"ids": list(ids), "floor": floor}):
+        v, what = r["value"], r["what"]
+        if r.get("peer"):         # a peer price the office worked out, kept in the case copy (Ask, 4zp)
+            try:
+                kept = json.loads(r["peer"])
+            except ValueError:
+                kept = {}
+            v, what = num(kept.get("median")), f"the office's median value per unit for HS {kept.get('hs')} is"
+        if v is not None and v > 0:
+            vals.setdefault(round(v, 2), what)
+    return vals
+
+
 class Records:
     """The cards of one line's cited records, and every amount and date they give."""
 
-    def __init__(self, cards, refs, floor=None):
+    def __init__(self, g, cards, refs, floor=None):
         self.cards = {r: cards[r] for r in refs if r in cards}
         self.kinds = {r: c["kind"] for r, c in self.cards.items()}
         self.pays = [c for c in self.cards.values() if c["kind"] == "Payment" and c.get("link")]
         self.rows = [c for c in self.cards.values() if c["kind"] == "Register row" and c.get("link")]
-        self.amounts = self._amounts(floor)
+        self.amounts = amounts(g, refs, floor)
         self.dates = {str(c["values"][k])[:10] for c in self.cards.values() for k in DATE_KEYS if c["values"].get(k)}
         self.dates |= {d for c in self.cards.values() for d in period_ends(c["values"].get("period"))}
 
     def by(self, kind, key):
         return [v for c in self.cards.values() if c["kind"] == kind and (v := num(c["values"].get(key))) is not None]
-
-    def _amounts(self, floor):
-        pay = [(c["link"]["from"], c["link"]["to"], num(c["values"].get("amount")) or 0) for c in self.pays]
-        decl = self.by("Declaration", "customsValue")
-        inv = self.by("Invoice", "amount")
-        led = [c["values"] for c in self.cards.values() if c["kind"] == "LedgerEntry"]
-        unpaid = [(num(v.get("assessed")) or 0) - (num(v.get("paid")) or 0) for v in led]
-        vals = {}       # value -> what it is, for the reason when a claim misses
-
-        def add(v, what):
-            if v is not None and v > 0:
-                vals.setdefault(round(v, 2), what)
-        n = len(pay)
-        if pay:
-            add(sum(a for *_, a in pay), "one cited payment of" if n == 1 else f"the {n} cited payments total")
-        if decl:
-            add(sum(decl), "the cited customs value is" if len(decl) == 1 else
-                f"the {len(decl)} cited customs declarations total")
-        if unpaid and sum(unpaid) > 0:
-            add(sum(unpaid), "the cited tax account shows unpaid")
-        if inv:
-            add(sum(inv), "the cited invoice is for" if len(inv) == 1 else f"the {len(inv)} cited invoices total")
-        for _, _, a in pay:
-            add(a, "a cited payment of")
-        for v in decl + self.by("Declaration", "unitValue") + inv + unpaid:
-            add(v, "a cited record shows")
-        for v in led:
-            add(num(v.get("assessed")), "a cited tax account entry assesses")
-            add(num(v.get("paid")), "a cited tax account entry shows paid")
-        if len(led) > 1:
-            add(sum(num(v.get("assessed")) or 0 for v in led), f"the {len(led)} cited tax account entries assess")
-            add(sum(num(v.get("paid")) or 0 for v in led), f"the {len(led)} cited tax account entries show paid")
-        for c in self.cards.values():      # amounts a return reports (a payee's amount) or a cited register row holds
-            for v in c.get("reported") or []:
-                add(num(v), "the cited return reports")
-            if c["kind"] == "Register row":
-                add(num(c["values"].get("amount")), "a cited register row shows")
-        pairs, into, out = {}, {}, {}
-        for f, t, a in pay:
-            pairs[(f, t)] = pairs.get((f, t), 0) + a
-            pairs[frozenset((f, t))] = pairs.get(frozenset((f, t)), 0) + a
-            into[t] = into.get(t, 0) + a
-            out[f] = out.get(f, 0) + a
-        for v in list(pairs.values()) + list(into.values()) + list(out.values()):
-            add(v, "cited payments total")
-        for p in set(into) & set(out):
-            add(abs(into[p] - out[p]), "the cited payments leave a difference of")
-        if pay and decl:
-            add(abs(sum(a for *_, a in pay) - sum(decl)), "payments and customs value differ by")
-        units = self.by("Declaration", "units")
-        if decl and len(units) == len(decl) and sum(units) > 0:
-            add(sum(decl) / sum(units), "the cited customs entries' value per unit is")
-        for c in self.cards.values():      # a peer price the office worked out, kept in the case copy (Ask, 4zp)
-            if c["kind"] == "Setting" and str(c["values"].get("key") or "").startswith("peer-price:"):
-                try:
-                    kept = json.loads(c["values"].get("value") or "{}")
-                except ValueError:
-                    kept = {}
-                add(num(kept.get("median")), f"the office's median value per unit for HS {kept.get('hs')} is")
-        add(num(floor), "the checks' money floor is")
-        return vals
 
     def headline(self):
         """What the records show, for a missed amount: the first total or single value found."""
@@ -228,11 +192,6 @@ def check_lines(g, lines, floor=None):
     (results, n_facts): results[i] is None when line i's facts all match, else the first reason it fails."""
     refs = list(dict.fromkeys(r for x in lines for r in within(x.get("refs") or [])))
     cards = g.cards(refs) if refs else {}
-    rets = [i for i, c in cards.items() if c["kind"].endswith("Return")]
-    if rets:    # a return's own amounts sit on its links: the payees it reports (REPORTS_PAYEE.amount)
-        for r in g.rows("UNWIND $ids AS i MATCH (t:Return {id: i})-[x]->() WHERE x.amount IS NOT NULL "
-                        "RETURN i AS id, x.amount AS amount", {"ids": rets}):
-            cards[r["id"]] = {**cards[r["id"]], "reported": [*cards[r["id"]].get("reported", []), r["amount"]]}
     names = {}
     for c in cards.values():
         if c.get("link"):
@@ -241,7 +200,7 @@ def check_lines(g, lines, floor=None):
     name_of = lambda x: f"{names[x]} ({x})" if names.get(x) else x  # noqa: E731
     results, n = [], 0
     for x in lines:
-        recs = Records(cards, within(x.get("refs") or []), floor)
+        recs = Records(g, cards, within(x.get("refs") or []), floor)
         fs = [f for f in x.get("facts") or [] if isinstance(f, dict)]
         said = {round(num(f.get("xts", f.get("value"))) or 0) for f in fs if str(f.get("kind")).lower() == "amount"}
         fs += [f for f in text_facts(x.get("text") or x.get("question") or "")
@@ -256,13 +215,8 @@ def demonstration(g, lines, floor=None):
     officer sees a wrong fact removed. Never part of the brief. None when no line cites a record with an amount."""
     refs = list(dict.fromkeys(r for x in lines for r in within(x.get("refs") or [])))
     cards = g.cards(refs) if refs else {}
-    rets = [i for i, c in cards.items() if c["kind"].endswith("Return")]
-    if rets:    # a return's own amounts sit on its links: the payees it reports (REPORTS_PAYEE.amount)
-        for r in g.rows("UNWIND $ids AS i MATCH (t:Return {id: i})-[x]->() WHERE x.amount IS NOT NULL "
-                        "RETURN i AS id, x.amount AS amount", {"ids": rets}):
-            cards[r["id"]] = {**cards[r["id"]], "reported": [*cards[r["id"]].get("reported", []), r["amount"]]}
     for x in lines:
-        recs = Records(cards, within(x.get("refs") or []), floor)
+        recs = Records(g, cards, within(x.get("refs") or []), floor)
         money = [r for r in x.get("refs") or [] if cards.get(r, {}).get("kind") in ("Payment", "Declaration",
                                                                                      "Invoice", "LedgerEntry")]
         if money and recs.amounts:

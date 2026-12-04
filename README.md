@@ -522,6 +522,7 @@ Try it: open NV-T-047 and press "Test the explanations".
 - The checks' findings as `Finding` nodes linked to their firms and records; `checks/worklist.cypher` groups them into cases and sets the queue order. `checks/recheck.cypher` compares a sealed case file's result with the checks run again.
 - An officer's rejection as a link between the two records (`NOT_SAME`, `NOT_LINKED`) in one review file, `cases/review.rl`, carried into each case copy; `review/ruled-out.cypher` is the rule that stops the agent proposing it again.
 - What argues against a guess as one Cypher file per reason in `review/why-not/`, run on the case copy by the server and the browser; "Show the Cypher" under the lines shows the files they came from.
+- The amounts a brief line's cited records show (payments, customs values, invoices, unpaid tax, their totals) from one query, `agent/facts.cypher`; a stated amount must match one of them. "Show the Cypher" under the claims count shows it.
 - A full-text index with fuzzy and prefix terms (`db.index.fulltext.queryNodes`) for names as each source writes them.
 - Relate's MCP server (`relate serve --mcp`) next to Tracelink's own.
 - Relate's WebAssembly build: the no-install demo runs the same checks, search and Cypher box in the browser.

@@ -22,7 +22,8 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent.graph import TOOLS, Graph, call  # noqa: E402
-from agent.facts import check_lines, demonstration  # noqa: E402
+from agent.facts import FACTS, check_lines, demonstration  # noqa: E402
+from checks.findings import text as cypher_text  # noqa: E402
 from agent.request import parts  # noqa: E402
 from agent import runtime as R  # noqa: E402
 from agent import style as S  # noqa: E402
@@ -207,7 +208,8 @@ def verify(g, out, allowed=None):
             dropped.append({**line, "section": k, "unknownRefs": [], "wrongFact": True, "reason": w})
         else:
             res[k].append(line)
-    checked = {"claims": n_claims, "facts": n_facts, "kept": sum(len(v) for v in res.values())}
+    checked = {"claims": n_claims, "facts": n_facts, "kept": sum(len(v) for v in res.values()),
+               "query": cypher_text(FACTS)}       # the amounts the records give, from Relate (4zt part 5)
     return {**out, **res, "dropped": dropped, "checked": checked,
             "demo": demonstration(g, res["findings"], floor)}
 

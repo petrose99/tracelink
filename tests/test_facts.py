@@ -180,3 +180,142 @@ def test_live_brief_drops_wrong_facts(g, monkeypatch):
                        "says Elm Minerals (NV-T-047) paid FP-junoadvisory; the cited payments go from Elm Minerals "
                        "to Zephyr Pharma"]
     assert "facts" in B.SYSTEM and '"kind": "paid"' in B.SYSTEM
+
+
+# ---------- step 4zt part 5: the amounts come from agent/facts.cypher on Relate ----------
+
+def _old_amounts(cards, floor):
+    """The Python rule before 4zt part 5 (Records._amounts), frozen to show the Cypher file gives the same amounts."""
+    import json as _json
+    num = F.num
+    pays = [c for c in cards.values() if c["kind"] == "Payment" and c.get("link")]
+    by = lambda kind, key: [v for c in cards.values() if c["kind"] == kind  # noqa: E731
+                            and (v := num(c["values"].get(key))) is not None]
+    pay = [(c["link"]["from"], c["link"]["to"], num(c["values"].get("amount")) or 0) for c in pays]
+    decl, inv = by("Declaration", "customsValue"), by("Invoice", "amount")
+    led = [c["values"] for c in cards.values() if c["kind"] == "LedgerEntry"]
+    unpaid = [(num(v.get("assessed")) or 0) - (num(v.get("paid")) or 0) for v in led]
+    vals = {}
+
+    def add(v, what):
+        if v is not None and v > 0:
+            vals.setdefault(round(v, 2), what)
+    n = len(pay)
+    if pay:
+        add(sum(a for *_, a in pay), "one cited payment of" if n == 1 else f"the {n} cited payments total")
+    if decl:
+        add(sum(decl), "the cited customs value is" if len(decl) == 1 else f"the {len(decl)} cited customs declarations total")
+    if unpaid and sum(unpaid) > 0:
+        add(sum(unpaid), "the cited tax account shows unpaid")
+    if inv:
+        add(sum(inv), "the cited invoice is for" if len(inv) == 1 else f"the {len(inv)} cited invoices total")
+    for _, _, a in pay:
+        add(a, "a cited payment of")
+    for v in decl + by("Declaration", "unitValue") + inv + unpaid:
+        add(v, "a cited record shows")
+    for v in led:
+        add(num(v.get("assessed")), "a cited tax account entry assesses")
+        add(num(v.get("paid")), "a cited tax account entry shows paid")
+    if len(led) > 1:
+        add(sum(num(v.get("assessed")) or 0 for v in led), f"the {len(led)} cited tax account entries assess")
+        add(sum(num(v.get("paid")) or 0 for v in led), f"the {len(led)} cited tax account entries show paid")
+    for c in cards.values():
+        for v in c.get("reported") or []:
+            add(num(v), "the cited return reports")
+        if c["kind"] == "Register row":
+            add(num(c["values"].get("amount")), "a cited register row shows")
+    pairs, into, out = {}, {}, {}
+    for f, t, a in pay:
+        pairs[(f, t)] = pairs.get((f, t), 0) + a
+        pairs[frozenset((f, t))] = pairs.get(frozenset((f, t)), 0) + a
+        into[t] = into.get(t, 0) + a
+        out[f] = out.get(f, 0) + a
+    for v in list(pairs.values()) + list(into.values()) + list(out.values()):
+        add(v, "cited payments total")
+    for p in set(into) & set(out):
+        add(abs(into[p] - out[p]), "the cited payments leave a difference of")
+    if pay and decl:
+        add(abs(sum(a for *_, a in pay) - sum(decl)), "payments and customs value differ by")
+    units = by("Declaration", "units")
+    if decl and len(units) == len(decl) and sum(units) > 0:
+        add(sum(decl) / sum(units), "the cited customs entries' value per unit is")
+    for c in cards.values():
+        if c["kind"] == "Setting" and str(c["values"].get("key") or "").startswith("peer-price:"):
+            try:
+                kept = _json.loads(c["values"].get("value") or "{}")
+            except ValueError:
+                kept = {}
+            add(num(kept.get("median")), f"the office's median value per unit for HS {kept.get('hs')} is")
+    add(num(floor), "the checks' money floor is")
+    return vals
+
+
+def _old_cards(g, refs):
+    cards = g.cards(refs) if refs else {}
+    rets = [i for i, c in cards.items() if c["kind"].endswith("Return")]
+    if rets:
+        for r in g.rows("UNWIND $ids AS i MATCH (t:Return {id: i})-[x]->() WHERE x.amount IS NOT NULL "
+                        "RETURN i AS id, x.amount AS amount", {"ids": rets}):
+            cards[r["id"]] = {**cards[r["id"]], "reported": [*cards[r["id"]].get("reported", []), r["amount"]]}
+    return {r: cards[r] for r in refs if r in cards}
+
+
+def _same(g, refs, floor):
+    old, new = _old_amounts(_old_cards(g, refs), floor), F.amounts(g, refs, floor)
+    assert set(old) == set(new), refs
+    assert old == new, refs     # each amount says what it is; the first one words a miss
+    assert list(old.items())[:1] == list(new.items())[:1], refs
+    return old
+
+
+def test_amounts_from_relate_match_the_old_rule_on_the_demo(g):
+    """Random cited sets of every kind (payments, customs entries and their source rows, invoices, tax account entries,
+    returns with reported payees, register rows), one to eight records each, plus none."""
+    import random
+    ids = lambda q: [r["i"] for r in g.rows(q)]  # noqa: E731
+    pool = (ids("MATCH (n:Payment) RETURN n.id AS i") + ids("MATCH (n:Declaration) RETURN n.id AS i")
+            + ids("MATCH (n:Invoice) RETURN n.id AS i") + ids("MATCH (n:LedgerEntry) RETURN n.id AS i")
+            + ids("MATCH (n:Return)-[x:REPORTS_PAYEE]->() RETURN n.id AS i")
+            + ids("MATCH (n:Return) RETURN n.id AS i LIMIT 20")
+            + ids("MATCH ()-[x]->() WHERE x.sourcePk IS NOT NULL RETURN DISTINCT x.sourcePk AS i LIMIT 200")
+            + ["NV-T-047", "nothing-here"])
+    rnd = random.Random(7)
+    floor = g.params["floor"]
+    _same(g, [], floor)
+    for _ in range(150):
+        refs = F.within(rnd.sample(pool, rnd.randint(1, 8)))
+        _same(g, refs, rnd.choice([floor, None]))
+    # payments that go back and forth between two firms, and the customs entries beside them
+    pays = ids("MATCH (n:Payment) RETURN n.id AS i")
+    for k in range(0, len(pays) - 6, 3):
+        _same(g, pays[k:k + 6] + ["CUS-00035"], floor)
+
+
+def test_amounts_from_relate_edge_cases():
+    """Unheld accounts, a payment with no amount, register rows, an office peer price kept as JSON, broken JSON."""
+    import relate
+    db = relate.connect(":memory:")
+    db.execute("""CREATE (a:BankAccount {id: 'A1'}), (b:BankAccount {id: 'A2'}), (c:BankAccount {id: 'A3'}),
+        (f:Taxpayer {id: 'T1', label: 'One'})-[:HOLDS]->(a), (h:Taxpayer {id: 'T2', label: 'Two'})-[:HOLDS]->(b),
+        (p1:Payment {id: 'P1', amount: 100.0, valueDate: '2025-01-01'})-[:PAID_FROM]->(a), (p1)-[:PAID_TO]->(b),
+        (p2:Payment {id: 'P2', amount: 40.5})-[:PAID_FROM]->(b), (p2)-[:PAID_TO]->(a),
+        (p3:Payment {id: 'P3', amount: 7.25})-[:PAID_FROM]->(c), (p3)-[:PAID_TO]->(a),
+        (p4:Payment {id: 'P4'})-[:PAID_FROM]->(a), (p4)-[:PAID_TO]->(c),
+        (p5:Payment {id: 'P5', amount: 9.0})-[:PAID_FROM]->(a),
+        (d:Declaration {id: 'D1', customsValue: 300.0, unitValue: 3.0, units: 100}),
+        (e:Declaration {id: 'D2', customsValue: 50.0}),
+        (l1:LedgerEntry {id: 'L1', assessed: 80.0, paid: 20.0}), (l2:LedgerEntry {id: 'L2', assessed: 10.0}),
+        (s:Setting {id: 'S1', key: 'peer-price:8471', value: '{"hs": "8471", "median": 12.5}'}),
+        (s2:Setting {id: 'S2', key: 'peer-price:x', value: 'not json'}),
+        (f)-[:OWNS {sourcePk: 'reg:1', amount: 55.0, sharePct: 60}]->(h),
+        (:GraphMeta {windowFrom: '2025-01-01', windowTo: '2025-12-31', floor: 50000})""")
+    from agent.graph import Graph as G
+    g = G.on(db)
+    every = ["P1", "P2", "P3", "P4", "P5", "D1", "D2", "L1", "L2", "S1", "S2", "reg:1"]
+    import itertools
+    for n in (1, 2, 3):
+        for refs in itertools.combinations(every, n):
+            _same(g, list(refs), 500)
+    got = _same(g, every, None)
+    assert got[12.5].startswith("the office's median value per unit for HS 8471")
+    assert got[52.25] == "the cited payments leave a difference of"

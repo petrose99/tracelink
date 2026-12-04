@@ -205,6 +205,16 @@ for (const width of [1440, 390]) {
           || !chk.gone[0].includes("PAY-99999") || !chk.gone[1].includes("says "))
         errs.push(`sources: expected only the two demonstrations removed, got ${JSON.stringify(chk.gone)}`);
       if (!/claims? checked against the records/.test(chk.facts)) errs.push(`facts: no "claims checked" heading (${chk.facts})`);
+      // 4zt part 5: the amounts a line's records give come from agent/facts.cypher; "Show the Cypher" under the count.
+      const fq = page.locator(".brief-facts details.hit-more");
+      if (b.checked?.query) {
+        if (!(await fq.count())) errs.push("facts: no 'Show the Cypher' for the amounts query");
+        else {
+          if (!(await fq.first().evaluate((d) => d.open))) await fq.first().locator("summary").click();
+          info.factsCypher = /PAID_FROM/.test((await fq.first().locator("pre").textContent()) ?? "");
+          if (!info.factsCypher) errs.push("facts: the amounts query is not shown");
+        }
+      } else if (b.mode !== "offline") errs.push("facts: the brief carries no amounts query");
       // 4zo: "How the agent worked" is closed at first, lists the steps this run took (the rest greyed), and picking a
       // step lights the records it read in the drawing (at 390: lists them). Left open for axe and the screenshot.
       const box = page.locator("details.agent-steps-box");
