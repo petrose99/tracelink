@@ -37,14 +37,30 @@ def fingerprint(db):
     for lab in ("Taxpayer", "Person", "ForeignParty", "ClearingAgent", "Address", "BankAccount", "Declaration",
                 "Invoice", "Payment", "Return", "LedgerEntry"):
         labels[lab] = _one(db, f"MATCH (n:{lab}) RETURN count(n) AS n")["n"]
-    recorded = _one(db, f"MATCH ()-[r]->() WHERE NOT type(r) IN {list(DERIVE)!r} RETURN count(r) AS n")["n"]
+    recorded = _one(db, f"MATCH ()-[r]->() WHERE NOT type(r) IN {list(DERIVE) + list(LINKAGE)!r} RETURN count(r) AS n")["n"]
     return {"labels": labels, "links": recorded}
 
 
-def expected(seed, firms):
-    """(fingerprint of the world the generator makes for this seed and size, its planted cases)."""
-    w = build(seed, None if firms == BASE_FIRMS else firms)
+# The linkage stage's links (world/linkage.py): scored by Splink at build time, not records, and not rebuilt here.
+LINKAGE = ("MAY_BE_SAME", "RESOLVES")
+
+
+def expected(seed, firms, registers=False):
+    """(fingerprint of the world the generator makes for this seed and size, its planted cases). With `registers`
+    the world also has the register mess (world/registers.py); the matches over it are not rebuilt (no Splink at
+    run time), only the records are compared."""
+    w = build(seed, None if firms == BASE_FIRMS else firms, registers=registers)
     return {"labels": {k: len(v) for k, v in w.nodes.items()}, "links": len(w.links)}, w.planted
+
+
+def expected_for(db, seed, have=None):
+    """expected() for the world in `db`: the generator stamps on GraphMeta the size it was asked for and whether the
+    register stage ran; older stores without the stamp are sized by their firm count."""
+    have = have or fingerprint(db)
+    meta = _one(db, "MATCH (g:GraphMeta) RETURN g.firms AS firms, g.registers AS registers")
+    if meta["firms"] is not None:
+        return expected(seed, meta["firms"], registers=bool(meta["registers"]))
+    return expected(seed, have["labels"]["Taxpayer"])
 
 
 def selfcheck(store, seed=7):
@@ -73,7 +89,7 @@ def selfcheck(store, seed=7):
     t0 = time.perf_counter()
     have = fingerprint(db)
     firms = have["labels"]["Taxpayer"]
-    want, planted = expected(seed, firms)
+    want, planted = expected_for(db, seed, have)
     same = have["labels"] == want["labels"] and have["links"] == want["links"]
     step({"step": "answer key", "ms": _ms(t0), "ok": same, "firms": firms,
           "records": sum(have["labels"].values()), "recordedLinks": have["links"]})

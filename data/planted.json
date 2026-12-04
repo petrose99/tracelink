@@ -159,5 +159,114 @@
    "role": "lookalike",
    "note": "paid 4% more than the customs value, same invoices"
   }
+ ],
+ "linkage": [
+  {
+   "kind": "hidden_pair",
+   "check": "R4",
+   "members": [
+    "NV-T-003",
+    "NV-T-069"
+   ],
+   "via": [
+    "NV-P-003",
+    "NV-P-065"
+   ]
+  },
+  {
+   "kind": "same_person",
+   "ids": [
+    "NV-P-003",
+    "NV-P-065"
+   ],
+   "note": "the same director entered twice; NV-T-003 and NV-T-069 trade, neither declares the other (R4 once matched)"
+  },
+  {
+   "kind": "same_person",
+   "ids": [
+    "NV-P-033",
+    "NV-P-066"
+   ],
+   "note": "the same director entered twice"
+  },
+  {
+   "kind": "same_person",
+   "ids": [
+    "NV-P-031",
+    "NV-P-067"
+   ],
+   "note": "the same director entered twice"
+  },
+  {
+   "kind": "same_person",
+   "ids": [
+    "NV-P-036",
+    "NV-P-068"
+   ],
+   "note": "director of a firm and its re-registration"
+  },
+  {
+   "kind": "hidden_pair",
+   "check": "R8",
+   "members": [
+    "NV-T-072",
+    "NV-T-073"
+   ],
+   "via": [
+    "NV-P-036",
+    "NV-P-068"
+   ]
+  },
+  {
+   "kind": "reregistered",
+   "ids": [
+    "NV-T-072",
+    "NV-T-073"
+   ],
+   "check": "R8",
+   "note": "stopped filing April 2025 with 60000 XTS unpaid; re-registered July 2025"
+  },
+  {
+   "kind": "unkeyed_payee",
+   "ids": [
+    "FP-northgatemetals",
+    "ACC-0087"
+   ]
+  },
+  {
+   "kind": "unkeyed_payee",
+   "ids": [
+    "FP-atlasholdingsltd",
+    "ACC-0088"
+   ]
+  },
+  {
+   "kind": "unkeyed_payee",
+   "ids": [
+    "FP-junoadvisory",
+    "ACC-0089"
+   ]
+  },
+  {
+   "kind": "unkeyed_payee",
+   "ids": [
+    "FP-bluewatersupplyco",
+    "ACC-0090"
+   ]
+  },
+  {
+   "kind": "namesake",
+   "ids": [
+    "NV-P-030",
+    "NV-P-069"
+   ]
+  },
+  {
+   "kind": "namesake",
+   "ids": [
+    "NV-P-034",
+    "NV-P-070"
+   ]
+  }
  ]
 }

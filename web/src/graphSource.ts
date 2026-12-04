@@ -33,7 +33,7 @@ export function localNeighbours(d: Drawing, key: string, onScreen: ReadonlySet<s
 }
 
 const KIND: [RegExp, DrawKind][] = [
-  [/taxpayer|firm|company|entity/i, "firm"], [/account/i, "account"], [/address|location/i, "address"],
+  [/taxpayer|firm|company/i, "firm"], [/account/i, "account"], [/address|location/i, "address"],
   [/person|director|owner/i, "person"], [/agent/i, "agent"], [/foreign/i, "foreign"],
 ];
 /** The drawing's kind for a graph label ("Taxpayer" → firm). Also colours the schema legend. */

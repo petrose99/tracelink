@@ -27,7 +27,7 @@ sys.path.insert(0, str(ROOT))
 from agent import brief as B  # noqa: E402
 from agent.facts import check_lines  # noqa: E402
 from agent.graph import Graph  # noqa: E402
-from tracelink.selfcheck import expected, fingerprint  # noqa: E402
+from tracelink.selfcheck import expected_for, fingerprint  # noqa: E402
 
 GROUPS = ("case", "lookalike", "ordinary")
 
@@ -35,7 +35,7 @@ GROUPS = ("case", "lookalike", "ordinary")
 def pick(g, seed, n_ordinary):
     """[(tin, group, check)] for the planted cases, the lookalikes and a seeded draw of ordinary firms."""
     have = fingerprint(g.db)
-    want, planted = expected(seed, have["labels"]["Taxpayer"])
+    want, planted = expected_for(g.db, seed, have)
     if want != have:
         raise SystemExit(f"the store is not the seed-{seed} world; pass the seed it was built with")
     firms = [(p["members"][0], "case" if p["role"] == "hit" else "lookalike", p["check"]) for p in planted]

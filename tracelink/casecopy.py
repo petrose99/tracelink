@@ -67,7 +67,10 @@ Q_STEP2_PARTIES = ("MATCH (x)-[:DIRECTS|OWNS|LOCATED_AT]-(o:Taxpayer) WHERE x.id
 Q_FAR_END = ("MATCH (p:Payment)-[:PAID_FROM|PAID_TO]->(a:BankAccount) WHERE p.id IN $ids "
              "OPTIONAL MATCH (h)-[:HOLDS]->(a) RETURN DISTINCT a.id AS a, h.id AS h")
 Q_NODES = "MATCH (n) WHERE n.id IN $ids RETURN labels(n) AS labels, properties(n) AS props"
-Q_META = "MATCH (n:GraphMeta) RETURN labels(n) AS labels, properties(n) AS props"
+# The settings that have no id: the checks' window and floor (GraphMeta) and the record-linkage run (LinkageRun: settings,
+# cutoff), so a copy knows how its match links were scored.
+Q_META = ("MATCH (n) WHERE n:GraphMeta OR n:LinkageRun RETURN labels(n) AS labels, properties(n) AS props "
+          "ORDER BY labels(n)[0]")
 Q_LINKS = ("MATCH (a)-[r]->(b) WHERE a.id IN $ids AND b.id IN $ids "
            "RETURN a.id AS s, labels(a) AS al, type(r) AS type, properties(r) AS props, b.id AS e, labels(b) AS bl")
 
@@ -108,7 +111,8 @@ def select(db, ref, hits):
 def extract(db, ref, hits, source):
     """The case copy as a load script (tracelink/dump.py's format), read from `db` (Relate or Bolt) with plain reads."""
     ids, firms, why = select(db, ref, hits)
-    nodes = rows(db, Q_NODES, {"ids": ids}) + rows(db, Q_META)
+    meta = rows(db, Q_META)
+    nodes = rows(db, Q_NODES, {"ids": ids}) + meta
     links = rows(db, Q_LINKS, {"ids": ids})
     note = {"case": ref, "source": source, "copiedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "firms": firms}
@@ -116,7 +120,7 @@ def extract(db, ref, hits, source):
              + ", copiedAt: " + checks.literal(note["copiedAt"]) + ", firms: ["
              + ", ".join(checks.literal(f) for f in firms) + "]})"]
     script = D.build(nodes, links, names=True, extra=extra)
-    return script, {**note, "why": why, "records": len(nodes) - 1, "links": len(links)}
+    return script, {**note, "why": why, "records": len(nodes) - len(meta), "links": len(links)}
 
 
 def load(db, script):

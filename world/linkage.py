@@ -287,8 +287,67 @@ def link(w, seed):
     out = []
     for kind in ("Person", "Taxpayer", "ForeignParty"):
         out += score(kind, recs[kind], seed)
+    entries = [{"kind": kind, "label": "BankAccount" if r["source"] == "bank" else kind, "id": r["unique_id"],
+                "written": r["written"]}
+               for kind in ("Person", "Taxpayer", "ForeignParty") for r in recs[kind]]
     return {"settings": SETTINGS_VERSION, "cutoff": CUTOFF, "floor": FLOOR, "seed": seed,
-            "records": {k: len(v) for k, v in recs.items()}, "pairs": out}
+            "records": {k: len(v) for k, v in recs.items()}, "pairs": out,
+            "entities": entities(entries, out, CUTOFF)}
+
+
+def entities(entries, pairs, cutoff):
+    """The entity layer: one entity per group of entries joined by pairs at or above the cutoff (a chain counts:
+    a~b and b~c make one entity), and one for every entry left alone, so every register entry has exactly one.
+    Records are not merged: an entity only points at the entries it resolves. Its id is 'ENT-' plus the smallest
+    entry id in it, so the same matches give the same ids; its name is that entry's name as written. For each entry, `weight` is its strongest match at or
+    above the cutoff inside the entity (None for an entity of one)."""
+    parent = {e["id"]: e["id"] for e in entries}
+
+    def root(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    best = {}
+    for m in pairs:
+        if m["weight"] < cutoff or m["a"] not in parent or m["b"] not in parent:
+            continue
+        ra, rb = root(m["a"]), root(m["b"])
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+        for x in (m["a"], m["b"]):
+            best[x] = max(best.get(x, m["weight"]), m["weight"])
+    groups = {}
+    for e in entries:
+        groups.setdefault(root(e["id"]), []).append(e)
+    out = []
+    for es in groups.values():
+        es = sorted(es, key=lambda e: e["id"])
+        out.append({"id": "ENT-" + es[0]["id"], "kind": es[0]["kind"], "size": len(es), "written": es[0].get("written"),
+                    "records": [{"label": e["label"], "id": e["id"], "weight": best.get(e["id"]) if len(es) > 1 else None}
+                                for e in es]})
+    out.sort(key=lambda x: x["id"])
+    return out
+
+
+STORED = pathlib.Path(__file__).resolve().parents[1] / "data" / "linkage.json"
+
+
+def link_or_stored(w, seed, firms):
+    """link() when Splink is installed; otherwise the result the demo build stored (data/linkage.json) when it is
+    for the same seed, size and settings, so the office loader rebuilds the demo without the build-only packages."""
+    try:
+        import splink  # noqa: F401
+    except ImportError:
+        if STORED.exists():
+            m = json.loads(STORED.read_text())
+            if (m.get("seed"), m.get("firms"), m.get("settings")) == (seed, firms, SETTINGS_VERSION):
+                m.pop("firms")
+                return m
+        raise RuntimeError("record linkage needs Splink: pip install -r requirements-build.txt "
+                           f"(the stored result {STORED.name} is for another seed or size)")
+    return link(w, seed)
 
 
 # ---------- self-test (our own plants; not evidence) ----------

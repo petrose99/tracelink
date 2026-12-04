@@ -92,3 +92,11 @@ def test_selftest_seed7(demo):
     assert rep["namesake"]["above_cutoff"] == 0
     assert rep["unkeyed_payee"]["above_cutoff"] == 0      # a name and a country alone stay below 0.95
     assert rep["other_pairs_above_cutoff"] == []
+
+
+def test_stored_demo_linkage_is_what_splink_gives(demo):
+    """data/linkage.json (read by the office loader when Splink is missing) is today's Splink result for seed 7."""
+    import json
+    _, w = demo
+    stored = json.loads(L.STORED.read_text())
+    assert stored["firms"] == 68 and {k: v for k, v in stored.items() if k != "firms"} == w.matches

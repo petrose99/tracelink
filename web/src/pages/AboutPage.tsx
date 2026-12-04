@@ -367,7 +367,7 @@ function Payoff() {
     <section className="card stack-sm" aria-labelledby="payoff-h">
       <h2 id="payoff-h">Self-test at size: does it run in a bigger economy?</h2>
       <p>
-        A self-test, not evidence: the same authors wrote these plants and the checks. The demo has {n(68)} firms. To test the checks at size, the same script wrote {n(s.worlds)} economies of {n(firmsPerWorld)} firms each,
+        A self-test, not evidence: the same authors wrote these plants and the checks. The demo has {n(75)} firms. To test the checks at size, the same script wrote {n(s.worlds)} economies of {n(firmsPerWorld)} firms each,
         with different seeds. Each hides the same nine patterns among ordinary trade: seasonal sales, misspelt names, directors who share a
         name, declared groups and foreign owners, firms at shared addresses, firms gone quiet. Each also holds nine lookalikes: firms that
         look linked but are lawful.

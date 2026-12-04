@@ -55,6 +55,7 @@ HS = ["8471.30", "6204.62", "8708.29", "3004.90", "1006.30", "7308.90", "8517.62
 
 class World:
     def __init__(self, seed):
+        self.seed = seed
         self.r = random.Random(seed)
         self.clean_names = {}           # register label -> the name before noisy() (tests only, never written)
         self.nodes = {k: [] for k in ("Taxpayer", "Person", "ForeignParty", "ClearingAgent", "Address",
@@ -215,6 +216,7 @@ def build(seed, firms=None, registers=False, linkage=False):
     if firms is not None and firms < BASE_FIRMS:
         raise ValueError(f"firms must be at least {BASE_FIRMS}")
     w = World(seed)
+    w.firms_arg, w.registers = firms or BASE_FIRMS, registers
     r = w.r
     agents = [w.agent(n) for n in ("Portside Clearing", "Swift Customs Services", "Northbridge Forwarding",
                                    "Delta Brokers")]
@@ -368,7 +370,7 @@ def build(seed, firms=None, registers=False, linkage=False):
         if not registers:
             raise ValueError("linkage needs registers=True")
         from world import linkage as LK
-        w.matches = LK.link(w, seed)
+        w.matches = LK.link_or_stored(w, seed, w.firms_arg)
     return w
 
 
@@ -765,8 +767,9 @@ def write_into(db, w, timings=None):
         write_matches(db, w.matches)
     db.execute(NAME_INDEX)
     db.execute("CREATE (:GraphMeta {synthetic: true, country: 'Norvale', currency: $cur, windowFrom: date($f), "
-               "windowTo: date($t), floor: $floor})",
-               {"cur": CUR, "f": w.start.isoformat(), "t": w.end.isoformat(), "floor": FLOOR})
+               "windowTo: date($t), floor: $floor, seed: $seed, firms: $firms, registers: $reg})",
+               {"cur": CUR, "f": w.start.isoformat(), "t": w.end.isoformat(), "floor": FLOOR, "seed": w.seed,
+                "firms": getattr(w, "firms_arg", BASE_FIRMS), "reg": bool(getattr(w, "registers", False))})
 
 
 def write_matches(db, m):
@@ -775,8 +778,9 @@ def write_matches(db, m):
     lists in the same order), and one LinkageRun node with the frozen settings. Records are never merged or
     changed; the cutoff is a suggestion line, not a decision."""
     db.execute("CREATE (:LinkageRun {settings: $s, cutoff: $c, floor: $f, seed: $seed, method: 'Splink 5 (EM, no labels)', "
-               "personRecords: $np, taxpayerRecords: $nt, abroadRecords: $na, pairs: $n})",
+               "personRecords: $np, taxpayerRecords: $nt, abroadRecords: $na, pairs: $n, entities: $ne, entitiesOfMany: $nm})",
                {"s": m["settings"], "c": m["cutoff"], "f": m["floor"], "seed": m["seed"], "n": len(m["pairs"]),
+                "ne": len(m.get("entities") or []), "nm": sum(e["size"] > 1 for e in m.get("entities") or []),
                 "np": m["records"]["Person"], "nt": m["records"]["Taxpayer"], "na": m["records"]["ForeignParty"]})
     rows = {}
     for x in m["pairs"]:
@@ -793,6 +797,28 @@ def write_matches(db, m):
     for (la, lb), rs in rows.items():
         db.execute(f"UNWIND $rows AS r MATCH (a:{la} {{id: r.a}}), (b:{lb} {{id: r.b}}) "
                    f"CREATE (a)-[x:MAY_BE_SAME]->(b) SET x = r.p", {"rows": rs})
+    write_entities(db, m)
+
+
+def write_entities(db, m):
+    """The entity layer over the matches: one (:Entity) per group of register entries the matches join at or above
+    the cutoff, and one per entry left alone, each with RESOLVES links to its entries. The entries stay as they
+    are; the entity is a reading of them that the officer can overrule (a rejection cuts the match, NOT_SAME)."""
+    ents = m.get("entities") or []
+    db.execute("UNWIND $rows AS r CREATE (e:Entity) SET e = r",
+               {"rows": [{"id": e["id"], "label": e.get("written") or e["id"], "kind": e["kind"], "size": e["size"],
+                          "settings": m["settings"],
+                          "cutoff": m["cutoff"], "recordIds": [x["id"] for x in e["records"]]} for e in ents]})
+    by_label = {}
+    for e in ents:
+        for x in e["records"]:
+            p = {"status": "resolved", "method": "record linkage", "settings": m["settings"]}
+            if x["weight"] is not None:
+                p["weight"] = x["weight"]
+            by_label.setdefault(x["label"], []).append({"e": e["id"], "r": x["id"], "p": p})
+    for label, rs in sorted(by_label.items()):
+        db.execute(f"UNWIND $rows AS r MATCH (e:Entity {{id: r.e}}), (x:{label} {{id: r.r}}) "
+                   f"CREATE (e)-[l:RESOLVES]->(x) SET l = r.p", {"rows": rs})
 
 
 # One full-text index over every copy of a name: the register's, customs' and the banks' (tracelink/names.py).
@@ -858,6 +884,8 @@ def main(argv=None):
     db = write(w, a.out, tm)
     planted = pathlib.Path(a.planted or pathlib.Path(a.out).with_name("planted.json"))
     planted.write_text(json.dumps({"seed": a.seed, "planted": w.planted, "linkage": w.linkage}, indent=1))
+    if a.linkage:      # the matches as built, so tracelink/load_office.py can rebuild this world without Splink
+        planted.with_name("linkage.json").write_text(json.dumps({**w.matches, "firms": a.firms}, indent=1) + "\n")
     n = list(db.execute("MATCH (n) RETURN count(n) AS n"))[0]["n"]
     m = list(db.execute("MATCH ()-[r]->() RETURN count(r) AS n"))[0]["n"]
     print(f"Norvale world, seed {a.seed}: {len(w.nodes['Taxpayer'])} firms, {n} nodes, {m} links, "

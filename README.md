@@ -126,15 +126,15 @@ finding cites is in the store. It prints the timings and ends with `ready` (exit
 
 ```text
 Tracelink self-check · data/demo.rl
-  opened read-only            21.7 ms   1,389 nodes · 1,619 links
+  opened read-only            26.6 ms   1,745 nodes · 1,993 links
   writes refused               0.3 ms   yes (OperationalError)
-  answer key (seed 7)         18.6 ms   store matches: 68 firms, 1,388 records, 1,536 recorded links
+  answer key (seed 7)         25.8 ms   store matches: 75 firms, 1,585 records, 1,739 recorded links
   R1 ok                        2.9 ms   caught NV-T-037 + NV-T-038             Shared foreign payee, never declared related
   ...
   R9 ok                        2.1 ms   caught NV-T-067                        Paid far more than the customs value for the same goods
-  cited records exist          6.1 ms   57 of 57
+  cited records exist          7.6 ms   58 of 58
   planted cases caught 9/9 · lawful lookalikes left alone 9/9 · other flags 0
-ready · nine checks in 22 ms · self-check 72 ms
+ready · nine checks in 32 ms · self-check 87 ms
 ```
 
 The store holds no hint of what was planted. The self-check rebuilds the world for its seed in memory and takes the
@@ -145,7 +145,7 @@ expected cases from there, after checking that the store's record counts match t
 
 ## Self-test at size: 40 economies, 80,000 firms
 
-A self-test (same authors wrote the plants and the checks), not evidence; the blind test above is the evidence. The demo has 68 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
+A self-test (same authors wrote the plants and the checks), not evidence; the blind test above is the evidence. The demo has 75 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
 seasonal trade, misspelt names, directors who share a name, declared groups and foreign owners, firms at shared
 addresses, firms gone quiet), hides the same nine patterns and nine lawful lookalikes in each, loads each into
 Relate and runs the nine checks. This run uses the checks as changed after blind run 1, on this project's own
@@ -532,7 +532,7 @@ Try it: open NV-T-047 and press "Test the explanations".
 
 ## Open the store with the relate CLI
 
-`data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 68 firms with their directors, addresses,
+`data/demo.rl` is a single-file Relate store of Norvale, a made-up country: 75 firms with their directors, addresses,
 bank accounts, customs entries, invoices, payments and tax returns. Open it read-only with the
 [relate CLI](https://github.com/relatedb/relate#install) and ask who directs more than one firm:
 
@@ -540,7 +540,7 @@ bank accounts, customs entries, invoices, payments and tax returns. Open it read
 relate --read-only -d data/demo.rl "MATCH (p:Person)-[:DIRECTS]->(t:Taxpayer) WITH p, collect(t.label) AS firms WHERE size(firms) > 1 RETURN p.label AS director, firms ORDER BY director"
 ```
 
-Four directors come back, among them Rosa Lima (Elm Minerals and Zephyr Pharma). Check R4 asks the next question:
+Five directors come back, among them Rosa Lima (Elm Minerals and Zephyr Pharma). Check R4 asks the next question:
 do two such firms trade with each other and leave the link off their income tax returns?
 
 The nine checks are plain Cypher files in `checks/` (`R1.cypher` to `R9.cypher`). On each case page in the app,
@@ -553,7 +553,7 @@ same query, narrowed to that finding, on the Graph page.
 browser, compiled to WebAssembly (`@relate/relate-wasm`). That build keeps data in memory and cannot open a `.rl`
 file, so the builder writes the store as a load script (`data/graph.json`). The page loads it into Relate in a Web
 Worker, runs the nine `checks/R*.cypher` files there and checks its hits against the worklist's. The header then
-reads "Relate in your browser · 1,389 nodes · 1,619 links · 9 checks in N ms". The Graph page's search, expand and
+reads "Relate in your browser · 1,745 nodes · 1,993 links · 9 checks in N ms". The Graph page's search, expand and
 Cypher box run on that copy. It is writable, so the box keeps the word filter, and a query that changes anything is
 refused and the graph is loaded again. The case brief there is the offline one; the live agent needs `python server.py`.
 

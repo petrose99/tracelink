@@ -31,7 +31,7 @@ def test_demo_store_is_ready():
     steps = {s["step"]: s for s in r["steps"]}
     assert steps["writes refused"]["ok"]
     assert steps["cited records"]["found"] == steps["cited records"]["records"] > 0
-    assert steps["open"]["nodes"] == 1389 and steps["open"]["links"] == 1619
+    assert steps["open"]["nodes"] == 1745 and steps["open"]["links"] == 1993
 
 
 def test_other_seed_ready_and_wrong_seed_reported(world11):
@@ -46,8 +46,8 @@ def test_missed_case_is_reported(world11, monkeypatch):
     # The same store, but the answer key also expects a case nobody planted: the check must say it was missed.
     real = selfcheck.expected
 
-    def more(seed, firms):
-        fp, planted = real(seed, firms)
+    def more(seed, firms, **kw):
+        fp, planted = real(seed, firms, **kw)
         return fp, planted + [{"check": "R5", "members": ["NV-T-001", "NV-T-002"], "role": "hit", "note": "x"}]
 
     monkeypatch.setattr(selfcheck, "expected", more)

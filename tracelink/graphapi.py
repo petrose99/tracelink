@@ -35,7 +35,7 @@ from tracelink import names
 
 HIDDEN_TYPES = frozenset({"SHARES_AGENT"})
 HUB_LABELS = frozenset({"ClearingAgent"})
-SKIP_LABELS = frozenset({"GraphMeta"})
+SKIP_LABELS = frozenset({"GraphMeta", "LinkageRun"})
 RECORD_LABELS = ("Payment", "Declaration", "Invoice", "Return", "LedgerEntry")
 
 EXPAND_LIMIT, EXPAND_MAX, EXPAND_RAW = 25, 100, 2_000
@@ -67,14 +67,15 @@ REL_CAPTION = {
     "PAID_TO": "Paid to", "DISCLOSES_RELATED": "Related party (company income tax return)",
     "REPORTS_PAYEE": "Paid abroad (withholding tax return)", "CHARGED_TO": "Charged to (taxpayer account)",
     "SHARES_ACCOUNT": "Same bank account", "SHARES_DIRECTOR": "Same director", "SHARES_ADDRESS": "Same address",
-    "SHARES_AGENT": "Same clearing agent",
+    "SHARES_AGENT": "Same clearing agent", "LIVES_AT": "Lives at (company register)",
+    "MAY_BE_SAME": "May be the same entry (record linkage)", "RESOLVES": "Entity of this entry (record linkage)",
 }
 REL_FAMILY = {
     "DIRECTS": "register", "OWNS": "register", "LOCATED_AT": "register", "SHARES_DIRECTOR": "register",
     "SHARES_ADDRESS": "register", "HOLDS": "bank", "PAID_FROM": "bank", "PAID_TO": "bank", "SHARES_ACCOUNT": "bank",
     "IMPORTED_BY": "customs", "DECLARED_BY": "customs", "SHARES_AGENT": "customs", "SUPPLIED_BY": "invoices",
     "BILLED_TO": "invoices", "FILED": "returns", "DISCLOSES_RELATED": "returns", "REPORTS_PAYEE": "returns",
-    "CHARGED_TO": "returns",
+    "CHARGED_TO": "returns", "LIVES_AT": "register", "MAY_BE_SAME": "register", "RESOLVES": "register",
 }
 REL_DATED = {"DIRECTS": "validFrom", "OWNS": "validFrom", **{t: "record" for t in (
     "FILED", "SUPPLIED_BY", "BILLED_TO", "PAID_FROM", "PAID_TO", "IMPORTED_BY", "DECLARED_BY", "DISCLOSES_RELATED",
@@ -88,12 +89,12 @@ KIND_WORD = {
     "Address": "Address", "BankAccount": "Bank account", "VatReturn": "VAT return",
     "CitReturn": "Company income tax return", "WhtReturn": "Withholding tax return", "Return": "Tax return",
     "LedgerEntry": "Taxpayer account entry", "Declaration": "Customs declaration", "Invoice": "Invoice",
-    "Payment": "Payment",
+    "Payment": "Payment", "Entity": "Entity (record linkage)",
 }
 CAPTION_PROPERTY = {
     "Taxpayer": "label", "Person": "label", "ForeignParty": "label", "ClearingAgent": "label", "Address": "label",
     "BankAccount": "id", "Declaration": "id", "Invoice": "invoiceNumber", "Payment": "id", "Return": "period",
-    "VatReturn": "period", "CitReturn": "period", "WhtReturn": "period", "LedgerEntry": "period",
+    "VatReturn": "period", "CitReturn": "period", "WhtReturn": "period", "LedgerEntry": "period", "Entity": "label",
 }
 
 

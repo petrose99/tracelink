@@ -65,7 +65,7 @@ def test_handshake_and_tools(session):
 def test_worklist_and_case_cite_real_records(session):
     by, _ = session
     w = body(by[3])
-    assert w["firmsScanned"] == 68 and w["cases"] == 9 == len(w["worklist"])
+    assert w["firmsScanned"] == 75 and w["cases"] == 9 == len(w["worklist"])
     assert [c["position"] for c in w["worklist"]] == list(range(1, 10))
     assert sum(c["status"] == "slot" for c in w["worklist"]) == 5
     assert all(f["name"] for c in w["worklist"] for f in c["firms"])

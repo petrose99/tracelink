@@ -27,7 +27,7 @@ export type Answer = [number, Record<string, unknown>];
 
 const HIDDEN_TYPES = new Set(["SHARES_AGENT"]);
 const HUB_LABELS = new Set(["ClearingAgent"]);
-const SKIP_LABELS = new Set(["GraphMeta"]);
+const SKIP_LABELS = new Set(["GraphMeta", "LinkageRun"]);
 const RECORD_LABELS = ["Payment", "Declaration", "Invoice", "Return", "LedgerEntry"];
 const EXPAND_LIMIT = 25, EXPAND_MAX = 100, EXPAND_RAW = 2000;
 const SEARCH_LIMIT = 10, SEARCH_MAX = 25, SEARCH_RAW = 200;
@@ -58,14 +58,15 @@ const REL_CAPTION: Record<string, string> = {
   PAID_TO: "Paid to", DISCLOSES_RELATED: "Related party (company income tax return)",
   REPORTS_PAYEE: "Paid abroad (withholding tax return)", CHARGED_TO: "Charged to (taxpayer account)",
   SHARES_ACCOUNT: "Same bank account", SHARES_DIRECTOR: "Same director", SHARES_ADDRESS: "Same address",
-  SHARES_AGENT: "Same clearing agent",
+  SHARES_AGENT: "Same clearing agent", LIVES_AT: "Lives at (company register)",
+  MAY_BE_SAME: "May be the same entry (record linkage)", RESOLVES: "Entity of this entry (record linkage)",
 };
 const REL_FAMILY: Record<string, string> = {
   DIRECTS: "register", OWNS: "register", LOCATED_AT: "register", SHARES_DIRECTOR: "register",
   SHARES_ADDRESS: "register", HOLDS: "bank", PAID_FROM: "bank", PAID_TO: "bank", SHARES_ACCOUNT: "bank",
   IMPORTED_BY: "customs", DECLARED_BY: "customs", SHARES_AGENT: "customs", SUPPLIED_BY: "invoices",
   BILLED_TO: "invoices", FILED: "returns", DISCLOSES_RELATED: "returns", REPORTS_PAYEE: "returns",
-  CHARGED_TO: "returns",
+  CHARGED_TO: "returns", LIVES_AT: "register", MAY_BE_SAME: "register", RESOLVES: "register",
 };
 const REL_DATED: Record<string, string> = { DIRECTS: "validFrom", OWNS: "validFrom" };
 for (const t of ["FILED", "SUPPLIED_BY", "BILLED_TO", "PAID_FROM", "PAID_TO", "IMPORTED_BY", "DECLARED_BY",
@@ -79,12 +80,12 @@ const KIND_WORD: Record<string, string> = {
   Address: "Address", BankAccount: "Bank account", VatReturn: "VAT return",
   CitReturn: "Company income tax return", WhtReturn: "Withholding tax return", Return: "Tax return",
   LedgerEntry: "Taxpayer account entry", Declaration: "Customs declaration", Invoice: "Invoice",
-  Payment: "Payment",
+  Payment: "Payment", Entity: "Entity (record linkage)",
 };
 const CAPTION_PROPERTY: Record<string, string> = {
   Taxpayer: "label", Person: "label", ForeignParty: "label", ClearingAgent: "label", Address: "label",
   BankAccount: "id", Declaration: "id", Invoice: "invoiceNumber", Payment: "id", Return: "period",
-  VatReturn: "period", CitReturn: "period", WhtReturn: "period", LedgerEntry: "period",
+  VatReturn: "period", CitReturn: "period", WhtReturn: "period", LedgerEntry: "period", Entity: "label",
 };
 
 // ── small helpers ────────────────────────────────────────────────────────────
