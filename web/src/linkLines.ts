@@ -22,7 +22,8 @@ export interface LinkLine { key: string; text: string; recs: string[]; firms: st
 export function linkLines(refs: ProofRef[]): LinkLine[] {
   const out = new Map<string, LinkLine & { n: number; sum: number; kind: string }>();
   const v = (r: ProofRef, k: string) => r.c.find(([col]) => col === k)?.[2] ?? null;
-  const xts = (n: number) => `${Math.round(n).toLocaleString("en")} XTS`;
+  // Whole XTS cut the way the checks write them (Cypher toInteger), so a sum reads the same here as in the worklist.
+  const xts = (n: number) => `${Math.trunc(n).toLocaleString("en")} XTS`;
   const plural = (n: number, one: string, many: string) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
   for (const r of refs) {
     const party = String(v(r, "party") ?? "");

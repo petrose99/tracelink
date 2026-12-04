@@ -157,6 +157,22 @@ class World:
         # Every rejection, on any case, as a NOT_SAME / NOT_LINKED link in the office's review file (one writer thread).
         self.review = Review.ReviewGraph(pathlib.Path(cases_dir) / "review.rl", self.ledger)
 
+    def close(self):
+        """Close every Relate connection on the thread that owns it, so the interpreter exits quietly."""
+        def drop(obj, attr):
+            db = getattr(obj, attr, None)
+            if db is not None and hasattr(db, "close"):
+                db.close()
+            setattr(obj, attr, None)
+        self.copies.close()
+        for pool, obj, attr in ((self.box_pool, self.box, "db"), (self.agent_pool, self.agent_graph, "db"),
+                                (self.review.pool, self.review, "_db"), (self.pool, self.cases, "findings"),
+                                (self.pool, self.graph, "db")):
+            pool.submit(drop, obj, attr).result()
+        for pool in (self.box_pool, self.agent_pool, self.review.pool, self.pool):
+            pool.shutdown()
+        self.db = None
+
     def _read_office(self, fn):
         """fn(db, name) where the worklist came from: the office graph server over Bolt, else data/demo.rl."""
         if self.office["engine"] != "demo file":

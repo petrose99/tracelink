@@ -70,7 +70,7 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
   else if (st.t === "ok" && (st.r.capped || st.r.total > st.r.shown)) words = `Showing ${st.r.shown} of ${st.r.total}${st.r.capped ? "+" : ""}: type more to narrow.`;
   else if (st.t === "ok") words = st.r.shown === 1 ? "1 match." : `${st.r.shown} matches.`;
   const expanded = open && shownText.length > 0;
-  const hint = accepts ?? "A firm, person, account or record id (NV-T-047), or a name as any record writes it";
+  const hint = accepts ?? "a name or an id (NV-T-047)";   // short enough to show whole on a phone
 
   return (
     <div className="rel-search" onBlur={onBlur}>
@@ -84,6 +84,7 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
         spellCheck={false}
         maxLength={80}
         placeholder={`Search: ${hint}`}
+        title={accepts ? undefined : "A firm, person, account or record id, or a name as any record writes it"}
         aria-expanded={expanded && results.length > 0}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"

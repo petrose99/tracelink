@@ -634,7 +634,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     </div>
   );
   // The first picture's caption holds only while the drawing is that picture.
-  const firstCaption = caption && !qbase && !added.nodes.length && <p className="small rel-caption">{phone ? caption.replace(/, highlighted, with the parties.*\)\./, " in purple, and who it deals with, two steps out.") : caption}</p>;
+  const firstCaption = caption && !qbase && !added.nodes.length && <p className="small rel-caption">{phone ? caption.replace(/, highlighted, with the parties.*\)\./, " in orange, and who it deals with, two steps out.") : caption}</p>;
   return (
     <div className="stack-sm" onKeyDown={onKey}>
       {queryBar}{firstCaption}{toolbar}{groupList}{drawing}{!phone && strip}{qtable && <CypherTable a={qtable} />}<p className="small">{toggle}</p>{offNote}{table}

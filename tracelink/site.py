@@ -145,6 +145,7 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     log(f"{out}: {len(firms)} firms, {len(world.cases.cases)} case files, graph {d['nodes']} nodes / "
         f"{d['relationships']} links, {size / 1e6:.1f} MB in all")
+    world.close()
     return out
 
 
