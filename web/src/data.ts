@@ -846,6 +846,10 @@ export interface CaseCopy {
   check?: { findings: number; same: boolean; checks: string[] };
   /** Entries outside the two steps that a record match reached, copied in with their firms (4zu). */
   matchedIn?: string[];
+  /** "relate pull" when Relate's own CLI copied the records out of the office's Neo4j (4zx); absent: our Bolt code. */
+  copiedWith?: string;
+  /** Why `relate pull` was tried and did not work, so our Bolt code made the copy. */
+  pullFailed?: string;
   seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string };
 }
 export type CopyAction = "status" | "open" | "seal";

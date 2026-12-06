@@ -437,6 +437,23 @@ under 0.5 s. On the no-install demo the case copy is an in-memory Relate graph i
 queries. This is the use Neo4j described for Relate at its launch (11 Nov 2026): pull one slice of a larger graph
 into a file of its own, work it, and dispose of it as needed.
 
+**Relate copies the case itself.** With Neo4j as the office store and the relate CLI on `PATH`, Relate's own
+`relate pull` does the copying. Our code still chooses the records; Relate reads them through Neo4j's Query API:
+
+```bash
+docker compose up -d office && python -m tracelink.load_office
+python -m tracelink.casecopy NV-T-047 --pull      # chooses the records, then runs the line below
+relate pull --from office.env --query tracelink/casecopy-pull.cypher --param 'ids=["NV-T-047", …]' --database cases/NV-T-047.rl
+```
+
+The `ids` list is the case's chosen record ids (44 for NV-T-047). `office.env` holds `NEO4J_URI` (http://127.0.0.1:17474), user, password and database; the command writes it with
+mode 600 and deletes it after. Our code then adds the three things pull does not carry: the pulled stamps, the
+`CaseCopy` note and the full-text index `names`. The server does the same when a case opens, and the case copy card
+says "copied with relate pull from Neo4j". `tests/test_casecopy_pull.py` checks the result for every firm on the
+worklist plus one with no finding: the same records, links and value types as our Bolt copy, and the same check
+rows as on `data/demo.rl`. Without the CLI, or for any other Bolt server (NornicDB), our Bolt code makes the copy;
+`TRACELINK_RELATE_PULL=off` forces it.
+
 ### Anyone can check a closed case again
 
 Anyone reviewing the decision can open the exact records the officer saw and run the checks again, without access

@@ -31,14 +31,30 @@ A sealed copy is never opened for writing again.
 
     python -m tracelink.casecopy NV-T-047            # cases/NV-T-047.rl from the office store (or data/demo.rl)
     python -m tracelink.casecopy NV-T-047 --seal     # ... and seal it
+    python -m tracelink.casecopy NV-T-047 --pull     # ... copied by Relate's own `relate pull` (needs Neo4j + the CLI)
+
+Two ways to copy (step 4zx). Our code always CHOOSES the records (select()). When the office store is a graph server
+with the Query API (Neo4j) and the relate CLI is on PATH, Relate's own `relate pull` COPIES them
+(tracelink/casecopy-pull.cypher, the ids as a parameter), and our code then adds only what pull does not carry: the
+pulled stamps on far entries, the CaseCopy note and the full-text index 'names'. Otherwise our Bolt code copies them
+(extract(): plain reads, any Bolt server or a Relate file). Both give the same graph; tests/test_casecopy_pull.py
+holds them to it. The CLI is never required.
+
+    TRACELINK_OFFICE_HTTP      the office store's Query API (default http://127.0.0.1:17474, as in docker-compose.yml)
+    TRACELINK_OFFICE_DATABASE  its database (default neo4j)
+    TRACELINK_RELATE_PULL=off  never use the CLI; our Bolt code copies
 """
 
 import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import pathlib
 import re
+import shutil
+import subprocess
+import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -154,6 +170,71 @@ def extract(db, ref, hits, source):
     return script, {**note, "why": why, "records": len(nodes) - len(meta), "links": len(links)}
 
 
+PULL_QUERY = pathlib.Path(__file__).resolve().parent / "casecopy-pull.cypher"
+PULLED_WITH = "relate pull"
+
+
+def relate_cli():
+    """The relate CLI's path when the pull path may be used, else None (not on PATH, or TRACELINK_RELATE_PULL=off)."""
+    if os.environ.get("TRACELINK_RELATE_PULL", "").lower() in ("off", "no", "0", "false"):
+        return None
+    return shutil.which(os.environ.get("TRACELINK_RELATE", "relate"))
+
+
+def pull_env():
+    """What `relate pull --from` reads: the office store's Query API address, user, password and database."""
+    _, user, password = O.settings()
+    return {"NEO4J_URI": os.environ.get("TRACELINK_OFFICE_HTTP", "http://127.0.0.1:17474"),
+            "NEO4J_USERNAME": user, "NEO4J_PASSWORD": password,
+            "NEO4J_DATABASE": os.environ.get("TRACELINK_OFFICE_DATABASE", "neo4j")}
+
+
+def plan(db, ref, hits, source):
+    """What `relate pull` is to copy, chosen with the same reads as extract(): {"ids", "stamps", "info"}. `stamps` are
+    the pulled stamps of the far entries record linkage reached, taken from the office's own values."""
+    ids, firms, why, outside = select(db, ref, hits, far=True)
+    at = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    stamps = [{"id": n["props"]["id"], **{k: stamp(n, source, at)["props"][k] for k in PULL_STAMPS}}
+              for n in rows(db, Q_NODES, {"ids": outside})]
+    info = {"case": ref, "source": source, "copiedAt": at, "firms": firms, "matchedIn": outside, "why": why,
+            "copiedWith": PULLED_WITH}
+    return {"ids": ids, "stamps": stamps, "info": info}
+
+
+def relate_pull(cli, ids, path, timeout=300):
+    """Run `relate pull` from the office store into a new Relate file at `path`. The password goes in an env file
+    (mode 600) in a private temporary folder, removed afterwards. Raises RuntimeError with Relate's own message."""
+    with tempfile.TemporaryDirectory(prefix="tracelink-pull-") as tmp:
+        env = pathlib.Path(tmp) / "office.env"
+        fd = os.open(env, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write("".join(f"{k}={v}\n" for k, v in pull_env().items()))
+        cmd = [cli, "pull", "--from", str(env), "--query", str(PULL_QUERY),
+               "--param", "ids=" + json.dumps(sorted(ids)), "--database", str(path)]
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        except (OSError, subprocess.SubprocessError) as e:
+            raise RuntimeError(f"relate pull did not run: {e}") from None
+    if p.returncode != 0:
+        last = (p.stderr.strip() or p.stdout.strip() or f"exit {p.returncode}").splitlines()[-1]
+        raise RuntimeError(f"relate pull failed: {last[:300]}")
+    return p.stdout.strip()
+
+
+def finish_pull(db, plan_):
+    """What our copy adds and `relate pull` does not carry: the pulled stamps on far entries, the CaseCopy note and the
+    full-text index 'names' (pull skips full-text indexes)."""
+    info = plan_["info"]
+    if plan_["stamps"]:
+        db.execute("UNWIND $rows AS row MATCH (n {id: row.id}) "
+                   "SET n.pulledFrom = row.pulledFrom, n.pulledAt = row.pulledAt, n.pulledSha256 = row.pulledSha256",
+                   {"rows": plan_["stamps"]})
+    db.execute("CREATE (:CaseCopy {case: $case, source: $source, copiedAt: $at, firms: $firms})",
+               {"case": info["case"], "source": info["source"], "at": info["copiedAt"], "firms": info["firms"]})
+    db.execute(D.NAME_INDEX)
+    db.flush()
+
+
 def stamp(node, source, at):
     """A record copied in from outside the two steps, marked as pulled (as tracelink/pull.py marks one)."""
     p = dict(node["props"])
@@ -253,6 +334,35 @@ class CaseCopy:
         self.info_path.write_text(json.dumps(info, indent=1))
         return info
 
+    def write_pulled(self, plan_, cli):
+        """Make the copy with `relate pull` (plan(): the chosen ids), on this thread, which then owns the file."""
+        if self.sealed:
+            raise ValueError("this case copy is sealed")
+        self.close()
+        self.folder.mkdir(parents=True, exist_ok=True)
+        for p in (self.path, self.export):
+            p.unlink(missing_ok=True)
+        t1 = time.perf_counter()
+        try:
+            said = relate_pull(cli, plan_["ids"], self.path)
+        except RuntimeError:
+            self.path.unlink(missing_ok=True)
+            raise
+        try:
+            self.db = relate.connect(str(self.path))
+            n = rows(self.db, "MATCH (n) WHERE n.id IS NOT NULL AND NOT n:GraphMeta AND NOT n:LinkageRun "
+                              "RETURN count(n) AS n")[0]["n"]
+            m = O.totals(self.db)["relationships"]
+            finish_pull(self.db, plan_)
+        except Exception as e:          # the pulled file is not usable: drop it, and the Bolt copy is made instead
+            self.close()
+            self.path.unlink(missing_ok=True)
+            raise RuntimeError(f"relate pull failed: the pulled file could not be finished ({e})") from None
+        info = {**plan_["info"], "records": n, "links": m, "pulled": said.splitlines()[-1] if said else "",
+                "writeMs": round((time.perf_counter() - t1) * 1000)}
+        self.info_path.write_text(json.dumps(info, indent=1))
+        return info
+
     def note(self, **extra):
         """Add to the copy's info file (e.g. the checks' result)."""
         info = {**(self.info() or {}), **extra}
@@ -318,10 +428,12 @@ class Desk:
     """The server's case copies: one worker thread per case copy (Relate allows one writer per file).
 
     `read(fn)` runs fn(source_db, source_name) where the office store is read: the server's own worker thread for
-    data/demo.rl, or a fresh Bolt connection to the office graph server. `hits` are the office store's findings."""
+    data/demo.rl, or a fresh Bolt connection to the office graph server. `hits` are the office store's findings.
+    `cli()` gives the relate CLI's path when a case may be copied with `relate pull` (the office store is a graph server
+    and the CLI is there), else None; a failed pull falls back to our Bolt copy, with the reason in the copy's info."""
 
-    def __init__(self, folder, read, hits):
-        self.folder, self.read, self.hits = pathlib.Path(folder), read, hits
+    def __init__(self, folder, read, hits, cli=None):
+        self.folder, self.read, self.hits, self.cli = pathlib.Path(folder), read, hits, cli or (lambda: None)
         self.lock = threading.Lock()
         self.desks = {}      # ref -> (pool, CaseCopy, lock)
 
@@ -345,7 +457,7 @@ class Desk:
             return {"ref": ref, "state": "none", "file": self.shown(ref)}
         out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": self.shown(ref),
                **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
-                                           "writeMs", "check", "matchedIn")}}
+                                           "writeMs", "check", "matchedIn", "copiedWith", "pullFailed")}}
         if cc.sealed:
             out["seal"] = cc.seal_info()
         return out
@@ -356,11 +468,29 @@ class Desk:
         with busy:
             if cc.exists() and cc.info() is not None:
                 return self.status(ref)
-            script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
-            pool.submit(cc.write, script, info).result()
+            self._make(ref, pool, cc)
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
+
+    def _make(self, ref, pool, cc):
+        """Copy the case out of the office store: with `relate pull` when it may be used, else our Bolt code."""
+        cli, failed = self.cli(), None
+        if cli:
+            def choose(db, name):
+                t0 = time.perf_counter()
+                return name, {**plan(db, ref, self.hits, name), "readMs": round((time.perf_counter() - t0) * 1000)}
+            name, chosen = self.read(choose)
+            if name != "demo file":
+                chosen["info"]["readMs"] = chosen.pop("readMs")
+                try:
+                    return pool.submit(cc.write_pulled, chosen, cli).result()
+                except RuntimeError as e:
+                    failed = str(e)
+        script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
+        if failed:
+            info["pullFailed"] = failed
+        return pool.submit(cc.write, script, info).result()
 
     def seal(self, ref, decisions=()):
         pool, cc, busy = self._desk(ref)
@@ -385,8 +515,7 @@ class Desk:
                 "MATCH (s:Setting) RETURN properties(s) AS s")]).result()     # Ask's peer prices (4zp)
             runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
             pulled = pool.submit(lambda: P.pulled_ids(cc.open())).result()  # and the records they pulled in (4zr)
-            script, info = self.read(lambda db, name: _timed_extract(db, ref, self.hits, name))
-            pool.submit(cc.write, script, info).result()
+            self._make(ref, pool, cc)
             if pulled:      # read again from the office store as it is now, before the runs' READ links are made
                 self.pull(ref, pulled)
 
@@ -578,8 +707,16 @@ def main(argv=None):
     ap.add_argument("--store", default=str(ROOT / "data" / "demo.rl"))
     ap.add_argument("--out", default=str(CASES), help="the folder for case copies (default cases/)")
     ap.add_argument("--seal", action="store_true", help="seal the copy after making it")
+    ap.add_argument("--pull", action="store_true",
+                    help="copy with Relate's own `relate pull` from the office graph server (needs it and the CLI)")
     a = ap.parse_args(argv)
+    cli = relate_cli() if a.pull else None
+    if a.pull and cli is None:
+        raise SystemExit("--pull needs the relate CLI on PATH (github.com/relatedb/relate releases)")
     src, name = source(a.office, a.store)
+    if a.pull and name == "demo file":
+        src.close()
+        raise SystemExit("--pull needs the office graph server: docker compose up -d office && python -m tracelink.load_office")
     try:
         hits = checks.run(src)
         if not any(r["id"] == a.ref for r in rows(src, "MATCH (t:Taxpayer {id: $ref}) RETURN t.id AS id",
@@ -588,14 +725,22 @@ def main(argv=None):
         cc = CaseCopy(a.ref, a.out)
         if cc.sealed:
             raise SystemExit(f"{cc.path} is sealed: {cc.seal_info()['sha256']}")
-        info = cc.make(src, name, hits)
+        if cli:
+            t0 = time.perf_counter()
+            chosen = plan(src, a.ref, hits, name)
+            chosen["info"]["readMs"] = round((time.perf_counter() - t0) * 1000)
+            info = cc.write_pulled(chosen, cli)
+        else:
+            info = cc.make(src, name, hits)
         chk = cc.check(hits)
         cc.note(check=chk)
     finally:
         src.close()
-    print(f"{cc.path}: {info['records']} records, {info['links']} links from the {name} "
+    how = " with relate pull" if info.get("copiedWith") == PULLED_WITH else ""
+    print(f"{cc.path}: {info['records']} records, {info['links']} links copied{how} from {'the ' + name if name == 'demo file' else name} "
           f"({len(info['firms'])} firms) in {info['readMs'] + info['writeMs']} ms")
-    print(f"the nine checks on the copy: {chk['findings']} findings for {a.ref} "
+    found = "1 finding" if chk["findings"] == 1 else f"{chk['findings']} findings"
+    print(f"the nine checks on the copy: {found} for {a.ref} "
           f"({', '.join(chk['checks']) or 'none'}), {'the same as' if chk['same'] else 'NOT the same as'} the office store")
     if a.seal:
         from tracelink.review import Ledger

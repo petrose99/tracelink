@@ -81,9 +81,15 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
           <div className="stack-sm copy-body">
           <p className="small">
             This case is worked in its own Relate {c.inBrowser ? "graph" : "file"}{where}: {(c.records ?? 0).toLocaleString("en-GB")} records about{" "}
-            {nFirms === 1 ? "this firm" : `${nFirms} firms`} (the firm, what is linked to it, and what those links name), copied from the{" "}
-            {c.source === "demo file" ? "demo file (playing the office store)" : `office store (${c.source})`}. The office store is only read.
+            {nFirms === 1 ? "this firm" : `${nFirms} firms`} (the firm, what is linked to it, and what those links name),{" "}
+            {c.copiedWith === "relate pull"
+              ? <>copied with <span className="mono" style={{ whiteSpace: "nowrap" }}>relate pull</span> from {c.source}, the office store.</>
+              : <>copied from the {c.source === "demo file" ? "demo file (playing the office store)" : `office store (${c.source})`}.</>}{" "}
+            The office store is only read.
           </p>
+          {c.pullFailed && (
+            <p className="small muted">Relate&rsquo;s own <span className="mono">relate pull</span> did not work ({c.pullFailed.replace(/^relate pull (failed|did not run): /, "")}), so Tracelink&rsquo;s own copier made the copy over Bolt.</p>
+          )}
           {c.check && (
             <p className="small">
               {c.check.same ? <span aria-hidden="true">✓ </span> : <strong>Warning: </strong>}

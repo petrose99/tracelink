@@ -105,7 +105,7 @@ from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
 from tracelink import office as O  # noqa: E402
-from tracelink.casecopy import CASES, Desk  # noqa: E402
+from tracelink.casecopy import CASES, Desk, relate_cli  # noqa: E402
 from tracelink.agentqueue import AgentQueue, Busy  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
@@ -165,7 +165,10 @@ class World:
         self.cases_dir = pathlib.Path(cases_dir)
         # Each case is worked in its own Relate file under cases/, copied out of the office store when the case opens.
         self.office_uri = office_uri
-        self.copies = Desk(cases_dir, self._read_office, self.cases.hits)
+        # With Neo4j as the office store and the relate CLI on PATH, Relate's own `relate pull` makes the copy (4zx);
+        # else our Bolt code (any Bolt server) or the demo file. The CLI is never required.
+        self.copies = Desk(cases_dir, self._read_office, self.cases.hits,
+                           cli=lambda: relate_cli() if self.office["engine"] == "Neo4j" else None)
         self.explained = {}
         self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
         # Every rejection, on any case, as a NOT_SAME / NOT_LINKED link in the office's review file (one writer thread).
