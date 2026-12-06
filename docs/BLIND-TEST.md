@@ -169,3 +169,74 @@ two lookalikes per family per world, `--firms 2000`, the grading rule, and the r
   2 ordinary flags (run 1's checks: 0), both R4: two different people whose names are one typo apart and whose firms trade (`results/sweep-after-fixes.json`, seeds 6 and 17).
 - **The demo's self-planted cases:** all 9 caught in each world and their lookalikes left alone (the 40-economy
   self-test after the changes: 360 of 360, lookalikes 0 of 360).
+
+## Blind record-linkage run 1, written down before its plants exist (6 Dec 2026)
+
+The nine checks have their blind runs above. Record linkage (`world/linkage.py`: which register entries may be one
+person, one firm or one party abroad) has so far been scored only on duplicates this project planted itself
+(`results/linkage-selftest-*.json`: 4 of 4 and 36 of 36 duplicate directors joined, 0 of 4 and 0 of 36 unkeyed
+payees abroad, no namesake joined). That is a self-test. Before it was frozen, the model for parties abroad was
+changed twice after its first weights were seen. This section fixes a blind test for it. It is committed on its own, before any
+blind plant exists.
+
+### Frozen
+
+- The settings as committed with this section: `world/linkage.py`, `SETTINGS_VERSION = "linkage-1"`. Three models
+  (people on the company register; firms on the taxpayer register; parties abroad, register entries against the
+  names banks wrote on accounts abroad), their field comparisons and levels, blocking rules, training blocks, the
+  priors (2 in 100 entries a second entry; abroad, half the bank names a register party), u from random pairs
+  (abroad, from register pairs), m by EM without labels.
+- The cutoff: match weight **4.25** (Splink probability 0.95), fixed from Splink's own scale before any plant was
+  seen. Entries joined by pairs at or above it, chains included, form one entity.
+- The grader: `world/blind/linkage_grade.py`, as committed with this section.
+- Nothing above changes after the plants exist. A change makes a new run 2 with new plants and new seeds.
+
+### Who does what
+
+- **The planter** is a fresh AI session. It has never seen `world/linkage.py`, its settings or cutoff, the demo's
+  register stage (`world/registers.py`), its labels, the self-test results or this section. It works in a scratch
+  copy that holds the world generator and `world/homes.py` only. It gets a brief in plain words: the kinds of mess
+  real registers have, and that it chooses how many of each.
+- It writes `world/blind/plants_linkage_a.py` with `plant(w, seed)`. The function adds entries to a built world
+  (after every person has a home address) and returns the answer key. The key is a list of groups. A **same** group
+  is entries that are one person, one firm or one party abroad. A **different** group is entries that look alike
+  and are not the same. Each group carries a short word for the kind of mess.
+- **The builder** (this project's session) builds the worlds, commits only the key's sha256, then scores once. It
+  does not read the plant script to change anything.
+
+### The worlds
+
+- **Seeds 401, 402, 403, 404, 405**, `--firms 2000`. Unused so far.
+- Each world: the ordinary economy for the seed, a home address for every person (`world.homes.add_homes`), then
+  the planter's entries. The ordinary 2,000-firm economy already has about 3 in 100 directors sharing a name with
+  someone else (different people); they are ordinary entries, not plants.
+
+### What counts
+
+- **Same group joined:** all its entries end in one entity at the cutoff. **Partly joined:** some do. **Not
+  joined:** none do.
+- **Different group wrongly joined:** any two of its entries end in one entity.
+- **Wrong pairs:** every two entries in one entity that no same group says are one, split into pairs touching a
+  planted entry and **ordinary** pairs (neither entry in the key).
+- Reported overall, per kind of entry (person, firm, party abroad) and per kind of mess the planter named. Every
+  not-joined same group and every wrongly joined different group gets its match weight in the result.
+
+### The prediction, made now
+
+| | Expected |
+|---|---|
+| Same groups joined: people | 55–85% |
+| Same groups joined: firms | 30–70% |
+| Same groups joined: parties abroad | 0–40% (the self-test joined none of its own) |
+| Same groups joined: all | 40–75% |
+| Different groups wrongly joined | 0–25% |
+| Ordinary wrong pairs, five worlds together | 0–10 |
+
+A duplicate entered at a new address under a new spelling, or a firm re-registered under a new name, is expected to
+be missed: the models compare names, addresses, directors and countries, nothing else.
+
+### After the run
+
+The result goes in `results/blind-linkage.json` with the plant script and on the README as the blind linkage
+result, beside the self-test numbers labelled self-test. It is published as it comes out. If it is poor, the README
+says so and says why. The settings are not tuned on these plants.

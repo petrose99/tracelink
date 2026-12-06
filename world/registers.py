@@ -24,9 +24,8 @@ import datetime as dt
 import random
 
 from world import generate as G
+from world.homes import HOME_STREETS, homes, lives  # noqa: F401
 
-HOME_STREETS = ["Acacia Avenue", "Baobab Close", "Cedar Street", "Daisy Lane", "Elm Road", "Fig Tree Drive",
-                "Gum Street", "Hibiscus Way", "Ironwood Crescent", "Jacaranda Road", "Kiaat Lane", "Lemon Grove"]
 ABBREV = {"Road": "Rd", "Street": "St", "Avenue": "Ave", "Lane": "Ln", "Drive": "Dr", "Close": "Cl",
           "Crescent": "Cres", "Way": "Wy", "Grove": "Gr"}
 BANK_FORMS = [lambda n: n.upper(), lambda n: n.upper().replace(" LTD", " LIMITED").replace(" CO", " COMPANY"),
@@ -87,16 +86,7 @@ def _add(w, r):
     r.shuffle(plain)
 
     # ---- home addresses for every person ----
-    used = set(w.addresses.values())
-    home = {}
-    for p in people:
-        while True:
-            a = f"{r.randint(1, 180)} {r.choice(HOME_STREETS)}, {r.choice(G.TOWNS)}"
-            if a not in used:
-                used.add(a)
-                break
-        home[p["id"]] = a
-        lives(w, p["id"], a)
+    home = homes(w, r)
 
     def new_person(label, addr):
         pid = w.nid("P", "NV-P")
@@ -170,5 +160,3 @@ def _add(w, r):
         lab.append({"kind": "namesake", "ids": [p["id"], twin]})
 
 
-def lives(w, pid, text):
-    w.link("LIVES_AT", "Person", pid, "Address", w.address(text), sourcePk=f"company-register:home:{pid}")
