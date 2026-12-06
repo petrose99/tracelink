@@ -13,4 +13,5 @@ OPTIONAL MATCH (b)-[:DIRECTS]->(y)
 WITH xa, toString(y.label) AS v ORDER BY v
 WITH xa, collect(DISTINCT v) AS xb
 WHERE size(xa) > 0 AND size(xb) > 0 AND none(v IN xa WHERE v IN xb)
-RETURN 'They direct different firms: ' + reduce(s = head(xa), v IN tail(xa) | s + ', ' + v) + ' / ' + reduce(s = head(xb), v IN tail(xb) | s + ', ' + v) + '.' AS line
+RETURN 'Each directs a different firm: ' + $an + ' directs ' + reduce(s = head(xa), v IN tail(xa) | s + ', ' + v) +
+       '; ' + $bn + ' directs ' + reduce(s = head(xb), v IN tail(xb) | s + ', ' + v) + '.' AS line

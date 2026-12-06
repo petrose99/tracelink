@@ -23,8 +23,6 @@ for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
 if (meta.demo.linkage) refs.add(meta.demo.linkage);
 const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["graph-group", "#/graph?case=NV-T-043+NV-T-044&check=R3"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
-// 4ze: NV-T-048 after NV-T-047, so the officer's rejection on 047 is in the ledger when the agent is asked on 048.
-screens.sort((x, y) => (x[0] === "NV-T-048" ? 1 : 0) - (y[0] === "NV-T-048" ? 1 : 0));
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
@@ -294,35 +292,61 @@ for (const width of [1440, 390]) {
         }
       }
     }
-    // 4zd: on two demo firms, ask the agent for suggested links; each shows what the checks would find with it.
-    if (name === "NV-T-047" || name === "NV-T-043" || name === "NV-T-048") {
+    // 4zd / 4zu part 5: on two demo firms with agent links, ask the agent; each suggestion shows what the checks would find.
+    if (name === "NV-T-043" || name === "NV-T-051") {
       const gr = page.waitForResponse((r) => r.url().endsWith("/guesses") && r.request().method() === "POST" || r.url().includes("propose"), { timeout: 180000 }).catch(() => null);
-      await page.getByRole("button", { name: /Ask the agent (for suggestions|again)/ }).click();
+      await page.getByRole("button", { name: /Ask the AI agent (for missing links|again)/ }).click();
       await gr;
-      if (name !== "NV-T-048") await page.waitForSelector("section[aria-labelledby='guess-h'] article.guess", { timeout: 60000 }).catch(() => errs.push("guesses: none shown"));
-      else await page.waitForSelector(".guess-blocked", { timeout: 30000 }).catch(() => null);
-      info.guesses = await page.evaluate(() => [...document.querySelectorAll("section[aria-labelledby='guess-h'] article.guess h3")].map((h) => h.textContent));
-      // 4ze: on NV-T-047 the officer opens the records and rejects the "one firm" guess with a reason; on NV-T-048 the
-      // agent's same guess is then refused by Tracelink with that reason.
-      if (name === "NV-T-047") {
-        const art = page.locator("section[aria-labelledby='guess-h'] article.guess").first();
-        // 4zt part 4: the why-not lines come from review/why-not/*.cypher; "Show the Cypher" under them shows the files.
-        const wn = art.locator(".guess-against details.hit-more");
-        if (await wn.count()) { await wn.first().locator("summary").click(); info.whyNotCypher = await wn.first().locator("pre").first().textContent(); }
-        if (!info.whyNotCypher?.includes("MATCH")) errs.push("why not: no Cypher shown under the lines");
+      await page.waitForSelector(".sugg-agent article.guess", { timeout: 60000 }).catch(() => errs.push("guesses: none shown"));
+      info.guesses = await page.evaluate(() => [...document.querySelectorAll(".sugg-agent article.guess h4")].map((h) => h.textContent));
+      // The click scrolls the page; a table row under the sticky header reads as "obscured" to axe. Back to the top.
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
+    // 4zu part 5: the record-matching card on the linkage demo case. Before any press: no ids, no "weight", no settings
+    // name outside closed folds; the lead comes before the why columns; each pair once. Then the officer rejects the pair
+    // that changes nothing, and the server refuses to list it as a suggestion again (409, the officer's reason).
+    if (name === meta.demo.linkage) {
+      const card = page.locator("section[aria-labelledby='guess-h']");
+      await card.locator(".matches article.guess").first().waitFor({ timeout: 60000 }).catch(() => errs.push("matches: no pair shown"));
+      const seen = await card.evaluate((el) => {
+        const c = el.cloneNode(true);
+        c.querySelectorAll("details:not([open]) > :not(summary)").forEach((x) => x.remove());
+        const txt = c.textContent ?? "";
+        const arts = [...el.querySelectorAll("article.guess")].map((x) => x.getAttribute("data-pair"));
+        const first = el.querySelector(".matches article.guess");
+        const lead = first?.querySelector(".sugg-lead"), why = first?.querySelector(".sugg-why");
+        return { ids: (txt.match(/(?<!G-)\bNV-[TP]-\d+/g) ?? []).length, weight: /\bweight\b/i.test(txt), settings: /linkage-1/.test(txt),
+                 dup: arts.length - new Set(arts).size, leadFirst: !!lead && !!why && !!(lead.compareDocumentPosition(why) & Node.DOCUMENT_POSITION_FOLLOWING),
+                 lead: lead?.textContent ?? "" };
+      });
+      info.matchCard = seen;
+      if (seen.ids) errs.push(`matches: ${seen.ids} record ids on screen before any fold is opened`);
+      if (seen.weight) errs.push("matches: 'weight' on screen before any fold is opened");
+      if (seen.settings) errs.push("matches: settings name on screen before any fold is opened");
+      if (seen.dup) errs.push("matches: a pair shown twice");
+      if (!seen.leadFirst) errs.push("matches: the lead sentence does not come before the why columns");
+      if (!/check R4 would raise/.test(seen.lead)) errs.push(`matches: lead lacks "check R4 would raise": ${seen.lead}`);
+      const quiet = card.locator("details.match-quiet");
+      if (await quiet.count()) {
+        if (!(await quiet.evaluate((d) => d.open))) await quiet.locator(":scope > summary").click();
+        const art = quiet.locator("article.guess").first();
+        const pair = (await art.getAttribute("data-pair")) ?? "";
         if (await art.locator("form.guess-decide").count()) {
-          const accept = art.getByRole("button", { name: "Accept", exact: true });
-          for (const s of await art.locator("details.guess-rec > summary").all()) await s.click();
-          await art.locator("input[type=text]").fill("Different tax numbers, addresses and bank accounts");
-          info.acceptEnabled = await accept.isEnabled();
-          await art.getByRole("button", { name: "Reject", exact: true }).click();
+          await art.locator(".sugg-cites").click();
+          for (const r of await art.locator(".sugg-ref").all()) await r.click();
+          await art.locator("input[type=text]").fill("Different dates of birth on the two entries");
+          info.acceptEnabled = await art.getByRole("button", { name: /^Accept/ }).isEnabled();
+          await art.getByRole("button", { name: /^Reject/ }).click();
+          if (info.acceptEnabled === false) errs.push("decide: Accept stayed disabled after opening every record");
         }
-        await art.locator(".guess-decided.rejected").waitFor({ timeout: 30000 }).catch(() => errs.push("decide: rejection not shown"));
-        if (info.acceptEnabled === false) errs.push("decide: Accept stayed disabled after opening every record");
-      }
-      if (name === "NV-T-048") {
-        info.blocked = await page.locator(".guess-blocked").textContent({ timeout: 5000 }).catch(() => null);
-        if (!info.blocked?.includes("Different tax numbers")) errs.push("decide: NV-T-048 not refused with the officer's reason");
+        await card.locator(`article.guess[data-pair="${pair}"] .guess-decided.rejected`).waitFor({ timeout: 60000 }).catch(() => errs.push("decide: rejection not shown"));
+        if (!isStatic) {
+          const [a, b] = pair.split("|");
+          const r = await fetch(`${base}/api/case/${name}/match`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ a, b }) });
+          const j = await r.json().catch(() => ({}));
+          info.refusedAgain = r.status;
+          if (r.status !== 409 || !/ruled|already/.test(j.error ?? "")) errs.push(`decide: a rejected pair is not refused (${r.status} ${j.error})`);
+        }
       }
     }
     // 4zi: test the explanations on two demo firms; each row lists records for and against, no score anywhere.

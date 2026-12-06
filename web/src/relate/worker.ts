@@ -121,10 +121,19 @@ function guessList(r: Ready, ref: string, run?: Record<string, unknown>, cutoff:
   const wn = r.guessConf?.whyNot ?? { files: [], nothing: "" };
   const shown = c ? RV.whyNotShown(copyExec(c), wn, GS.listing(copyExec(c))) : { guesses: [], queries: {} };
   const guesses = shown.guesses;
-  const matches = c && r.guessConf ? GS.matches(copyExec(c), r.guessConf, cutoff) : null;
-  const ids = [...guesses.flatMap((g) => g.refs), ...(matches?.rows ?? []).flatMap((m) => [m.a, m.b])];
+  const matches = c && r.guessConf ? GS.matches(copyExec(c), r.guessConf, cutoff, matchCtx(r, c, ref)) : null;
+  const ids = [...guesses.flatMap((g) => g.refs), ...(matches?.rows ?? []).flatMap((m) => m.refs)];
   const records = c ? RV.cards(copyExec(c), ids) : {};
-  return [200, { ref, copy: state, guesses, records, whyNotQueries: shown.queries, matches, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+  const used = new Set((matches?.rows ?? []).flatMap((m) => m.whyNotFrom));
+  const queries = { ...Object.fromEntries(wn.files.filter(([n]) => used.has(n))), ...shown.queries };
+  return [200, { ref, copy: state, guesses, records, whyNotQueries: queries, matches, inBrowser: true, agent: { live: false, model: null }, ...(run ? { run } : {}) }];
+}
+
+/** 4zu part 5: a listed match's why-not lines and what it would change, worked out on throwaway graphs (no write). */
+function matchCtx(r: Ready, c: Copy, ref: string): GS.MatchCtx {
+  const conf = r.guessConf!;
+  return { whyNot: (g) => RV.whyNotLines(copyExec(c), conf.whyNot, { ...g, guessId: "listing", refs: [], reason: "" }),
+           whatIf: (g) => GS.whatIf(copyExec(c), c.part, r.files, conf, g, ref, scratch) };
 }
 
 /** One record-linkage match becomes a suggestion on the copy (the same rules as server.py weigh_match; no model). */

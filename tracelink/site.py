@@ -72,7 +72,7 @@ def guess_conf():
             "whatIf": F.text(F.WHATIF), "whatIfWrite": F.SIDES.strip(),
             "ruledOut": F.text(RV.RULED_OUT), "carry": F.text(RV.CARRY),
             "whyNot": {"files": RV.why_not_files(), "nothing": RV.NOTHING},
-            "matches": {"query": GS.MATCHES, "by": GS.LINKAGE_BY}}
+            "matches": {"query": GS.MATCHES, "ruled": GS.RULED, "by": GS.LINKAGE_BY, "whatIfs": GS.WHAT_IFS}}
 
 
 def copy_queries():

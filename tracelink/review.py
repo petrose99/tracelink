@@ -52,13 +52,18 @@ def _plain(v):
     return str(v)
 
 
+PULL_STAMPS = ("pulledFrom", "pulledAt", "pulledSha256")
+
+
 def versions(db, refs):
     """{ref: version or None}: a short fingerprint of each cited record as the store holds it now (a node's values,
-    or for a register row the link it stands for: its type, both ends and its values). None = not in the store."""
+    or for a register row the link it stands for: its type, both ends and its values). None = not in the store.
+    The stamps a copy puts on a record it pulled in (pulledFrom, pulledAt, pulledSha256) are left out: they say where
+    the copy got the record, not what the record says, so a pulled record matches the office's own."""
     refs = list(dict.fromkeys(refs))
     out = {r: None for r in refs}
     for r in _rows(db, "UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id, properties(n) AS p", {"ids": refs}):
-        out[r["id"]] = {"p": r["p"]}
+        out[r["id"]] = {"p": {k: v for k, v in dict(r["p"]).items() if k not in PULL_STAMPS}}
     rest = [i for i in refs if out[i] is None]
     if rest:
         for r in _rows(db, "UNWIND $ids AS i MATCH (a)-[x]->(b) WHERE x.sourcePk = i AND NOT type(x) IN $d "

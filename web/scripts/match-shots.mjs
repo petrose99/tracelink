@@ -32,11 +32,15 @@ for (const w of [1440, 390]) {
     await weigh.click();
     await card.locator("article.guess").first().waitFor({ timeout: 30000 });
   }
+  await card.locator(".matches article.guess").first().waitFor({ timeout: 30000 });
+  const lead = await card.locator(".matches article.guess .sugg-lead").first().textContent();
+  if (!/check R4 would raise/.test(lead ?? "")) { console.log("FAIL lead:", lead); process.exitCode = 1; }
   await card.screenshot({ path: `${out}/match-weighed-${w}.png` });
   console.log(w, (await card.innerText()).replace(/\s+/g, " ").slice(0, 900));
-  await card.getByLabel("Cutoff (weight)").fill("12");
-  await card.getByRole("button", { name: "List", exact: true }).click();
-  await card.getByText(/No pair in this case copy reaches 12/).waitFor({ timeout: 10000 });
+  await card.locator("details.match-line > summary").click();
+  await card.getByLabel("Lowest score listed").fill("12");
+  await card.getByRole("button", { name: "Show pairs", exact: true }).click();
+  await card.getByText(/No pair in this case scores 12 or more/).waitFor({ timeout: 10000 });
   await card.locator(".matches").screenshot({ path: `${out}/match-cut12-${w}.png` });
   await page.close();
 }

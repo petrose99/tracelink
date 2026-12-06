@@ -268,48 +268,97 @@ def match_reason(m, cutoff):
     return line if len(line) <= REASON_MAX else line[:REASON_MAX - 1] + "…"
 
 
-def matches(db, cutoff=None):
+RULED = (pathlib.Path(__file__).with_name("matches-ruled.cypher")).read_text()
+WHAT_IFS = 5        # matches listed with what they would change before anyone presses; later ones wait for a press
+
+
+def _written(m, side):
+    return m.get(f"{side}Written") or m.get(f"{side}Name") or m[side]
+
+
+def matches(db, cutoff=None, ref=None, what_ifs=WHAT_IFS):
     """The record-linkage matches in the copy at or above the cutoff, with reasons and the guess each became, if any.
 
-    {"settings", "method", "cutoff", "default", "floor", "rows": [...]} or None when the copy has no linkage run."""
+    Each row carries `refs` (the two entries and the records the match rests on), `whyNot` (review/why-not/ run on
+    the pair, as for a stored guess) and, for a stored row or one of the first `what_ifs` unstored rows, `whatIf`:
+    what the nine checks would find if the two entries were one, worked out on a throwaway graph (nothing is written
+    to the copy; the suggestion is stored only when the officer decides). `ruled`: pairs an officer has ruled out.
+
+    {"settings", "method", "cutoff", "default", "floor", "rows": [...], "ruled": [...]} or None without a linkage run."""
     run = linkage_run(db)
     if run is None:
         return None
     c = cutoff_of(run, cutoff)
-    stored = {frozenset((g["a"], g["b"])): g["guessId"] for g in listing(db) if g["kind"] == "same"}
-    rows = []
+    gs = {frozenset((g["a"], g["b"])): g for g in listing(db) if g["kind"] == "same"}
+    rows, script, done = [], None, 0
     for m in _rows(db, MATCHES, {"cutoff": c}):
         rs, start = reasons(m)
-        rows.append({**m, "reasons": rs, "start": start, "guessId": stored.get(frozenset((m["a"], m["b"])))})
+        g = gs.get(frozenset((m["a"], m["b"])))
+        row = {**m, "reasons": rs, "start": start, "guessId": g["guessId"] if g else None,
+               "refs": list(dict.fromkeys([m["a"], m["b"], *(m.get("evidenceIds") or [])]))}
+        got = R.why_not_lines(db, {"kind": "same", "a": m["a"], "b": m["b"], "aName": _written(m, "a"),
+                                   "bName": _written(m, "b")})
+        row["whyNot"], row["whyNotFrom"] = [x for _, x in got], list(dict.fromkeys(n for n, _ in got))
+        if g is not None:
+            row["whatIf"] = g.get("whatIf")
+        elif done < what_ifs:
+            script = script or D.dump(db)
+            row["whatIf"] = what_if(db, {"kind": "same", "a": m["a"], "b": m["b"], "guessId": "listing"}, ref, script)
+            done += 1
+        rows.append(row)
+    ruled = [dict(r) for r in _rows(db, RULED)]
     return {"settings": run["settings"], "method": run["method"], "cutoff": c, "default": float(run["cutoff"]),
-            "floor": float(run["floor"]), "rows": rows}
+            "floor": float(run["floor"]), "rows": rows, "ruled": ruled}
 
 
-def match_guess(db, a, b, cutoff=None):
-    """The guess a listed match becomes when the officer weighs it: kind 'same', the two entries as refs, the template
-    reason and the match's fields kept with it. Refused when the pair is not a listed match at this cutoff."""
-    ms = matches(db, cutoff)
+def match_row(db, a, b, cutoff=None):
+    """The one listed match for the pair a, b (no what-if), or Refused; for the server to word a reason off-thread."""
+    ms = matches(db, cutoff, what_ifs=0)
     if ms is None:
         raise Refused("this case copy has no record linkage")
+    ruled = R.ruled_out(db, "same", None, a, b)
+    if ruled:
+        raise Refused(R.refusal(ruled))
     m = next((r for r in ms["rows"] if {r["a"], r["b"]} == {a, b}), None)
     if m is None:
         raise Refused(f"{a} and {b} are not a match at or above the cutoff {ms['cutoff']:.2f}")
     if m["guessId"]:
         raise Refused(f"already a suggestion: {m['guessId']}")
-    refs = list(dict.fromkeys([m["a"], m["b"], *(m.get("evidenceIds") or [])]))
-    g = check_guess(db, "same", m["a"], m["b"], None, refs, match_reason(m, ms["cutoff"]))
-    g.update({"source": "linkage", "matchWeight": m["weight"], "matchCutoff": ms["cutoff"],
-              "matchSettings": ms["settings"],
+    return m
+
+
+_NOT_PLAIN = re.compile(r"\d|NV-|[\r\n]")
+
+
+def plain_reason(line):
+    """A model-written one-line reason, kept only if it is one line of plain words: no figures, no record ids, at most
+    REASON_MAX characters. None otherwise (the template is used)."""
+    line = str(line or "").strip().strip('"“”').strip()
+    if not line or len(line) > REASON_MAX or _NOT_PLAIN.search(line):
+        return None
+    return line
+
+
+def match_guess(db, a, b, cutoff=None, reason=None):
+    """The guess a listed match becomes when the officer weighs it: kind 'same', the two entries as refs, a one-line
+    reason (the model's when one wrote a plain line, else the template) and the match's fields kept with it. Refused
+    when the pair is not a listed match at this cutoff."""
+    m = match_row(db, a, b, cutoff)
+    c = cutoff_of(linkage_run(db), cutoff)
+    said = plain_reason(reason)
+    g = check_guess(db, "same", m["a"], m["b"], None, m["refs"], said or match_reason(m, c))
+    g.update({"source": "linkage", "matchWeight": m["weight"], "matchCutoff": c,
+              "matchSettings": linkage_run(db)["settings"], "reasonBy": "model" if said else "template",
               "matchReasons": json.dumps({"reasons": m["reasons"], "start": m["start"]}, separators=(",", ":"))})
     return g
 
 
-def add_match(db, case, a, b, cutoff=None):
+def add_match(db, case, a, b, cutoff=None, reason=None):
     """Store one listed match as a suggestion on the copy and work out what the nine checks would find with it (the
     same path as the agent's guesses: check, store, what-if). Run on the copy's own thread. Refused → Refused."""
     if _rows(db, "MATCH (c:CaseCopy) WHERE c.sealed = true RETURN 1 AS x"):
         raise Refused("this case copy is sealed: nothing more can be added")
-    g = match_guess(db, a, b, cutoff)
+    g = match_guess(db, a, b, cutoff, reason)
     try:
         g = store(db, case, g, f"{LINKAGE_BY} ({g['matchSettings']})")
     except Exception as e:     # noqa: BLE001 - a sealed copy is opened read-only and Relate refuses the write

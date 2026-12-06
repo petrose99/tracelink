@@ -881,14 +881,21 @@ export interface CaseGuess {
   /** A suggestion from record linkage (4zu): the match weight, the cutoff it was listed at, and what each field added. */
   source?: "linkage"; matchWeight?: number; matchCutoff?: number; matchSettings?: string;
   matchReasons?: { reasons: MatchReason[]; start: number };
+  /** 4zu part 5: who wrote the one-line reason of a record-linkage suggestion (the AI model, or the plain template). */
+  reasonBy?: "model" | "template";
 }
 /** Record-linkage matches in the case copy at or above the officer's cutoff (tracelink/matches.cypher). */
 export interface MatchReason { field: string; level: string; weight: number }
 export interface MatchRow {
   a: string; b: string; kind: string; aName: string | null; bName: string | null; aWritten: string | null; bWritten: string | null;
   weight: number; probability: number; reasons: MatchReason[]; start: number; guessId: string | null;
+  /** 4zu part 5: the two entries and the records the match rests on; what argues against it (review/why-not/); what
+   * the nine checks would find if the two were one, worked out on listing for the first few rows (else absent). */
+  refs: string[]; whyNot: string[]; whyNotFrom: string[]; whatIf?: CaseGuess["whatIf"] | null;
 }
-export interface CaseMatches { settings: string; method: string; cutoff: number; default: number; floor: number; rows: MatchRow[] }
+/** A pair an officer ruled out (a NOT_SAME link in the copy), with their reason and date. */
+export interface RuledPair { a: string; b: string; kind: string; aName: string | null; bName: string | null; reason: string | null; at: string | null; case: string | null }
+export interface CaseMatches { settings: string; method: string; cutoff: number; default: number; floor: number; rows: MatchRow[]; ruled?: RuledPair[] }
 export interface GuessRun { mode: "agent" | "scripted"; model: string | null; summary: string; made: string[];
   refused: { kind: string; type: string | null; a: string; b: string; error: string }[]; seconds?: number; note?: string;
   /** 4zm: the model failed or gave nothing, so these are the scripted ones (note says which). */
@@ -906,7 +913,9 @@ export interface CaseGuesses { ref: string; copy: "none" | "open" | "sealed"; gu
   records?: Record<string, GuessRecord>; ledger?: { file: string; decisions: number };
   /** The why-not files these guesses' lines came from: {file name: query}. */
   whyNotQueries?: Record<string, string>; matches?: CaseMatches | null;
-  agent?: { live: boolean; model: string | null }; run?: GuessRun; decided?: LedgerEntry; ruling?: string | null }
+  agent?: { live: boolean; model: string | null }; run?: GuessRun; decided?: LedgerEntry; ruling?: string | null;
+  /** The guessId a weighed match was stored as (POST /match). */
+  added?: string }
 export type GuessResult = { ok: true; data: CaseGuesses } | { ok: false; message: string };
 
 export async function caseGuesses(ref: string, propose = false, ticket?: string, signal?: AbortSignal, cutoff?: number | null): Promise<GuessResult> {

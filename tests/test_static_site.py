@@ -270,15 +270,16 @@ def test_guesses_in_the_browser_match_python(db, files, tmp_path):
 
 
 def test_an_officer_rejection_is_refused_the_same_way_in_the_browser(db, files, tmp_path):
-    """4ze: a guess an officer rejected (here on NV-T-047) is refused on NV-T-048 in the browser with the same words."""
+    """4ze: a guess an officer rejected (here NV-P-050 directing NV-T-051, ruled on NV-T-051) is refused on NV-T-052,
+    whose scripted guess it is, in the browser with the same words."""
     from agent import propose as P
     from tracelink import review as RV
-    e = {"at": "2026-12-02T10:00:00Z", "officer": "o", "case": "NV-T-047", "guessId": "G-NV-T-047-1", "kind": "same",
-         "type": None, "a": "NV-T-047", "b": "NV-T-048", "decision": "reject", "reason": "different tax numbers"}
-    got = browser(files, [{"op": "guesses", "args": ["NV-T-048", [], [e]]}])[0]
-    cc = CC.CaseCopy("NV-T-048", tmp_path)
+    e = {"at": "2026-12-02T10:00:00Z", "officer": "o", "case": "NV-T-051", "guessId": "G-NV-T-051-9", "kind": "link",
+         "type": "DIRECTS", "a": "NV-P-050", "b": "NV-T-051", "decision": "reject", "reason": "no such director"}
+    got = browser(files, [{"op": "guesses", "args": ["NV-T-052", [], [e]]}])[0]
+    cc = CC.CaseCopy("NV-T-052", tmp_path)
     cc.make(db, "demo file", checks.run(db))
-    res = P.investigate(lambda fn: fn(cc.open()), "NV-T-048", cfg=False, rejected=[e])
+    res = P.investigate(lambda fn: fn(cc.open()), "NV-T-052", cfg=False, rejected=[e])
     assert got["body"]["made"] == [] and got["body"]["refused"] == [r["error"] for r in res["refused"]]
     assert got["body"]["refused"][0] == RV.refusal(e)
     cc.close()
@@ -330,12 +331,27 @@ def test_the_writing_check_in_the_browser_matches_python(files):
 def test_record_linkage_suggestions_in_the_browser_match_python(db, files, tmp_path):
     """4zu part 4: the matches listed at a cutoff and a weighed match say the same in the browser as on the server."""
     from tracelink import guesses as GS
+    from tracelink import review as RV
+    ruled = {"at": "2026-12-04T14:05:00Z", "officer": "o", "case": "NV-T-001", "guessId": "G-NV-T-001-1", "kind": "same",
+             "type": None, "a": "NV-P-031", "b": "NV-P-067", "decision": "reject", "reason": "two people", "seq": 0}
     got = browser(files, [{"op": "matches", "args": ["NV-T-003", None, [["NV-P-065", "NV-P-003"], ["NV-P-003", "NV-P-065"]]]},
-                          {"op": "matches", "args": ["NV-T-003", 30, []]}])
+                          {"op": "matches", "args": ["NV-T-003", 30, []]},
+                          {"op": "matches", "args": ["NV-T-031", None, [["NV-P-031", "NV-P-067"]], [ruled]]}])
     cc = CC.CaseCopy("NV-T-003", tmp_path)
     cc.make(db, "demo file", checks.run(db))
     cx = cc.open()
-    before = GS.matches(cx)
+
+    def same(m):        # the browser's what-if findings carry no `why`/`refs` and take their own time (pre-existing)
+        m = json.loads(json.dumps(m))
+        for r in m["rows"]:
+            w = r.get("whatIf")
+            if w:
+                w.pop("ms", None)
+                for h in w["added"] + w["gone"]:
+                    h.pop("why", None), h.pop("refs", None)
+        return m
+    before = same(GS.matches(cx, None, "NV-T-003"))
+    assert any(r.get("whatIf") and r["whatIf"]["added"] for r in before["rows"])
     made, refused = [], []
     for a, b in (("NV-P-065", "NV-P-003"), ("NV-P-003", "NV-P-065")):
         try:
@@ -343,11 +359,21 @@ def test_record_linkage_suggestions_in_the_browser_match_python(db, files, tmp_p
         except GS.Refused as e:
             refused.append(str(e))
     body = got[0]["body"]
-    assert body["before"] == before
-    assert body["after"] == GS.matches(cx)
+    assert same(body["before"]) == before
+    assert same(body["after"]) == same(GS.matches(cx, None, "NV-T-003"))
     assert body["refused"] == refused
     for b, p in zip(body["made"], made):
         for k in ("guessId", "kind", "a", "b", "refs", "reason", "by", "says", "matchReasons", "matchWeight"):
             assert b[k] == p[k], k
-    assert got[1]["body"]["before"] == GS.matches(cx, 30)
+    assert same(got[1]["body"]["before"]) == same(GS.matches(cx, 30, "NV-T-003"))
+    cc.close()
+    cc = CC.CaseCopy("NV-T-031", tmp_path / "r")      # a pair an officer ruled out: listed as ruled, refused alike
+    cc.make(db, "demo file", checks.run(db))
+    cx = cc.open()
+    RV.carry(cx, [ruled])
+    b = got[2]["body"]
+    assert same(b["before"]) == same(GS.matches(cx, None, "NV-T-031")) and b["before"]["ruled"][0]["reason"] == "two people"
+    with pytest.raises(GS.Refused) as e:
+        GS.add_match(cx, "NV-T-031", "NV-P-031", "NV-P-067")
+    assert b["refused"] == [str(e.value)] and "ruled this out" in b["refused"][0]
     cc.close()

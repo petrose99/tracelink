@@ -743,3 +743,24 @@ details .blind-notes { margin-top: 6px; }
 .match-why .match-total th, .match-why .match-total td { font-weight: 600; border-bottom: 0; }
 .match { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .match-cut { align-items: center; }
+
+/* Links the register may be missing (4zu part 5): one card, two sources; each pair once; the lead first. */
+.sugg-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.sugg-h3 { font-size: 17px; margin-top: 8px; }
+.sugg-title { font-size: 17px; line-height: 1.35; }
+.sugg-strength { justify-self: start; align-self: flex-start; }
+.sugg-lead { font-size: 15px; line-height: 1.5; max-width: 72ch; }
+.sugg-why { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 12px; padding: 10px 14px; }
+.sugg-why ul { margin: 0; padding-left: 18px; }
+.sugg-why ul li + li { margin-top: 2px; }
+@media (max-width: 760px) { .sugg-why { grid-template-columns: 1fr; } }
+.sugg-status { font-size: 12px; color: var(--muted); }
+.sugg-card { padding: 4px 8px 6px 22px; }
+.sugg-id { text-align: right; }
+.match-score > summary, .match-quiet > summary, .match-line > summary, .match-ruled > summary { cursor: pointer; font-size: 13px; color: var(--blue); min-height: 28px; display: flex; align-items: center; }
+.match-quiet > .stack-sm, .match-line > .stack-sm, .match-score > .stack-sm { margin-top: 6px; }
+.match-ruled ul { margin: 4px 0 0; padding-left: 18px; }
+.sugg-agent { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 4px; }
+@media (max-width: 760px) {
+  .match-score > summary, .match-quiet > summary, .match-line > summary, .match-ruled > summary { min-height: 44px; }
+}

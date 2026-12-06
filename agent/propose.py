@@ -1,8 +1,11 @@
-"""The agent works on the case copy: it reads the copy and may propose guesses, through two narrow tools only.
+"""The agent works on the case copy: it reads the copy and may propose guesses, through one narrow tool only.
 
 The case copy (tracelink/casecopy.py) is the one place the agent may write, and only guesses (tracelink/guesses.py):
-  propose_link            a register link the records hint at (DIRECTS, OWNS, HOLDS, LOCATED_AT);
-  propose_same_taxpayer   two register entries that may be one firm, one person or one party abroad.
+  propose_link            a register link the records hint at (DIRECTS, OWNS, HOLDS, LOCATED_AT).
+Two register entries that may be one firm, person or party abroad come from record matching (world/linkage.py,
+tracelink/guesses.py matches), never from the agent: a call to the old propose_same_taxpayer tool is refused with
+SAME_FROM_MATCHING (step 4zu part 5). Record matching may ask the model for one thing only: the one-line reason of a
+match the officer weighs (match_reason below), and a template stands in when no model answers.
 Its free Cypher on the copy stays read-only: the copy's connection can write, so any query that is not a plain read
 is refused before it runs. After each guess the SERVER makes it real in a throwaway in-memory Relate graph, reruns
 the nine checks and tells the agent (and later the officer) what changed. What the agent says a check does counts
@@ -48,7 +51,7 @@ def not_a_read(query):
     m = _WRITE.search(q)
     if m:
         return (f"{m.group(1).upper()} is refused: on the case copy you may only read; propose a guess with "
-                "propose_link or propose_same_taxpayer instead")
+                "propose_link instead")
     if _PROC.search(q):
         return "procedure calls are refused on the case copy; use plain MATCH ... RETURN"
     return None
@@ -140,6 +143,7 @@ def _sealed(db):
         return False
 
 
+SAME_FROM_MATCHING = "Two entries that may be one come from record matching, not from the agent."
 READ_TOOLS = ["taxpayer", "money", "find_name", "run_checks", "record", "cypher"]
 PROPOSE = {
     "propose_link": ("Propose a register link the records hint at but the register lacks. Stored as a guess on the "
@@ -149,17 +153,13 @@ PROPOSE = {
                      {"a": "id of the person, party or firm the link starts at", "b": "id of the firm, account or "
                       "address it goes to", "type": "DIRECTS, OWNS, HOLDS or LOCATED_AT",
                       "refs": "the record ids the guess rests on", "reason": "one line: why"}),
-    "propose_same_taxpayer": ("Propose that two register entries are one and the same (two firms, two people or two "
-                              "parties abroad). Stored as a guess, never a record; the server tells you what the "
-                              "nine checks would find if it were true.",
-                              {"a": "id of the first entry", "b": "id of the second entry",
-                               "refs": "the record ids the guess rests on", "reason": "one line: why"}),
 }
 
 SYSTEM = """You are a case agent at the Norvale Revenue Office, working on ONE case's own copy of the records (a
 Relate graph). Look for links the records hint at but the register does not hold: an owner or director nobody
-declared, two register entries that are one firm or one person. You may read with the tools, and you may propose
-at most four guesses with propose_link or propose_same_taxpayer.
+declared, a firm's account or address the register lacks. You may read with the tools, and you may propose at most
+four guesses with propose_link. Two register entries that may be one person or firm are found by record matching,
+not by you.
 
 Rules:
 - A guess is a question for the officer, not a finding. Propose one only when records point to it, cite them in
@@ -187,8 +187,8 @@ def dispatch(desk, name, args):
     if name == "propose_link":
         return desk.propose("link", args.get("a"), args.get("b"), args.get("type"), args.get("refs") or [],
                             args.get("reason"))
-    if name == "propose_same_taxpayer":
-        return desk.propose("same", args.get("a"), args.get("b"), None, args.get("refs") or [], args.get("reason"))
+    if name == "propose_same_taxpayer":     # step 4zu part 5: same-entry suggestions come from record matching
+        return desk._no("same", args.get("a"), args.get("b"), None, SAME_FROM_MATCHING)
     if name not in READ_TOOLS:
         return {"error": f"unknown tool {name}"}
     return call(desk.graph, name, args)
@@ -285,3 +285,28 @@ def main(argv=None):
 
 if __name__ == "__main__":
     main()
+
+
+# ---------- the one thing the model may write for record matching (step 4zu part 5) ----------
+MATCH_SYSTEM = """You write one line for a tax officer. Record matching (no AI) compared two register entries field by
+field and lists them as maybe one person, firm or party abroad. Say in plain words, from the field comparisons given,
+why they may be one. Do not say they are the same: it is a question for the officer. No numbers, no scores, no ids.
+At most 30 words. Reply with the line only."""
+
+
+def match_reason(m, cfg=None):
+    """The model's one-line reason for a record-linkage match the officer weighs, or None (no model, no answer, or a
+    line that is not plain: tracelink/guesses.py plain_reason). One model call; the caller falls back to the template.
+    The model never decides whether a pair is listed or what it changes: matching and the checks do that."""
+    cfg = cfg if cfg is not None else B.config()
+    if not cfg:
+        return None
+    said = "; ".join(f"{r['field']}: {r['level']}" for r in m.get("reasons") or [])
+    who = {"Person": "two people", "Taxpayer": "two firms"}.get(m.get("kind"), "two parties abroad")
+    ask = (f"The register has {who}, written “{m.get('aWritten') or m.get('aName')}” and "
+           f"“{m.get('bWritten') or m.get('bName')}”. What the fields say: {said}.")
+    try:
+        msg = B.ask_model([{"role": "system", "content": MATCH_SYSTEM}, {"role": "user", "content": ask}], cfg)
+    except Exception:      # noqa: BLE001 - busy, down or refused: the template stands in
+        return None
+    return G.plain_reason(msg.get("content"))

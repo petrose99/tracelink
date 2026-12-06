@@ -95,21 +95,21 @@ def test_a_desk_seal_carries_the_ledger_decisions_on_its_case_only(tmp_path):
     hits = checks.run(db)
     try:
         desk = C.Desk(tmp_path, lambda fn: fn(db, "demo file"), hits)
-        desk.open("NV-T-047")
-        desk.run("NV-T-047", lambda c: P.investigate(lambda fn: fn(c), "NV-T-047", cfg=False))
-        g = desk.run("NV-T-047", lambda c: G.listing(c)[0])
+        desk.open("NV-T-051")
+        desk.run("NV-T-051", lambda c: P.investigate(lambda fn: fn(c), "NV-T-051", cfg=False))
+        g = desk.run("NV-T-051", lambda c: G.listing(c)[0])
         ledger = R.Ledger(tmp_path / "ledger.jsonl")
-        e = ledger.append(R.entry("NV-T-047", g, "reject", "not one firm", R.DEFAULT_OFFICER,
+        e = ledger.append(R.entry("NV-T-051", g, "reject", "no such director", R.DEFAULT_OFFICER,
                                   R.versions(db, g["refs"])))
-        desk.run("NV-T-047", lambda c: R.mark(c, g["guessId"], "reject", "not one firm", R.DEFAULT_OFFICER, e["at"]))
+        desk.run("NV-T-051", lambda c: R.mark(c, g["guessId"], "reject", "no such director", R.DEFAULT_OFFICER, e["at"]))
         ledger.append({**e, "case": "NV-T-061", "guessId": "G-NV-T-061-1"})       # another case's decision
-        s = desk.seal("NV-T-047", ledger.entries())["seal"]
+        s = desk.seal("NV-T-051", ledger.entries())["seal"]
         desk.close()
     finally:
         db.close()
     assert [x["guessId"] for x in s["decisions"]] == [g["guessId"]]
     assert s["sealSha256"] == C.seal_sha256(s)
-    r = V.verify(tmp_path / "NV-T-047.seal.json")
+    r = V.verify(tmp_path / "NV-T-051.seal.json")
     assert r["ok"], r["problems"]
     assert any(x.startswith("matches    officer's decision ") for x in r["lines"])
 

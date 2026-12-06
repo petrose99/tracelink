@@ -165,6 +165,12 @@ def test_relate_says_what_a_guess_changes_as_the_old_compare_did(tmp_path, monke
             cc.make(db, "demo file", hits)
             P.investigate(lambda fn: fn(cc.open()), ref, cfg=False)
             cc.close()
+        # 4zu part 5: no scripted guess merges two firms any more; this one makes a finding go (R4 on NV-T-047+048).
+        from tracelink import guesses as GS
+        cc = CC.CaseCopy("NV-T-047", tmp_path)
+        cc.make(db, "demo file", hits)
+        GS.what_if(cc.open(), {"kind": "same", "type": None, "a": "NV-T-047", "b": "NV-T-048", "guessId": "t"}, "NV-T-047")
+        cc.close()
     finally:
         db.close()
     assert len(seen) >= 5 and any(new["added"] for _, new in seen) and any(new["gone"] for _, new in seen)

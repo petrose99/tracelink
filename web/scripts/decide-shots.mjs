@@ -19,10 +19,11 @@ for (const w of [1440, 390]) {
     const card = page.locator("section[aria-labelledby='guess-h']");
     await card.waitFor();
     if (!(await card.locator("article.guess").count())) {
-      await card.getByRole("button", { name: /Ask the agent/ }).click();
+      await card.getByRole("button", { name: /Ask the AI agent/ }).click();
       await card.locator("article.guess, .guess-blocked").first().waitFor({ timeout: 60000 }).catch(() => null);
     }
-    for (const s of await card.locator("details.guess-rec > summary").all()) await s.click();
+    for (const c of await card.locator(".sugg-cites").all()) await c.click();
+    for (const s of await card.locator(".sugg-ref").all()) await s.click();
     await card.screenshot({ path: `${out}/guesses-${r}-${w}.png` });
     console.log(w, r, (await card.innerText()).replace(/\s+/g, " ").slice(0, 300));
   }

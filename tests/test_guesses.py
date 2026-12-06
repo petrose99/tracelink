@@ -70,7 +70,8 @@ def test_what_if_names_the_new_finding(office):
     assert g["says"] == "With this guess, R2 would also raise Kite Motors."
     cc.close()
     cc, _ = copy_of(office, "NV-T-047", "wi")     # the poor guess: one business under two names hides R4
-    P.investigate(run_on(cc), "NV-T-047", cfg=False)
+    P.Desk(run_on(cc), "NV-T-047", "test").propose(          # not the agent's since 4zu part 5; the rules still hold
+        "same", "NV-T-047", "NV-T-048", None, ["PAY-00077"], "one business under two names")
     g = G.listing(cc.open())[0]
     assert [h["check"] for h in g["whatIf"]["gone"]] == ["R4"] and not g["whatIf"]["added"]
     cc.close()
@@ -111,10 +112,10 @@ def test_refused_guesses_say_why(office, kind, a, b, typ, refs, reason, says):
 
 
 def test_the_same_guess_twice_is_refused(office):
-    cc, _ = copy_of(office, "NV-T-047", "twice")
-    P.investigate(run_on(cc), "NV-T-047", cfg=False)
-    res = P.investigate(run_on(cc), "NV-T-047", cfg=False)
-    assert "already proposed as G-NV-T-047-1" in res["refused"][0]["error"]
+    cc, _ = copy_of(office, "NV-T-043", "twice")
+    P.investigate(run_on(cc), "NV-T-043", cfg=False)
+    res = P.investigate(run_on(cc), "NV-T-043", cfg=False)
+    assert "already proposed as G-NV-T-043-1" in res["refused"][0]["error"]
     assert len(G.listing(cc.open())) == 1
     cc.close()
 

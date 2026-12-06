@@ -81,13 +81,17 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
       const cx = (cy, p) => JSON.parse(cdb.execute(cy, p ? JSON.stringify(p) : null));
       X.load(cx, part);
       const scratch = () => { const s = new RelateDb(); return { exec: (cy, p) => JSON.parse(s.execute(cy, p ? JSON.stringify(p) : null)), free: () => s.free() }; };
-      const before = GS.matches(cx, checks.guess, args[1] ?? null);
+      const ctx = { whyNot: (g) => RV.whyNotLines(cx, checks.guess.whyNot, { ...g, guessId: "listing", refs: [], reason: "" }),
+                    whatIf: (g) => GS.whatIf(cx, part, checks.files, checks.guess, g, ref, scratch) };
+      const ruledOut = (kind, type, a, b) => { const e = RV.ruledOut(cx, checks.guess.ruledOut, kind, type, a, b); return e ? RV.refusal(e) : null; };
+      if (args[3]) RV.carry(cx, checks.guess.carry, args[3]);
+      const before = GS.matches(cx, checks.guess, args[1] ?? null, ctx);
       const made = [], refused = [];
       for (const [a, b] of args[2] ?? []) {
-        try { made.push(GS.addMatch(cx, part, checks.files, checks.guess, ref, a, b, args[1] ?? null, scratch)); }
+        try { made.push(GS.addMatch(cx, part, checks.files, checks.guess, ref, a, b, args[1] ?? null, scratch, ruledOut)); }
         catch (e) { if (e instanceof GS.Refused) refused.push(e.message); else throw e; }
       }
-      const after = GS.matches(cx, checks.guess, args[1] ?? null);
+      const after = GS.matches(cx, checks.guess, args[1] ?? null, ctx);
       cdb.free();
       out.push({ status: 200, body: { before, after, made, refused } });
       continue;

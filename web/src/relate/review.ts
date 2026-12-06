@@ -81,11 +81,16 @@ function fnv(s: string): string {   // a short fingerprint (not a security hash)
 }
 const canon = (v: unknown): string => JSON.stringify(v, (_k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, (x as Record<string, unknown>)[k]])) : x));
 
-/** {ref: version or null}: each cited record's fingerprint as this graph holds it now (null = not there). */
+const PULL_STAMPS = new Set(["pulledFrom", "pulledAt", "pulledSha256"]);
+
+/** {ref: version or null}: each cited record's fingerprint as this graph holds it now (null = not there). The stamps a
+ * copy puts on a record it pulled in are left out (tracelink/review.py versions): they say where it came from. */
 export function versions(exec: Exec, refs: string[], derived: string[]): Record<string, string | null> {
   const ids = [...new Set(refs)];
   const got: Record<string, Record<string, unknown>> = {};
-  for (const r of rows(exec, "UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id, properties(n) AS p", { ids })) got[r.id as string] = { p: r.p };
+  for (const r of rows(exec, "UNWIND $ids AS i MATCH (n {id: i}) RETURN n.id AS id, properties(n) AS p", { ids })) {
+    got[r.id as string] = { p: Object.fromEntries(Object.entries(r.p as Record<string, unknown>).filter(([k]) => !PULL_STAMPS.has(k))) };
+  }
   const rest = ids.filter((i) => !got[i]);
   if (rest.length) {
     for (const r of rows(exec, "UNWIND $ids AS i MATCH (a)-[x]->(b) WHERE x.sourcePk = i AND NOT type(x) IN $d RETURN x.sourcePk AS id, type(x) AS t, a.id AS a, b.id AS b, properties(x) AS p", { ids: rest, d: derived })) {

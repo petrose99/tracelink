@@ -23,7 +23,7 @@ export interface GuessConf {
   ruledOut: string;                                   // review/ruled-out.cypher: has an officer ruled this guess out?
   carry: string;                                      // review/carry.cypher: rejections into the copy, as links
   whyNot: WhyNotConf;                                 // review/why-not/*.cypher: what argues against a guess
-  matches?: { query: string; by: string };            // tracelink/matches.cypher: record-linkage matches at a cutoff (4zu)
+  matches?: { query: string; ruled?: string; by: string; whatIfs?: number };   // tracelink/matches.cypher (+ matches-ruled.cypher) (4zu)
 }
 export interface WhyNotConf { files: [string, string][]; nothing: string }
 export interface Finding { check: string; title: string; members: string[]; names: string[] }
@@ -221,8 +221,15 @@ export interface MatchRow {
   a: string; b: string; kind: string; aName: string | null; bName: string | null; aWritten: string | null; bWritten: string | null;
   weight: number; probability: number; fields: string[]; levels: string[]; fieldWeights: number[]; evidenceIds: string[];
   aboveCutoff: boolean; reasons: MatchReason[]; start: number; guessId: string | null;
+  /** 4zu part 5: the two entries and the records the match rests on; what argues against it; what it would change. */
+  refs: string[]; whyNot: string[]; whyNotFrom: string[]; whatIf?: WhatIf | null;
 }
-export interface Matches { settings: string; method: string; cutoff: number; default: number; floor: number; rows: MatchRow[] }
+export interface Ruled { a: string; b: string; kind: string; aName: string | null; bName: string | null; reason: string | null; at: string | null; case: string | null }
+export interface Matches { settings: string; method: string; cutoff: number; default: number; floor: number; rows: MatchRow[]; ruled: Ruled[] }
+/** What the caller can work out for a listed match without this module importing anything (tracelink/guesses.py matches):
+ *  the why-not lines (relate/review.ts whyNotLines) and the what-if on a throwaway graph (whatIf above). */
+export interface MatchCtx { whyNot?: (g: { kind: "same"; type: null; a: string; b: string; aName: string; bName: string }) => [string, string][];
+  whatIf?: (g: { kind: "same"; type: null; a: string; b: string; guessId: string }) => WhatIf }
 
 const round2 = (x: number) => Math.round(x * 100) / 100;
 
@@ -234,19 +241,27 @@ export function cutoffOf(run: { cutoff: number; floor: number }, asked: unknown)
 }
 
 /** The record-linkage matches in the copy at or above the cutoff, with field reasons and the guess each became. */
-export function matches(exec: Exec, conf: GuessConf, cutoff: unknown = null): Matches | null {
+export function matches(exec: Exec, conf: GuessConf, cutoff: unknown = null, ctx: MatchCtx = {}, whatIfs: number = conf.matches?.whatIfs ?? 5): Matches | null {
   if (!conf.matches) return null;
   const run = rows(exec, "MATCH (l:LinkageRun) RETURN l.settings AS settings, l.cutoff AS cutoff, l.floor AS floor, l.method AS method LIMIT 1")[0];
   if (!run) return null;
   const c = cutoffOf(run as { cutoff: number; floor: number }, cutoff);
-  const stored = new Map(listing(exec).filter((g) => g.kind === "same").map((g) => [[g.a, g.b].sort().join("|"), g.guessId]));
+  const stored = new Map(listing(exec).filter((g) => g.kind === "same").map((g) => [[g.a, g.b].sort().join("|"), g]));
+  let done = 0;
   const out = rows(exec, conf.matches.query, { cutoff: c }).map((m0) => {
     const m = m0 as unknown as MatchRow;
     const reasons = (m.fields ?? []).map((f, i) => ({ field: f, level: m.levels[i], weight: round2(Number(m.fieldWeights[i])) }));
     const start = round2(Number(m.weight) - reasons.reduce((t, r) => t + r.weight, 0));
-    return { ...m, reasons, start, guessId: stored.get([m.a, m.b].sort().join("|")) ?? null };
+    const g = stored.get([m.a, m.b].sort().join("|"));
+    const refs = [...new Set([m.a, m.b, ...(m.evidenceIds ?? [])])];
+    const got = ctx.whyNot?.({ kind: "same", type: null, a: m.a, b: m.b, aName: m.aWritten || m.aName || m.a, bName: m.bWritten || m.bName || m.b }) ?? [];
+    const row: MatchRow = { ...m, reasons, start, guessId: g?.guessId ?? null, refs, whyNot: got.map(([, x]) => x), whyNotFrom: [...new Set(got.map(([n]) => n))] };
+    if (g) row.whatIf = g.whatIf ?? null;
+    else if (ctx.whatIf && done < whatIfs) { row.whatIf = ctx.whatIf({ kind: "same", type: null, a: m.a, b: m.b, guessId: "listing" }); done++; }
+    return row;
   });
-  return { settings: run.settings as string, method: run.method as string, cutoff: c, default: Number(run.cutoff), floor: Number(run.floor), rows: out };
+  const ruled = conf.matches.ruled ? rows(exec, conf.matches.ruled).map((r) => r as unknown as Ruled) : [];
+  return { settings: run.settings as string, method: run.method as string, cutoff: c, default: Number(run.cutoff), floor: Number(run.floor), rows: out, ruled };
 }
 
 /** The plain one-line reason stored with a match suggestion (the same template as tracelink/guesses.py match_reason). */
@@ -258,18 +273,20 @@ export function matchReason(m: MatchRow, cutoff: number, max: number): string {
 /** One listed match becomes a suggestion on the copy, with its what-if (tracelink/guesses.py add_match). */
 export function addMatch(copyExec: Exec, part: Dump, files: CheckFile[], conf: GuessConf, ref: string, a: string, b: string, cutoff: unknown,
                          scratch: () => { exec: Exec; free: () => void }, ruled: RuledOut = null): Guess {
-  const ms = matches(copyExec, conf, cutoff);
+  const ms = matches(copyExec, conf, cutoff, {}, 0);
   if (!ms) throw new Refused("this case copy has no record linkage");
+  const said = ruled?.("same", null, a, b);
+  if (said) throw new Refused(said);
   const m = ms.rows.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
   if (!m) throw new Refused(`${a} and ${b} are not a match at or above the cutoff ${ms.cutoff.toFixed(2)}`);
   if (m.guessId) throw new Refused(`already a suggestion: ${m.guessId}`);
-  const refs = [...new Set([m.a, m.b, ...(m.evidenceIds ?? [])])];
+  const refs = m.refs;
   const c = checkGuess(copyExec, conf, "same", m.a, m.b, null, refs, matchReason(m, ms.cutoff, conf.reasonMax), ruled);
   const n = rows(copyExec, "MATCH (g:Guess) RETURN count(g) AS n")[0].n as number;
   const at = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const matchReasons = JSON.stringify({ reasons: m.reasons, start: m.start });
   const g = { ...c, guessId: `G-${ref}-${Number(n) + 1}`, case: ref, by: `${conf.matches!.by} (${ms.settings})`, status: "proposed", at,
-              source: "linkage", matchWeight: m.weight, matchCutoff: ms.cutoff, matchSettings: ms.settings, matchReasons };
+              source: "linkage", reasonBy: "template", matchWeight: m.weight, matchCutoff: ms.cutoff, matchSettings: ms.settings, matchReasons };
   const w = whatIf(copyExec, part, files, conf, g, ref, scratch);
   const stored = { ...g, whatIf: JSON.stringify(w), says: say(w) };
   rows(copyExec, "CREATE (x:Guess) SET x = $g", { g: Object.fromEntries(Object.entries(stored).filter(([, v]) => v != null)) });

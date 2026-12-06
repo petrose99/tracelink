@@ -226,8 +226,10 @@ class World:
         def look(db):
             gs = Guess.listing(db)
             qs = Review.why_not_shown(db, gs)
-            ms = Guess.matches(db, cutoff)
-            ids = [r for g in gs for r in g["refs"]] + [x for m in (ms or {}).get("rows", []) for x in (m["a"], m["b"])]
+            ms = Guess.matches(db, cutoff, ref)
+            ids = [r for g in gs for r in g["refs"]] + [x for m in (ms or {}).get("rows", []) for x in m["refs"]]
+            used = {n for m in (ms or {}).get("rows", []) for n in m["whyNotFrom"]} - set(qs)
+            qs.update({n: q for n, q in Review.why_not_files() if n in used})
             return gs, Review.cards(db, ids), qs, ms
         gs, recs, qs, ms = self.copies.run(ref, look) if st["state"] != "none" else ([], {}, {}, None)
         return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "records": recs, "agent": A.describe(),
@@ -277,7 +279,9 @@ class World:
 
     def weigh_match(self, ref, body):
         """POST /api/case/<ref>/match {a, b, cutoff?}: one record-linkage match becomes a suggestion on the copy, with
-        what the nine checks would find if the two entries were one (tracelink/guesses.py add_match). No model."""
+        what the nine checks would find if the two entries were one (tracelink/guesses.py add_match). The model, when
+        one is set up, writes only the one-line reason (agent/propose.py match_reason), off the copy's thread; without
+        one, or when its line is not plain, a template does."""
         bad = self._firm(ref)
         if bad:
             return bad
@@ -292,9 +296,18 @@ class World:
         if st["state"] == "sealed":
             return 409, {"error": "this case copy is sealed: nothing more can be added"}
 
+        rejected = self.review.rejections()
+
+        def row(db):
+            Review.carry(db, rejected)     # an officer's rejection cuts the match before it is listed
+            return Guess.match_row(db, a, b, cutoff)
+        try:
+            said = P.match_reason(self.copies.run(ref, row))
+        except Guess.Refused as e:
+            return 409, {"error": str(e)}
+
         def work(db):
-            Review.carry(db, self.review.rejections())     # an officer's rejection cuts the match before it is listed
-            return Guess.add_match(db, ref, a, b, cutoff)
+            return Guess.add_match(db, ref, a, b, cutoff, said)
         try:
             g = self.copies.run(ref, work)
         except Guess.Refused as e:

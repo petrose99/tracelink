@@ -9,6 +9,6 @@ OPTIONAL MATCH (a)-[:FILED]->(ra)
 WITH a, b, count(ra) AS ra
 OPTIONAL MATCH (b)-[:FILED]->(rb)
 WITH ra, count(rb) AS rb
-RETURN 'Each has its own tax number (' + $a + ', ' + $b + ')' +
+RETURN 'Each has its own tax number' +
        CASE WHEN ra > 0 AND rb > 0 THEN ' and files its own returns (' + toString(ra) + ' and ' + toString(rb) + ' in the copy).'
             ELSE '.' END AS line

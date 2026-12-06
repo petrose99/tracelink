@@ -166,3 +166,20 @@ def test_server_says_what_changed_and_pulls_it_in(tmp_path):
     finally:
         srv.shutdown()
         world.copies.close()
+
+
+def test_a_pulled_far_entry_is_not_a_change_since_the_copy(demo, tmp_path):
+    """4zu part 5: on NV-T-003 record matching lists NV-P-036/NV-P-068, and NV-P-068 is a far entry the copy pulled in.
+    The pull stamps say where the copy got it, not what it says, so deciding the pair is not held up as 'changed'."""
+    from tracelink import review as R
+    db, hits = demo
+    cc = C.CaseCopy("NV-T-003", tmp_path)
+    cc.make(db, "demo file", hits)
+    copy = cc.open()
+    pulled = ids_of(copy, "MATCH (n) WHERE n.pulledFrom IS NOT NULL RETURN n.id AS id")
+    assert pulled
+    refs = sorted(pulled)
+    assert R.versions(copy, refs) == R.versions(db, refs)
+    copy.execute("MATCH (n {id: $id}) SET n.label = 'changed'", {"id": refs[0]})
+    assert R.versions(copy, refs)[refs[0]] != R.versions(db, refs)[refs[0]]
+    copy.close()

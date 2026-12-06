@@ -1,68 +1,98 @@
 import { useEffect, useState } from "react";
-import { caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessRecord, type MatchReason } from "../data";
+import { caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
-const short = (s: string) => s.replace("T", " ").replace(/:\d\dZ$/, " UTC");
+/** "4 Dec, 14:05 UTC" from an ISO time. */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function when(iso?: string | null): string {
+  const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(iso ?? "");
+  if (!m) return iso ?? "";
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}${m[4] ? `, ${m[4]}:${m[5]} UTC` : ""}`;
+}
+const Q = (s: string | null | undefined) => `“${s ?? ""}”`;
 
-function what(g: CaseGuess): string {
-  const a = g.aName ?? g.a, b = g.bName ?? g.b;
-  if (g.kind === "same") {
-    const one = g.a.startsWith("NV-T-") ? "one firm" : g.a.startsWith("NV-P-") ? "one person" : "one party";
-    return `${a} and ${b} may be ${one}`;
-  }
-  return ({
-    DIRECTS: `${a} may also be a director of ${b}`,
-    OWNS: `${a} may own part of ${b}`,
-    HOLDS: `${a} may hold bank account ${g.b}`,
-    LOCATED_AT: `${a} may be at ${b}`,
-  } as Record<string, string>)[g.type ?? ""] ?? `${a} → ${b}`;
+type Kind = string;     // Person, Taxpayer or ForeignParty
+const kindOfId = (id: string): Kind => id.startsWith("NV-T-") ? "Taxpayer" : id.startsWith("NV-P-") ? "Person" : "ForeignParty";
+const ONE: Record<string, string> = { Person: "person", Taxpayer: "firm", ForeignParty: "party abroad" };
+const TWO: Record<string, string> = { Person: "people", Taxpayer: "firms", ForeignParty: "parties abroad" };
+const one = (k: Kind) => ONE[k] ?? "party abroad";
+const two = (k: Kind) => TWO[k] ?? "parties abroad";
+
+/** One suggestion as the card shows it, stored or not: a listed match (row), a stored guess (g), or both. */
+interface Item { key: string; kind: "same" | "link"; type: string | null; entry: Kind; a: string; b: string; aName: string; bName: string;
+  refs: string[]; whyNot: string[]; whyNotFrom: string[]; whatIf?: CaseGuess["whatIf"] | null;
+  row?: MatchRow; g?: CaseGuess; linkage: boolean }
+
+const pairKey = (a: string, b: string) => [a, b].sort().join("|");
+
+function fromRow(r: MatchRow, g?: CaseGuess): Item {
+  return { key: pairKey(r.a, r.b), kind: "same", type: null, entry: r.kind, a: r.a, b: r.b,
+    aName: r.aWritten ?? r.aName ?? r.a, bName: r.bWritten ?? r.bName ?? r.b, refs: r.refs,
+    whyNot: g?.whyNot ?? r.whyNot, whyNotFrom: g?.whyNotFrom ?? r.whyNotFrom, whatIf: g?.whatIf ?? r.whatIf, row: r, g, linkage: true };
 }
 
-function Findings({ g }: { g: CaseGuess }) {
-  const rows = [...g.whatIf.added.map((h) => ["Also raised", h] as const), ...g.whatIf.gone.map((h) => ["No longer raised", h] as const)];
+function fromGuess(g: CaseGuess): Item {
+  return { key: g.kind === "same" ? pairKey(g.a, g.b) : `${g.a}>${g.type}>${g.b}`, kind: g.kind, type: g.type,
+    entry: kindOfId(g.a), a: g.a, b: g.b, aName: g.aName ?? g.a, bName: g.bName ?? g.b, refs: g.refs,
+    whyNot: g.whyNot ?? [], whyNotFrom: g.whyNotFrom ?? [], whatIf: g.whatIf, g, linkage: g.source === "linkage" };
+}
+
+/** The question a suggestion asks, as its title. */
+function ask(it: Item): string {
+  const { aName: a, bName: b } = it;
+  if (it.kind === "same") return `Could ${a} and ${b} be the same ${one(it.entry)}?`;
+  return ({
+    DIRECTS: `Could ${a} also be a director of ${b}?`,
+    OWNS: `Could ${a} own part of ${b}?`,
+    HOLDS: `Could ${a} hold bank account ${it.b}?`,
+    LOCATED_AT: `Could ${a} be at ${b}?`,
+  } as Record<string, string>)[it.type ?? ""] ?? `Could ${a} be linked to ${b}?`;
+}
+
+/** The premise and condition the lead sentence starts with. */
+function premise(it: Item): string {
+  if (it.kind === "same") {
+    if (it.entry === "Person") return "The register lists them as two people. If they are one person, ";
+    if (it.entry === "Taxpayer") return "The register lists them as two firms. If they are one firm, ";
+    return "The records list them as two parties abroad. If they are one, ";
+  }
+  return ({
+    DIRECTS: `If ${it.aName} is also a director of ${it.bName}, `,
+    OWNS: `If ${it.aName} owns part of ${it.bName}, `,
+    HOLDS: `If ${it.aName} holds that account, `,
+    LOCATED_AT: `If ${it.aName} is at that address, `,
+  } as Record<string, string>)[it.type ?? ""] ?? `If ${it.aName} is linked to ${it.bName}, `;
+}
+
+const changes = (w?: CaseGuess["whatIf"] | null) => !!w && (w.added.length > 0 || w.gone.length > 0);
+
+/** What changes if it is true, first: "If they are one person, check R4 would raise Heron Electrics and Cobalt Foods." */
+function Lead({ it, busy, onWeigh }: { it: Item; busy: boolean; onWeigh?: () => void }) {
+  const w = it.whatIf;
+  if (!w) {
+    return (
+      <div className="stack-sm">
+        <p className="sugg-lead">{it.kind === "same" ? premise(it).split(". ")[0] + "." : ""} Tracelink has not yet worked out what the nine checks would find if this were true.</p>
+        {onWeigh && <div className="row"><button type="button" className="btn" disabled={busy} onClick={onWeigh}>See what the checks would find</button></div>}
+      </div>
+    );
+  }
+  const parts = [...w.added.map((h) => `check ${h.check} would raise ${h.names.join(" and ")}`),
+                 ...w.gone.map((h) => `check ${h.check} would no longer raise ${h.names.join(" and ")}`)];
+  const hits: [string, GuessFinding][] = [...w.added.map((h): [string, GuessFinding] => ["added", h]), ...w.gone.map((h): [string, GuessFinding] => ["gone", h])];
   return (
     <div className="stack-sm">
-      <p className="small">
-        <strong>If it were true</strong> (worked out by Tracelink, not by the agent){rows.length ? ":" : ": the nine checks would find the same as without it."}
-      </p>
-      {rows.length > 0 && (
-        <ul className="plain small stack-sm">
-          {rows.map(([label, h]) => (
-            <li key={label + h.check + h.members.join("+")}>
-              <strong>{label}:</strong> {h.check} {h.title}, {h.names.join(" and ")}
-              {h.why && <span className="muted"> ({h.why})</span>}
-            </li>
-          ))}
-        </ul>
-      )}
+      <p className="sugg-lead">{premise(it)}{parts.length ? `${parts.join("; and ")}.` : "the nine checks find the same as now."}</p>
+      {w.gone.length > 0 && <p className="small muted">Accepting it would close a question on this case.</p>}
+      {hits.map(([side, h]) => (
+        <div key={side + h.check + h.members.join("+")} className="stack-sm">
+          <span className="badge outline brief-check-label"><span className="mono">{h.check}</span> · {h.title}</span>
+          {h.why && <p className="small">{h.why}</p>}
+        </div>
+      ))}
     </div>
   );
 }
-
-
-function RecordCard({ id, rec, onOpen }: { id: string; rec: GuessRecord | undefined; onOpen: () => void }) {
-  return (
-    <details className="guess-rec" onToggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) onOpen(); }}>
-      <summary className="small guess-rec-sum">
-        <span>{!rec ? "Not in the case copy" : rec.links?.length
-          ? `${rec.kind}: ${rec.links[0].fromName ?? rec.links[0].from} → ${rec.links[0].toName ?? rec.links[0].to}`
-          : `${rec.kind}${rec.values.amount ? `, ${Number(rec.values.amount).toLocaleString("en-US")} ${rec.values.currency ?? ""}` : rec.values.label ? `: ${rec.values.label}` : ""}`}</span>
-        <span className="mono muted guess-rec-id">{id}</span>
-      </summary>
-      {rec?.links?.map((l, i) => (
-        <p key={i} className="small">{l.fromName ?? l.from} <span className="mono">{l.type}</span> {l.toName ?? l.to}</p>
-      ))}
-      {rec && Object.keys(rec.values).length > 0 && (
-        <dl className="guess-vals small">
-          {Object.entries(rec.values).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-      )}
-    </details>
-  );
-}
-
-const ruled = (g: CaseGuess) => g.kind === "same" ? `${g.a} is not ${g.b}`
-  : `${g.a} ${({ DIRECTS: "does not direct", OWNS: "does not own part of", HOLDS: "does not hold", LOCATED_AT: "is not at" } as Record<string, string>)[g.type ?? ""] ?? "is not linked to"} ${g.b}`;
 
 /** "Show the Cypher" for the why-not lines: each line comes from one file in review/why-not/, run on the case copy. */
 function WhyNotCypher({ from, queries }: { from: string[]; queries: Record<string, string> }) {
@@ -72,8 +102,8 @@ function WhyNotCypher({ from, queries }: { from: string[]; queries: Record<strin
       <summary>Show the Cypher</summary>
       <div className="stack-sm">
         <p className="small">
-          Each line above is one query in Tracelink's review/why-not folder, run on this case's copy with the guess's two
-          records as $a and $b. A query that returns no row adds no line.
+          Each line is one query in Tracelink's review/why-not folder, run on this case's copy with the two records as $a
+          and $b. A query that returns no row adds no line.
         </p>
         {from.map((n) => (
           <div key={n} className="stack-sm">
@@ -86,102 +116,244 @@ function WhyNotCypher({ from, queries }: { from: string[]; queries: Record<strin
   );
 }
 
-/** The officer's part: what argues against the guess, the records to open, and accept or reject with a reason. */
-function Decide({ firm, g, records, queries, open, onDone }: { firm: string; g: CaseGuess; records: Record<string, GuessRecord>;
-  queries: Record<string, string>; open: boolean;
-  onDone: (d: CaseGuesses) => void }) {
-  const [seen, setSeen] = useState<string[]>([]);
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [changed, setChanged] = useState<{ id: string; state: string }[] | null>(null);
-  const left = g.refs.filter((r) => !seen.includes(r)).length;
-  const id = g.guessId;
-  const send = async (decision: "accept" | "reject") => {
-    setBusy(true); setErr(null);
-    const r = await decideGuess(firm, { guessId: id, decision, reason, seen });
-    setBusy(false);
-    if (r.ok) { setChanged(null); onDone(r.data); return; }
-    setErr(r.message);
-    setChanged(r.changed ?? null);
-  };
-  const getChanges = async () => {
-    setBusy(true);
-    const r = await refreshCopy(firm);
-    if (!r.ok) { setBusy(false); setErr(r.message); return; }
-    const d = await caseGuesses(firm);
-    setBusy(false);
-    setSeen([]); setChanged(null); setErr(null);
-    if (d.ok) onDone(d.data);
-  };
-  const decided = g.status === "accepted" || g.status === "rejected";
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const signed = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(2)}`;
+const NOTHING = "Nothing in the copy argues against it; the records only hint at it.";
+const TWO_PEOPLE = /^The register keeps them as two people/;     // the lead sentence already says it
+
+/** Why they may be one, and why they may not, side by side. */
+function WhyColumns({ it, queries }: { it: Item; queries: Record<string, string> }) {
+  const reasons = it.row?.reasons ?? it.g?.matchReasons?.reasons ?? [];
+  const against = it.whyNot.filter((x) => !TWO_PEOPLE.test(x) && x !== NOTHING);
   return (
-    <div className="stack-sm">
-      <div className="guess-against">
-        <p className="small"><strong>What argues against it</strong></p>
-        <ul className="small">{(g.whyNot ?? []).map((w) => <li key={w}>{w}</li>)}</ul>
-        <WhyNotCypher from={(g.whyNotFrom ?? []).filter((n) => queries[n])} queries={queries} />
+    <div className="sugg-why">
+      <div className="stack-sm">
+        <p className="small"><strong>{it.kind === "same" ? "Why they may be one" : "Why it may hold"}</strong></p>
+        {it.linkage ? (
+          <ul className="small">
+            {reasons.map((r) => (
+              <li key={r.field}>{cap(r.field)}: {r.level}{r.field === "name" ? ` (${Q(it.aName)}, ${Q(it.bName)})` : ""}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small">The agent's reason: {Q(it.g?.reason)}</p>
+        )}
       </div>
       <div className="stack-sm">
-        <p className="small"><strong>The records it rests on</strong>{!decided && open && <> (open each one before accepting: {g.refs.length - left} of {g.refs.length} opened)</>}</p>
-        {g.refs.map((r) => <RecordCard key={r} id={r} rec={records[r]} onOpen={() => setSeen((s) => s.includes(r) ? s : [...s, r])} />)}
+        <p className="small"><strong>{it.kind === "same" ? "Why they may not" : "Why it may not"}</strong></p>
+        <ul className="small">{(against.length ? against : [NOTHING]).map((w) => <li key={w}>{w}</li>)}</ul>
+        <WhyNotCypher from={it.whyNotFrom.filter((n) => queries[n] && n !== "50-two-people")} queries={queries} />
       </div>
-      {decided ? (
-        <div className={`guess-decided ${g.status}`} role="note">
-          <p className="small"><strong>{g.status === "accepted" ? "Accepted" : "Rejected"}</strong> by {g.decidedBy === "officer on this computer" ? "you (the officer on this computer)" : g.decidedBy}, {short(g.decidedAt ?? "")}: “{g.decisionReason}”</p>
-          {g.status === "rejected" && (
-            <p className="small">Written to the review ledger as <strong>{ruled(g)}</strong>. This is a fact about two records, not a mark
-              against anyone. The agent cannot suggest it again, on this case or any other.</p>
-          )}
-          {g.status === "accepted" && <p className="small">Written to the review ledger. It stays a guess on this case copy: the register itself is not changed here.</p>}
-        </div>
-      ) : open && (
-        <form className="guess-decide stack-sm" onSubmit={(e) => e.preventDefault()}>
-          <label className="field small" htmlFor={`${id}-why`}>Your reason, one line (needed to accept or reject)</label>
-          <input id={`${id}-why`} type="text" value={reason} maxLength={240} onChange={(e) => setReason(e.target.value)}
-            placeholder={g.kind === "same" ? "e.g. different tax numbers, addresses and accounts" : "e.g. the register shows no such director"} />
-          <div className="row">
-            <button type="button" className="btn primary" disabled={busy || left > 0 || !reason.trim()} aria-describedby={`${id}-hint`} onClick={() => send("accept")}>Accept</button>
-            <button type="button" className="btn" disabled={busy || !reason.trim()} aria-describedby={`${id}-hint`} onClick={() => send("reject")}>Reject</button>
-            <span id={`${id}-hint`} className="small muted">
-              {left > 0 ? `Open the ${left === g.refs.length ? "" : "other "}${left} record${left === 1 ? "" : "s"} above to accept.` : !reason.trim() ? "Write a reason to decide." : ""}
-            </span>
-          </div>
-          {err && (
-            <div role="alert" className="small guess-warn">
-              {changed ? <>
-                <strong>Records changed since the copy:</strong> {changed.map((c) => `${c.id} (${c.state})`).join(", ")}. The decision waits.{" "}
-                <button type="button" className="btn" onClick={getChanges} disabled={busy}>Get changes</button>
-              </> : err}
-            </div>
-          )}
-        </form>
+    </div>
+  );
+}
+
+/** How strong is this match: each field's score, the starting point, the total. Closed by default. */
+function Score({ it, line }: { it: Item; line: number }) {
+  const reasons: MatchReason[] = it.row?.reasons ?? it.g?.matchReasons?.reasons ?? [];
+  const start = it.row?.start ?? it.g?.matchReasons?.start ?? 0;
+  const score = it.row?.weight ?? it.g?.matchWeight ?? 0;
+  return (
+    <details className="match-score">
+      <summary>How strong is this match</summary>
+      <div className="stack-sm">
+        <p className="small">
+          Record matching gives each field a score: agreement on a rare detail adds more than agreement on a common one.
+          Two entries for one {one(it.entry)} are rare to begin with, so every pair starts below zero. A pair is listed at {line.toFixed(2)} or more.
+        </p>
+        <table className="match-why small">
+          <caption className="sr-only">How the score adds up</caption>
+          <tbody>
+            {reasons.map((r) => (
+              <tr key={r.field}><th scope="row">{cap(r.field)}</th><td>{r.level}</td><td className="num">{signed(r.weight)}</td></tr>
+            ))}
+            <tr><th scope="row">Starting point</th><td>two entries for one {one(it.entry)} are rare</td><td className="num">{signed(start)}</td></tr>
+            <tr className="match-total"><th scope="row">Score</th><td></td><td className="num">{score.toFixed(2)}</td></tr>
+          </tbody>
+        </table>
+        {it.g?.reasonBy === "model" && <p className="small">In words, written by the AI agent: {Q(it.g.reason)}</p>}
+      </div>
+    </details>
+  );
+}
+
+/** A record in words, for the list the officer opens. */
+function recWords(rec: GuessRecord | undefined): string {
+  if (!rec) return "Not in the case copy";
+  const label = rec.values.label;
+  if (rec.links?.length) {
+    const l = rec.links[0];
+    const verb = ({ DIRECTS: "director of", OWNS: "owner of part of", HOLDS: "holder of", LOCATED_AT: "registered at" } as Record<string, string>)[l.type];
+    return verb ? `${l.fromName ?? l.from}, ${verb} ${l.toName ?? l.to}` : `${rec.kind}: ${l.fromName ?? l.from} → ${l.toName ?? l.to}`;
+  }
+  if (rec.kind === "Person" && label) return `${label}, a person on the company register`;
+  if (rec.kind === "Taxpayer" && label) return `${label}, a firm on the taxpayer register`;
+  if (rec.kind === "ForeignParty" && label) return `${label}, a party abroad`;
+  if (rec.kind === "BankAccount") return `Bank account${label ? ` held as ${label}` : ""}`;
+  if (rec.values.amount) return `${rec.kind}, ${Number(rec.values.amount).toLocaleString("en-US")} ${rec.values.currency ?? ""}`.trim();
+  return label ? `${label}, ${rec.kind.toLowerCase()}` : rec.kind;
+}
+
+/** Values kept for search or for the copy's own bookkeeping, not what the record says: not shown on the card. */
+const HIDDEN = new Set(["nameKeys", "pulledFrom", "pulledAt", "pulledSha256"]);
+
+function RecordValues({ rec }: { rec: GuessRecord | undefined }) {
+  if (!rec) return null;
+  const vals = Object.entries(rec.values).filter(([k]) => !HIDDEN.has(k));
+  return (
+    <div className="sugg-card small">
+      {rec.links?.map((l, i) => <p key={i}>{l.fromName ?? l.from} <span className="mono">{l.type}</span> {l.toName ?? l.to}</p>)}
+      {vals.length > 0 && (
+        <dl className="guess-vals">
+          {vals.map(([k, v]) => <div key={k}><dt>{k === "label" ? "Name on the register" : k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      )}
+      {rec.values.pulledFrom && <p className="muted">Pulled into this case's copy from the office store because record matching reached it.</p>}
+    </div>
+  );
+}
+
+const ENTRY = new Set(["Person", "Taxpayer", "ForeignParty"]);
+const nounFor = (refs: string[], records: Record<string, GuessRecord>) =>
+  refs.every((r) => ENTRY.has(records[r]?.kind ?? ""))
+    ? `${refs.length} register entr${refs.length === 1 ? "y" : "ies"}` : `${refs.length} record${refs.length === 1 ? "" : "s"}`;
+
+/** The records a suggestion rests on: one closed toggle; opened, each record once, in words, each opening its card. */
+function Records({ refs, records, seen, onSeen, need }: { refs: string[]; records: Record<string, GuessRecord>; seen: string[];
+  onSeen: (id: string) => void; need: boolean }) {
+  const [shown, setShown] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
+  const n = refs.filter((r) => seen.includes(r)).length;
+  const count = !need ? "" : n === 0 ? (refs.length === 2 ? " · open both to accept" : ` · open all ${refs.length} to accept`)
+    : n === refs.length ? (refs.length === 2 ? " · both opened" : " · all opened") : ` · ${n} of ${refs.length} opened`;
+  return (
+    <div className="stack-sm">
+      <button type="button" className="brief-cites sugg-cites" aria-expanded={shown} onClick={() => { setShown(!shown); if (shown) setOpen(null); }}>
+        Rests on {nounFor(refs, records)}{count}
+      </button>
+      {shown && (
+        <ul className="brief-reflist">
+          {refs.map((r) => (
+            <li key={r}>
+              <button type="button" className={`brief-ref sugg-ref${open === r ? " on" : ""}`} aria-expanded={open === r}
+                onClick={() => { setOpen(open === r ? null : r); onSeen(r); }}>
+                <span>{recWords(records[r])}</span><span className="mono brief-ref-id">{r}</span>
+              </button>
+              {open === r && <RecordValues rec={records[r]} />}
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
 }
 
-const kindWord = (k: string) => k === "Taxpayer" ? "one firm" : k === "Person" ? "one person" : "one party abroad";
-const signed = (x: number) => `${x >= 0 ? "+" : "\u2212"}${Math.abs(x).toFixed(2)}`;
+const verbNot: Record<string, string> = { DIRECTS: "does not direct", OWNS: "does not own part of", HOLDS: "does not hold", LOCATED_AT: "is not at" };
 
-/** Field by field: what each field added to the match weight, and the starting weight, so the parts add up. */
-function MatchWhy({ reasons, start, weight }: { reasons: MatchReason[]; start: number; weight: number }) {
+/** A decided suggestion: who, when, their reason, and what the ledger now holds. */
+function Decided({ it }: { it: Item }) {
+  const g = it.g!;
+  const rejected = g.status === "rejected";
+  const who = g.decidedBy === "officer on this computer" ? "you" : g.decidedBy;
+  const holds = it.kind === "same" ? `${it.aName} is not ${it.bName}` : `${it.aName} ${verbNot[it.type ?? ""] ?? "is not linked to"} ${it.bName}`;
   return (
-    <table className="match-why small">
-      <caption className="sr-only">How the match weight adds up</caption>
-      <tbody>
-        {reasons.map((r) => (
-          <tr key={r.field}><th scope="row">{r.field}</th><td>{r.level}</td><td className="num">{signed(r.weight)}</td></tr>
-        ))}
-        <tr><th scope="row">starting point</th><td>before any field is compared: a second entry for one person is rare</td><td className="num">{signed(start)}</td></tr>
-        <tr className="match-total"><th scope="row">weight</th><td></td><td className="num">{weight.toFixed(2)}</td></tr>
-      </tbody>
-    </table>
+    <div className={`guess-decided ${g.status}`} role="note">
+      <p className="small"><strong>{rejected ? "Rejected" : "Accepted"} by {who}, {when(g.decidedAt)}:</strong> {Q(g.decisionReason)}</p>
+      {rejected ? (
+        <p className="small">The review ledger now holds: {holds}. This is a fact about two records, not a mark against anyone.{" "}
+          {it.linkage ? "Neither record matching nor the agent can suggest this pair again" : "The agent cannot suggest it again"}, on this case or any other.</p>
+      ) : (
+        <p className="small">Written to the review ledger. It stays a suggestion on this case copy; the register itself does not change.</p>
+      )}
+    </div>
   );
 }
 
-/** Record-linkage matches in the case copy at or above the officer's cutoff (tracelink/matches.cypher). No model. */
-function Matches({ firm, m, open, onData }: { firm: string; m: CaseMatches; open: boolean; onData: (d: CaseGuesses) => void }) {
+/** One suggestion: the question, what changes if it is true, why and why not, the records, and the decision. */
+function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onData }: { firm: string; it: Item; line: number;
+  records: Record<string, GuessRecord>; queries: Record<string, string>; open: boolean; busy: boolean;
+  onWeigh?: (a: string, b: string) => Promise<string | null>; onData: (d: CaseGuesses) => void }) {
+  const [seen, setSeen] = useState<string[]>([]);
+  const [reason, setReason] = useState("");
+  const [working, setWorking] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [changed, setChanged] = useState<{ id: string; state: string }[] | null>(null);
+  const g = it.g;
+  const decided = g?.status === "accepted" || g?.status === "rejected";
+  const left = it.refs.filter((r) => !seen.includes(r)).length;
+  const hid = `sugg-${it.key.replace(/[^A-Za-z0-9]+/g, "-")}`;
+  const strong = it.linkage ? (it.row?.weight ?? g?.matchWeight ?? 0) >= line : null;
+  const scripted = !it.linkage && !!g?.by.startsWith("scripted");
+  const send = async (decision: "accept" | "reject") => {
+    setWorking(true); setErr(null);
+    let id = g?.guessId ?? null;
+    if (!id && onWeigh) id = await onWeigh(it.a, it.b);
+    if (!id) { setWorking(false); return; }
+    const r = await decideGuess(firm, { guessId: id, decision, reason, seen });
+    setWorking(false);
+    if (r.ok) { setChanged(null); onData(r.data); return; }
+    setErr(r.message);
+    setChanged(r.changed ?? null);
+  };
+  const getChanges = async () => {
+    setWorking(true);
+    const r = await refreshCopy(firm);
+    if (!r.ok) { setWorking(false); setErr(r.message); return; }
+    const d = await caseGuesses(firm);
+    setWorking(false);
+    setSeen([]); setChanged(null); setErr(null);
+    if (d.ok) onData(d.data);
+  };
+  const hint = left === 0 ? (!reason.trim() ? "Write a reason to decide." : "")
+    : it.refs.length === 2 ? (left === 2 ? "Open both records to accept." : "Open the other record to accept.")
+    : `Open the ${left === it.refs.length ? "" : "other "}${left} record${left === 1 ? "" : "s"} to accept.`;
+  const accept = it.kind === "same" ? `Accept: one ${one(it.entry)}` : "Accept";
+  const reject = it.kind === "same" ? `Reject: two ${two(it.entry)}` : "Reject";
+  return (
+    <article className="stack-sm guess" data-source={it.linkage ? "linkage" : "agent"} data-pair={it.key} aria-labelledby={`${hid}-h`}>
+      <h4 id={`${hid}-h`} tabIndex={-1} className="sugg-title">
+        {decided && it.kind === "same" ? `${it.aName} and ${it.bName}: ${g!.status === "rejected" ? `two ${two(it.entry)}` : `one ${one(it.entry)}`}` : ask(it)}
+      </h4>
+      {strong !== null && !decided && (
+        <span className="badge outline sugg-strength">{strong ? "Strong match" : "Weak match: below the line set before the run"}</span>
+      )}
+      {!it.linkage && !decided && (
+        <p className="small muted">{scripted ? "Written in advance for this demo (no AI model is set up)." : "Suggested by the AI agent."}</p>
+      )}
+      {decided ? <Decided it={it} /> : <>
+        <Lead it={it} busy={busy || working} onWeigh={onWeigh && !g && open ? () => { void onWeigh(it.a, it.b); } : undefined} />
+        <WhyColumns it={it} queries={queries} />
+      </>}
+      {it.linkage && <Score it={it} line={line} />}
+      <Records refs={it.refs} records={records} seen={seen} need={!decided && open} onSeen={(r) => setSeen((s) => s.includes(r) ? s : [...s, r])} />
+      {decided && g && <p className="note-line sugg-id"><span className="mono">{g.guessId}</span></p>}
+      {!decided && open && (
+        <form className="guess-decide stack-sm" onSubmit={(e) => e.preventDefault()}>
+          <label className="field small" htmlFor={`${hid}-why`}>Your reason, one line (needed to accept or reject)</label>
+          <input id={`${hid}-why`} type="text" value={reason} maxLength={240} onChange={(e) => setReason(e.target.value)}
+            placeholder={it.kind === "same" ? "e.g. same date of birth on both entries" : "e.g. the register shows no such director"} />
+          <div className="row">
+            <button type="button" className="btn" disabled={busy || working || left > 0 || !reason.trim()} aria-describedby={`${hid}-hint`} onClick={() => send("accept")}>{accept}</button>
+            <button type="button" className="btn" disabled={busy || working || !reason.trim()} aria-describedby={`${hid}-hint`} onClick={() => send("reject")}>{reject}</button>
+            <span id={`${hid}-hint`} className="small muted">{hint}</span>
+          </div>
+          {err && (
+            <div role="alert" className="small guess-warn">
+              {changed ? <>
+                <strong>Records changed since the copy:</strong> {changed.map((c) => recWords(records[c.id])).join(", ")}. The decision waits.{" "}
+                <button type="button" className="btn" onClick={getChanges} disabled={working}>Get changes</button>
+              </> : err}
+            </div>
+          )}
+        </form>
+      )}
+    </article>
+  );
+}
+
+/** Two entries, maybe one: record matching's pairs in the case copy (tracelink/matches.cypher). No AI. */
+function Matches({ firm, m, gs, records, queries, open, onData }: { firm: string; m: CaseMatches; gs: CaseGuess[];
+  records: Record<string, GuessRecord>; queries: Record<string, string>; open: boolean; onData: (d: CaseGuesses) => void }) {
   const [cut, setCut] = useState(String(m.cutoff));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -192,50 +364,82 @@ function Matches({ firm, m, open, onData }: { firm: string; m: CaseMatches; open
     setBusy(false);
     if (r.ok) onData(r.data); else setErr(r.message);
   };
-  const weigh = async (a: string, b: string) => {
+  const weigh = async (a: string, b: string): Promise<string | null> => {
     setBusy(true); setErr(null);
     const r = await weighMatch(firm, a, b, m.cutoff);
     setBusy(false);
-    if (r.ok) onData(r.data); else setErr(r.message);
+    if (r.ok) { onData(r.data); return r.data.added ?? null; }
+    setErr(r.message);
+    return null;
   };
+  const stored = new Map(gs.filter((g) => g.source === "linkage").map((g) => [pairKey(g.a, g.b), g]));
+  const items = m.rows.map((r) => fromRow(r, stored.get(pairKey(r.a, r.b))));
+  const listed = new Set(items.map((i) => i.key));
+  for (const g of stored.values()) if (!listed.has(pairKey(g.a, g.b))) items.push(fromGuess(g));
+  const isDecided = (it: Item) => !!it.g && it.g.status !== "proposed";
+  const rank = (it: Item) => it.whatIf && [...it.whatIf.added, ...it.whatIf.gone].some((h) => h.members.includes(firm)) ? 0
+    : changes(it.whatIf) ? 1 : isDecided(it) ? 2 : !it.whatIf ? 3 : 4;
+  items.sort((x, y) => rank(x) - rank(y));
+  const quiet = items.filter((it) => it.whatIf && !changes(it.whatIf) && !isDecided(it));
+  const loud = items.filter((it) => !quiet.includes(it));
+  const here = new Set(gs.map((g) => pairKey(g.a, g.b)));
+  const ruled: RuledPair[] = (m.ruled ?? []).filter((r) => !here.has(pairKey(r.a, r.b)));
   const off = m.cutoff !== m.default;
+  const show = (it: Item) => (
+    <Suggestion key={it.key} firm={firm} it={it} line={m.default} records={records} queries={queries} open={open} busy={busy}
+      onWeigh={weigh} onData={onData} />
+  );
   return (
     <div className="stack-sm matches" aria-busy={busy}>
-      <h3 id="match-h" style={{ fontSize: 17 }}>Entries that may be one: record linkage</h3>
-      <p className="small">
-        Record linkage compares register entries field by field (such as name and home address) and gives each pair a weight: the higher, the likelier they are one.
-        Pairs at or above the cutoff are listed here. No model takes part; each line shows what every field added.
-      </p>
-      <form className="row match-cut" onSubmit={(e) => { e.preventDefault(); const n = Number(cut); if (Number.isFinite(n)) list(n); }}>
-        <label className="field small" htmlFor={`${firm}-cut`}>Cutoff (weight)</label>
-        <input id={`${firm}-cut`} type="number" inputMode="decimal" step={0.25} min={m.floor} max={30} value={cut}
-          onChange={(e) => setCut(e.target.value)} style={{ width: "7em" }} aria-describedby={`${firm}-cut-note`} />
-        <button type="submit" className="btn" disabled={busy}>List</button>
-        {off && <button type="button" className="btn" disabled={busy} onClick={() => list(null)}>Back to {m.default.toFixed(2)}</button>}
-      </form>
-      <p id={`${firm}-cut-note`} className="note-line">
-        The linkage run ({m.settings}) set {m.default.toFixed(2)} before anyone looked at the results. Changing it changes this list for you, never a record.
-      </p>
+      <h3 id="match-h" className="sugg-h3">Two entries, maybe one</h3>
+      <p className="small muted">Found by record matching, which compares register entries field by field. No AI.</p>
       {err && <p role="alert" className="small guess-warn">{err}</p>}
-      <div role="status" className="small">
-        {m.rows.length === 0 ? `No pair in this case copy reaches ${m.cutoff.toFixed(2)}.`
-          : `${m.rows.length} pair${m.rows.length === 1 ? "" : "s"} at or above ${m.cutoff.toFixed(2)}.`}
-      </div>
-      {m.rows.map((r) => (
-        <article key={r.a + r.b} className="stack-sm match" aria-label={`${r.aWritten ?? r.a} and ${r.bWritten ?? r.b}`}>
-          <p className="small"><strong>{r.aWritten ?? r.aName ?? r.a}</strong> <span className="mono muted">{r.a}</span> and{" "}
-            <strong>{r.bWritten ?? r.bName ?? r.b}</strong> <span className="mono muted">{r.b}</span> may be {kindWord(r.kind)}</p>
-          <MatchWhy reasons={r.reasons} start={r.start} weight={r.weight} />
-          {r.guessId ? <p className="small">Weighed below as <a href={`#${r.guessId}-h`}>{r.guessId}</a>.</p>
-            : open && <div className="row"><button type="button" className="btn" disabled={busy} onClick={() => weigh(r.a, r.b)}>See what the checks would find</button>
-              <span className="small muted">Adds it to the suggestions below, where you decide.</span></div>}
-        </article>
-      ))}
+      {items.length === 0 && !off && (
+        <p className="small">Record matching found no two entries in this case that may be one person, firm or party abroad.</p>
+      )}
+      {loud.map(show)}
+      {quiet.length > 0 && (
+        <details className="match-quiet">
+          <summary>{quiet.length} more possible match{quiet.length === 1 ? "" : "es"} change{quiet.length === 1 ? "s" : ""} nothing the checks find</summary>
+          <div className="stack-sm">{quiet.map(show)}</div>
+        </details>
+      )}
+      {ruled.length > 0 && (
+        <details className="match-ruled">
+          <summary>{ruled.length} pair{ruled.length === 1 ? "" : "s"} ruled out by an officer</summary>
+          <ul className="small">
+            {ruled.map((r) => (
+              <li key={pairKey(r.a, r.b)}>{r.aName ?? r.a} and {r.bName ?? r.b} are two {two(r.kind)}, ruled on {when(r.at).replace(/,.*$/, "")}{r.reason ? `: ${Q(r.reason)}` : "."}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+      <details className="match-line" open={off || undefined}>
+        <summary>Change which pairs are listed</summary>
+        <div className="stack-sm">
+          <p className="small">
+            Record matching lists a pair when its score is {m.default.toFixed(2)} or more. That line was set before anyone saw the
+            results. You can move it for your own view; no record changes.
+          </p>
+          <form className="row match-cut" onSubmit={(e) => { e.preventDefault(); const n = Number(cut); if (Number.isFinite(n)) void list(n); }}>
+            <label className="field small" htmlFor={`${firm}-cut`}>Lowest score listed</label>
+            <input id={`${firm}-cut`} type="number" inputMode="decimal" step={0.25} min={m.floor} max={30} value={cut}
+              onChange={(e) => setCut(e.target.value)} style={{ width: "7em" }} />
+            <button type="submit" className="btn" disabled={busy}>Show pairs</button>
+            {off && <button type="button" className="btn" disabled={busy} onClick={() => void list(null)}>Back to {m.default.toFixed(2)}</button>}
+          </form>
+          <div role="status" className="small">
+            {m.rows.length === 0 ? `No pair in this case scores ${m.cutoff} or more.`
+              : `${m.rows.length} pair${m.rows.length === 1 ? " scores" : "s score"} ${m.cutoff} or more.`}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
 
-/** The agent's suggested links on the case copy: guesses, never records; Tracelink says what each would change. */
+/** Links the register may be missing: record matching's pairs and the agent's suggested links, each a question the
+ * officer decides. Suggestions are never records; Tracelink, not the agent, works out what each would change. */
 export function GuessesCard({ firm }: { firm: string }) {
   const [d, setD] = useState<CaseGuesses | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -246,7 +450,7 @@ export function GuessesCard({ firm }: { firm: string }) {
     setD(null);
     setErr(null);
     // The case page opens the copy as it loads; if this asks first, open it here too (opening twice keeps one copy),
-    // so the record-linkage matches in the copy are listed without asking the agent.
+    // so the record-matching pairs in the copy are listed without asking the agent.
     caseGuesses(firm).then(async (r) => {
       if (live && r.ok && r.data.copy === "none" && (await caseCopy(firm, "open")).ok) r = await caseGuesses(firm);
       if (!live) return;
@@ -257,7 +461,7 @@ export function GuessesCard({ firm }: { firm: string }) {
   }, [firm]);
 
   const call = useAgentCall();
-  const ask = async () => {
+  const askAgent = async () => {
     setBusy(true);
     setErr(null);
     const { ticket, signal } = call.start();
@@ -267,92 +471,83 @@ export function GuessesCard({ firm }: { firm: string }) {
     if (r.ok) setD(r.data);
     else setErr(r.message);
   };
+  const keepRun = (x: CaseGuesses) => setD((old) => ({ ...x, run: old?.run }));
 
   const run = d?.run;
   const gs = d?.guesses ?? [];
-  const agentGs = gs.filter((g) => g.source !== "linkage");     // record-linkage suggestions are not the agent's
-  const scripted = run ? run.mode === "scripted" : (agentGs.length ? agentGs.every((g) => g.by.startsWith("scripted")) : !d?.agent?.live);
+  const agentGs = gs.filter((g) => g.source !== "linkage");     // record-matching suggestions are not the agent's
+  const live = !!d?.agent?.live;
   const isRuled = (x: { error: string }) => x.error.startsWith("an officer ruled");
-  const pairOf = (k: string, a: string, b: string) => k === "same" ? [a, b].sort().join("|") : `${a}>${b}`;
-  const shown = new Set(gs.filter((g) => g.status === "rejected").map((g) => pairOf(g.kind, g.a, g.b)));
-  const blocked = run?.refused.filter(isRuled).filter((x) => !shown.has(pairOf(x.kind, x.a, x.b))) ?? [];
+  const keyOf = (x: { kind: string; a: string; b: string }) => x.kind === "same" ? pairKey(x.a, x.b) : `${x.a}>${x.b}`;
+  const shownPairs = new Set(gs.filter((g) => g.status === "rejected").map(keyOf));
+  const blocked = run?.refused.filter(isRuled).filter((x) => !shownPairs.has(keyOf(x))) ?? [];
   const other = run?.refused.filter((x) => !isRuled(x)) ?? [];
+  const scriptedNow = run ? run.mode === "scripted" : agentGs.length ? agentGs.every((g) => g.by.startsWith("scripted")) : !live;
+  const status = run?.fallback
+    ? (run.note?.startsWith("No model answered") ? "The AI model did not answer, so these were written in advance for this demo."
+      : "The AI model gave no suggestions, so these were written in advance for this demo.")
+    : run && run.made.length === 0 && agentGs.length === 0
+      ? (run.mode === "scripted" ? "No AI model is set up for this demo, and no suggestion was written in advance for this case."
+        : "The agent found no missing link it could support with records.")
+    : agentGs.length > 0
+      ? (scriptedNow ? "No AI model is set up for this demo, so these were written in advance for this case." : "Drafted by an AI agent from this case's records.")
+    : live ? "The AI agent reads this case's copy and suggests a director, owner, account or address the register may lack."
+    : "No AI model is set up for this demo; the agent's suggestions here were written in advance.";
+  const records = d?.records ?? {};
+  const queries = d?.whyNotQueries ?? {};
   return (
     <section className="card stack-sm" aria-labelledby="guess-h" aria-busy={busy}>
-      <h2 id="guess-h" style={{ fontSize: 20 }}>Links the agent suggests</h2>
+      <div className="sugg-head">
+        <h2 id="guess-h" style={{ fontSize: 20 }}>Links the register may be missing</h2>
+        <span className="badge outline">A suggestion · the officer decides</span>
+      </div>
       <p className="small">
-        Links the company register does not show, such as an undeclared owner: each one a guess you open and decide.
+        Two entries that may be one person or firm, and links the records hint at. Each is a question for you to decide, not a finding.
       </p>
       <details className="how">
         <summary>How this works</summary>
         <p className="small">
-          Each suggestion is a guess kept with this case only, never a record. Tracelink shows what the checks would find if it
-          were true and what argues against it. You open the records and decide; a rejected guess cannot be suggested again.
+          Record matching compares entries on the company register field by field, with no AI, and lists pairs that may be one
+          person, firm or party abroad. The AI agent, when one is set up, may suggest a director, owner, account or address the
+          register does not show. Either way, Tracelink, not the agent, works out what the nine checks would find if it were true.
+          You open the records and decide. A rejected pair or link is kept as a fact about two records and is never suggested
+          again. Every decision is added to the review ledger{d?.ledger?.file === "cases/ledger.jsonl" ? <> (<span className="mono">cases/ledger.jsonl</span>)</> : d?.ledger ? ` (${d.ledger.file})` : ""}; nothing in it is changed or removed.
         </p>
       </details>
-      {err && <AgentError message={err} busy={busy} onRetry={ask} />}
-      {d && d.copy !== "sealed" && (
-        <div className="row">
-          <button type="button" className="btn" onClick={ask} disabled={busy}>
-            {agentGs.length ? "Ask the agent again" : "Ask the agent for suggestions"}
-          </button>
-          {busy ? <AgentWait call={call} doing="The agent is reading the case copy…" />
-            : <span className="small muted">{run?.fallback || run?.note?.startsWith("No model answered")
-              ? (run.note?.startsWith("No model answered") ? "The model did not answer, so these are the scripted suggestions for this demo."
-                : "The model gave no suggestions, so these are the scripted suggestions for this demo.")
-            : scripted ? "Scripted for this demo (no model key)." : `Model: ${run?.model ?? d.agent?.model}`}</span>}
-        </div>
-      )}
-      {d?.copy === "sealed" && <p className="small muted">The case copy is sealed: no more suggestions can be added.</p>}
-      <div role="status" className="small">
-        {run && <>{run.made.length === 0 && blocked.length > 0
-          ? `No new suggestions: Tracelink refused ${blocked.length === 1 ? "one" : blocked.length} an officer had already ruled out.`
-          : run.made.length === 0 && run.refused.some(isRuled) && gs.length > 0
-          ? "No new suggestions: the one below was already decided."
-          : run.made.length === 0 && gs.length > 0
-          ? `No new suggestions: ${gs.length === 1 ? "the one below is" : `the ${gs.length} below are`} already on this case.`
-          : run.summary || `${run.made.length} suggestion${run.made.length === 1 ? "" : "s"} stored.`}{run.note && !run.fallback && !run.note.startsWith("No model answered") ? ` ${run.note}` : ""}
-          {usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</>}
+      {d?.matches && <Matches firm={firm} m={d.matches} gs={gs} records={records} queries={queries} open={d.copy === "open"} onData={keepRun} />}
+
+      <div className="stack-sm sugg-agent">
+        <h3 className="sugg-h3">Links the agent suggests</h3>
+        {err && <AgentError message={err} busy={busy} onRetry={askAgent} />}
+        {d && d.copy !== "sealed" && (
+          <div className="row">
+            <button type="button" className="btn" onClick={askAgent} disabled={busy}>
+              {agentGs.length || run ? "Ask the AI agent again" : "Ask the AI agent for missing links"}
+            </button>
+            {busy && <AgentWait call={call} doing="The agent is reading the case copy…" />}
+          </div>
+        )}
+        {d?.copy === "sealed" && <p className="small muted">The case copy is sealed: no more suggestions can be added.</p>}
+        {d && !busy && <p className="sugg-status" role="status">{status}{run && usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</p>}
+        {agentGs.map((g) => (
+          <Suggestion key={g.guessId} firm={firm} it={fromGuess(g)} line={d?.matches?.default ?? 0} records={records} queries={queries}
+            open={d?.copy === "open"} busy={busy} onData={keepRun} />
+        ))}
+        {blocked.length > 0 && (
+          <div role="note" className="small guess-blocked">
+            {blocked.map((x, i) => <p key={i}>Tracelink refused the agent's suggestion: {x.error}</p>)}
+          </div>
+        )}
+        {other.length > 0 && (
+          <details>
+            <summary className="small">{other.length} suggestion{other.length === 1 ? "" : "s"} not kept</summary>
+            <ul className="plain small stack-sm" style={{ marginTop: 6 }}>
+              {other.map((x, i) => <li key={i}>{x.error}</li>)}
+            </ul>
+          </details>
+        )}
       </div>
-      {d?.matches && <Matches firm={firm} m={d.matches} open={d.copy === "open"} onData={(x) => setD((old) => ({ ...x, run: old?.run }))} />}
-      {d?.matches && gs.length > 0 && <h3 style={{ fontSize: 17 }}>Suggestions to decide</h3>}
-      {gs.map((g) => (
-        <article key={g.guessId} className="stack-sm guess" aria-labelledby={`${g.guessId}-h`}>
-          <h3 id={`${g.guessId}-h`} tabIndex={-1} style={{ fontSize: 17 }}>{what(g)}</h3>
-          {g.whatIf.gone.length > 0 && (
-            <p className="small guess-warn"><strong>Careful:</strong> if accepted, this guess would make a finding go away. Check the records first.</p>
-          )}
-          {g.source === "linkage" && g.matchReasons
-            ? <><p className="small">Why record linkage suggests it (weight {g.matchWeight?.toFixed(2)}, cutoff {g.matchCutoff?.toFixed(2)}):</p>
-                <MatchWhy reasons={g.matchReasons.reasons} start={g.matchReasons.start} weight={g.matchWeight ?? 0} /></>
-            : <p className="small">{g.by.startsWith("scripted") ? "Scripted reason" : "Agent's reason"}: “{g.reason}”</p>}
-          <Findings g={g} />
-          <Decide firm={firm} g={g} records={d?.records ?? {}} queries={d?.whyNotQueries ?? {}} open={d?.copy === "open"} onDone={(x) => setD((old) => ({ ...x, run: old?.run }))} />
-          <p className="note-line">
-            {g.guessId}, suggested by {g.by}, {short(g.at)}. A guess, not a record: no check, search or brief uses it.
-          </p>
-        </article>
-      ))}
-      {blocked.length > 0 && (
-        <div role="note" className="small guess-blocked">
-          {blocked.map((x, i) => (
-            <p key={i}><strong>Refused by Tracelink, not by the agent:</strong> {x.error.replace(/^an officer/, "An officer")}</p>
-          ))}
-        </div>
-      )}
-      {d?.ledger && (
-        <p className="note-line">
-          Review ledger: {d.ledger.decisions} decision{d.ledger.decisions === 1 ? "" : "s"} so far, kept in {d.ledger.file === "cases/ledger.jsonl" ? <span className="mono">cases/ledger.jsonl</span> : d.ledger.file} (lines are only ever added).
-        </p>
-      )}
-      {other.length > 0 && (
-        <details>
-          <summary className="small">{other.length} suggestion{other.length === 1 ? "" : "s"} not kept (Tracelink refused {other.length === 1 ? "it" : "them"})</summary>
-          <ul className="plain small stack-sm" style={{ marginTop: 6 }}>
-            {other.map((x, i) => <li key={i}><span className="mono">{x.a} → {x.b}</span>: {x.error}</li>)}
-          </ul>
-        </details>
-      )}
+      <p className="note-line">Every decision is added to the review ledger; nothing in it is changed or removed.</p>
     </section>
   );
 }

@@ -41,11 +41,31 @@ def copy_with_guesses(office, ref, sub, rejected=()):
     return cc, res
 
 
+SAME_REFS = ["company-register:NV-T-047:NV-P-047", "company-register:NV-T-048:NV-P-047", "PAY-00077"]
+SAME_WHY = "Rosa Lima is on the register of both firms and they pay each other; they may be one business under two names."
+
+
+def same_guess(run, ref, rejected=()):
+    """The poor same-entry guess (NV-T-047 and NV-T-048 one business), stored through the Desk's own rules. Since 4zu
+    part 5 the agent cannot make it (same-entry suggestions come from record matching), but the decision rules for
+    a 'same' guess are the ones record matching's suggestions use, so the tests keep this fixture."""
+    desk = P.Desk(run, ref, "test", rejected)
+    desk.propose("same", "NV-T-047", "NV-T-048", None, SAME_REFS, SAME_WHY)
+    return {"made": [g["guessId"] for g in desk.made], "refused": desk.refused}
+
+
+def copy_with_same(office, ref, sub, rejected=()):
+    db, hits, d = office
+    cc = C.CaseCopy(ref, d / sub)
+    cc.make(db, "demo file", hits)
+    return cc, same_guess(lambda fn: fn(cc.open()), ref, rejected)
+
+
 def test_why_not_names_what_argues_against_the_poor_guess(office):
-    cc, _ = copy_with_guesses(office, "NV-T-047", "why")
+    cc, _ = copy_with_same(office, "NV-T-047", "why")
     g = G.listing(cc.open())[0]
     lines = R.why_not(cc.open(), g)
-    assert lines[0].startswith("Each has its own tax number (NV-T-047, NV-T-048) and files its own returns")
+    assert lines[0].startswith("Each has its own tax number and files its own returns")
     assert any(x.startswith("Registered at different addresses") for x in lines)
     assert any(x.startswith("Different bank accounts") for x in lines)
     cc.close()
@@ -65,20 +85,20 @@ def test_every_scripted_guess_has_a_why_not_and_its_records_open(office):
 
 def test_a_rejection_is_blocked_in_code_on_every_later_case(office, tmp_path):
     ledger = R.Ledger(tmp_path / "ledger.jsonl")
-    cc, _ = copy_with_guesses(office, "NV-T-047", "rej")
+    cc, _ = copy_with_same(office, "NV-T-047", "rej")
     g = G.listing(cc.open())[0]
     reason, officer = R.check_decision(g, "reject", "  different tax numbers,\n addresses and accounts ", [], None)
     e = ledger.append(R.entry("NV-T-047", g, "reject", reason, officer, R.versions(office[0], g["refs"])))
     assert R.ruling(e) == "NV-T-047 is not NV-T-048" and officer == R.DEFAULT_OFFICER
     # the same guess from the other case, either way round, is refused with the officer's reason
-    cc2, res = copy_with_guesses(office, "NV-T-048", "rej2", ledger.rejections())
+    cc2, res = copy_with_same(office, "NV-T-048", "rej2", ledger.rejections())
     assert res["made"] == [] and len(res["refused"]) == 1
     err = res["refused"][0]["error"]
     assert "an officer ruled this out on case NV-T-047" in err and "different tax numbers, addresses and accounts" in err
     with pytest.raises(G.Refused, match="ruled this out"):
         G.check_guess(cc2.open(), "same", "NV-T-048", "NV-T-047", None, ["PAY-00077"], "again")
     assert G.listing(cc2.open()) == []
-    # a stubbed live model proposing it is refused the same way: the prompt plays no part
+    # a stubbed live model asking for it is refused outright: same-entry suggestions come from record matching
     turns = iter([[("propose_same_taxpayer", {"a": "NV-T-048", "b": "NV-T-047", "refs": ["PAY-00077"],
                                               "reason": "they pay each other"})], None])
 
@@ -95,7 +115,7 @@ def test_a_rejection_is_blocked_in_code_on_every_later_case(office, tmp_path):
                                                                          "queue": []}, rejected=ledger.rejections())
     finally:
         B.chat = B_chat
-    assert res["made"] == [] and "ruled this out" in res["refused"][0]["error"]
+    assert res["made"] == [] and res["refused"][0]["error"] == P.SAME_FROM_MATCHING
     # an accepted guess blocks nothing, and a link rejection is ordered with its type
     # the rejection is a link in the copy, either way round, carried once
     assert [dict(r) for r in cc2.open().execute(
@@ -125,7 +145,7 @@ def test_a_rejection_is_blocked_in_code_on_every_later_case(office, tmp_path):
     ("accept", "fine", ["company-register:NV-T-047:NV-P-047"], "2 not opened"),
 ])
 def test_bad_decisions_say_why(office, decision, reason, seen, says):
-    cc, _ = copy_with_guesses(office, "NV-T-047", "bad")
+    cc, _ = copy_with_same(office, "NV-T-047", "bad")
     g = G.listing(cc.open())[0]
     with pytest.raises(ValueError, match=says):
         R.check_decision(g, decision, reason, seen, None)
@@ -157,7 +177,9 @@ def test_server_officer_rejects_and_the_agent_cannot_propose_it_again(site, monk
     base, world, folder = site
     monkeypatch.setattr(B, "config", lambda: None)
     assert call(base, "/api/case/NV-T-047/decide", "POST", {"guessId": "G-NV-T-047-1"})[0] == 409   # no copy yet
-    st, out = call(base, "/api/case/NV-T-047/guesses", "POST", {})
+    assert call(base, "/api/case/NV-T-047/copy", "POST", {})[0] == 200
+    assert same_guess(lambda fn: world.copies.run("NV-T-047", fn), "NV-T-047")["made"]
+    st, out = call(base, "/api/case/NV-T-047/guesses")
     g = out["guesses"][0]
     assert g["whyNot"] and set(out["records"]) == set(g["refs"]) and out["ledger"]["decisions"] == 0
     assert g["whyNotFrom"] and set(g["whyNotFrom"]) <= set(out["whyNotQueries"])      # 4zt part 4: "Show the Cypher"
@@ -175,8 +197,9 @@ def test_server_officer_rejects_and_the_agent_cannot_propose_it_again(site, monk
     st, e = call(base, "/api/case/NV-T-047/decide", "POST", {"guessId": g["guessId"], "decision": "accept",
                                                             "reason": "changed my mind", "seen": g["refs"]})
     assert st == 400 and "already decided" in e["error"]
-    st, again = call(base, "/api/case/NV-T-048/guesses", "POST", {})
-    assert st == 200 and again["run"]["made"] == [] and "different tax numbers" in again["run"]["refused"][0]["error"]
+    assert call(base, "/api/case/NV-T-048/copy", "POST", {})[0] == 200
+    again = same_guess(lambda fn: world.copies.run("NV-T-048", fn), "NV-T-048", world.review.rejections())
+    assert again["made"] == [] and "different tax numbers" in again["refused"][0]["error"]
     assert call(base, "/api/ledger")[1]["entries"][0]["guessId"] == g["guessId"]
     # 4zt part 3: the rejection is a link in the office's review file and in both case copies
     assert [(x["kind"], x["a"], x["b"], x["case"]) for x in world.review.rejections()] == \
@@ -302,7 +325,7 @@ def _old_why_not(db, g):
         if "Taxpayer" in la & lb:
             ra = _one(db, "MATCH (n {id: $k})-[:FILED]->(r) RETURN count(r) AS n", {"k": a}).get("n", 0)
             rb = _one(db, "MATCH (n {id: $k})-[:FILED]->(r) RETURN count(r) AS n", {"k": b}).get("n", 0)
-            out.append(f"Each has its own tax number ({a}, {b})" +
+            out.append("Each has its own tax number" +       # 4zu part 5: no ids in the line
                        (f" and files its own returns ({ra} and {rb} in the copy)." if ra and rb else "."))
             for rel, what in (("LOCATED_AT", "Registered at different addresses"), ("HOLDS", "Different bank accounts")):
                 q = f"MATCH (n {{id: $k}})-[:{rel}]->(x) RETURN coalesce(x.label, x.id) AS x"
@@ -317,7 +340,7 @@ def _old_why_not(db, g):
             q = "MATCH (n {id: $k})-[:DIRECTS]->(t) RETURN t.label AS x"
             xa, xb = _set(db, q, a), _set(db, q, b)
             if xa and xb and not set(xa) & set(xb):
-                out.append(f"They direct different firms: {_ls(xa)} / {_ls(xb)}.")
+                out.append(f"Each directs a different firm: {an} directs {_ls(xa)}; {bn} directs {_ls(xb)}.")
         elif "ForeignParty" in la & lb:
             ca, cb = lab[a].get("country"), lab[b].get("country")
             if ca and cb and ca != cb:
@@ -382,8 +405,10 @@ def test_relate_why_not_says_exactly_what_the_old_python_did(office):
     import random
     rnd = random.Random(11)
     asked, lines = 0, set()
-    for ref in json.loads(P.SCRIPT.read_text())["cases"]:
+    for ref in [*json.loads(P.SCRIPT.read_text())["cases"], "NV-T-047", "NV-T-048"]:
         cc, _ = copy_with_guesses(office, ref, "wn")
+        if ref in ("NV-T-047", "NV-T-048"):        # no scripted guess since 4zu part 5: the old poor guess instead
+            same_guess(lambda fn: fn(cc.open()), ref)
         db = cc.open()
         for g in G.listing(db) + _why_not_pairs(db, rnd, 120):
             old, new = _old_why_not(db, g), R.why_not(db, g)
