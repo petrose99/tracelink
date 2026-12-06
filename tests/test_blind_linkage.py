@@ -47,3 +47,18 @@ def test_add_homes_gives_every_person_one_home_and_is_seeded():
     ha, hb = add_homes(a, 11), add_homes(b, 11)
     assert ha == hb and set(ha) == {p["id"] for p in a.nodes["Person"]}
     assert sum(l[0] == "LIVES_AT" for l in a.links) == len(a.nodes["Person"])
+
+
+def test_published_blind_result_matches_the_sealed_key_and_the_docs():
+    import json
+    import pathlib
+    root = pathlib.Path(__file__).resolve().parents[1]
+    r = json.loads((root / "results/blind-linkage.json").read_text())
+    sha = (root / "results/blind-linkage-key.sha256").read_text().split()[0]
+    assert r["keySha256"] == sha and r["settings"] == "linkage-1" and r["cutoff"] == 4.25
+    assert r["seeds"] == [401, 402, 403, 404, 405] and (root / r["planter"]).exists()
+    s = r["summary"]
+    assert (s["joined"], s["same"], s["wronglyJoined"], s["different"]) == (44, 124, 6, 65)
+    assert s["byEntity"]["ForeignParty"]["joined"] == 0
+    doc = (root / "docs/LINKAGE.md").read_text()
+    assert "44 of 124" in doc and "6 of 65" in doc and "0 of 35" in doc

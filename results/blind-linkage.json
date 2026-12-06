@@ -1,0 +1,3228 @@
+{
+ "schema": "tracelink.blind-linkage/1",
+ "settings": "linkage-1",
+ "cutoff": 4.25,
+ "seeds": [
+  401,
+  402,
+  403,
+  404,
+  405
+ ],
+ "firms": 2000,
+ "keySha256": "03e52bb52452451f2cca3d3861a0839a3674af40e2cd591185cd8292ae3fe027",
+ "planter": "world/blind/plants_linkage_a.py",
+ "summary": {
+  "same": 124,
+  "joined": 44,
+  "partlyJoined": 5,
+  "notJoined": 75,
+  "different": 65,
+  "wronglyJoined": 6,
+  "wrongPairs": 8,
+  "wrongPairsOrdinary": 2,
+  "byEntity": {
+   "Person": {
+    "same": 57,
+    "joined": 25,
+    "partlyJoined": 5,
+    "notJoined": 27,
+    "different": 27,
+    "wronglyJoined": 6
+   },
+   "Taxpayer": {
+    "same": 32,
+    "joined": 19,
+    "partlyJoined": 0,
+    "notJoined": 13,
+    "different": 19,
+    "wronglyJoined": 0
+   },
+   "ForeignParty": {
+    "same": 35,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 35,
+    "different": 19,
+    "wronglyJoined": 0
+   }
+  },
+  "byMess": {
+   "abbreviation": {
+    "same": 12,
+    "joined": 4,
+    "partlyJoined": 0,
+    "notJoined": 8,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "address-variant": {
+    "same": 6,
+    "joined": 3,
+    "partlyJoined": 0,
+    "notJoined": 3,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "cut-off": {
+    "same": 5,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "family-member": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 6,
+    "wronglyJoined": 6
+   },
+   "father-son": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 5,
+    "wronglyJoined": 0
+   },
+   "initials": {
+    "same": 7,
+    "joined": 4,
+    "partlyJoined": 0,
+    "notJoined": 3,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "legal-form": {
+    "same": 9,
+    "joined": 4,
+    "partlyJoined": 0,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "lookalike-account": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 3,
+    "wronglyJoined": 0
+   },
+   "lookalike-successor": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 6,
+    "wronglyJoined": 0
+   },
+   "married-name": {
+    "same": 5,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "middle-name": {
+    "same": 7,
+    "joined": 5,
+    "partlyJoined": 0,
+    "notJoined": 2,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "mixed-spellings": {
+    "same": 5,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "moved-house": {
+    "same": 4,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 4,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "namesake": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 5,
+    "wronglyJoined": 0
+   },
+   "namesake-abroad": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 5,
+    "wronglyJoined": 0
+   },
+   "namesake-firm": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 6,
+    "wronglyJoined": 0
+   },
+   "namesake-same-town": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 6,
+    "wronglyJoined": 0
+   },
+   "near-name": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 14,
+    "wronglyJoined": 0
+   },
+   "nickname": {
+    "same": 5,
+    "joined": 2,
+    "partlyJoined": 1,
+    "notJoined": 2,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "other-country-bank": {
+    "same": 5,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "re-registered": {
+    "same": 5,
+    "joined": 1,
+    "partlyJoined": 0,
+    "notJoined": 4,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "renamed": {
+    "same": 4,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 4,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "shared-premises": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 4,
+    "wronglyJoined": 0
+   },
+   "swapped-names": {
+    "same": 7,
+    "joined": 1,
+    "partlyJoined": 1,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "transliteration": {
+    "same": 6,
+    "joined": 4,
+    "partlyJoined": 0,
+    "notJoined": 2,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "typo": {
+    "same": 18,
+    "joined": 10,
+    "partlyJoined": 3,
+    "notJoined": 5,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "unrelated-accounts": {
+    "same": 0,
+    "joined": 0,
+    "partlyJoined": 0,
+    "notJoined": 0,
+    "different": 5,
+    "wronglyJoined": 0
+   },
+   "upper-case": {
+    "same": 10,
+    "joined": 3,
+    "partlyJoined": 0,
+    "notJoined": 7,
+    "different": 0,
+    "wronglyJoined": 0
+   },
+   "word-order": {
+    "same": 4,
+    "joined": 3,
+    "partlyJoined": 0,
+    "notJoined": 1,
+    "different": 0,
+    "wronglyJoined": 0
+   }
+  }
+ },
+ "worlds": [
+  {
+   "seed": 401,
+   "records": {
+    "Person": 2327,
+    "Taxpayer": 2027,
+    "ForeignParty": 96
+   },
+   "pairsKept": 32,
+   "pairsAboveCutoff": 10,
+   "seconds": 6,
+   "wrongPairs": [
+    {
+     "pair": [
+      "NV-P-2317",
+      "NV-P-303"
+     ],
+     "entity": "ENT-NV-P-2317",
+     "weight": 6.34,
+     "ordinary": false
+    }
+   ]
+  },
+  {
+   "seed": 402,
+   "records": {
+    "Person": 2329,
+    "Taxpayer": 2032,
+    "ForeignParty": 102
+   },
+   "pairsKept": 38,
+   "pairsAboveCutoff": 15,
+   "seconds": 6,
+   "wrongPairs": [
+    {
+     "pair": [
+      "NV-P-089",
+      "NV-P-2299"
+     ],
+     "entity": "ENT-NV-P-089",
+     "weight": 5.52,
+     "ordinary": false
+    },
+    {
+     "pair": [
+      "NV-P-1904",
+      "NV-P-2302"
+     ],
+     "entity": "ENT-NV-P-1904",
+     "weight": 5.52,
+     "ordinary": false
+    },
+    {
+     "pair": [
+      "NV-T-1412",
+      "NV-T-635"
+     ],
+     "entity": "ENT-NV-T-1412",
+     "weight": 8.15,
+     "ordinary": true
+    }
+   ]
+  },
+  {
+   "seed": 403,
+   "records": {
+    "Person": 2303,
+    "Taxpayer": 2034,
+    "ForeignParty": 101
+   },
+   "pairsKept": 34,
+   "pairsAboveCutoff": 8,
+   "seconds": 4,
+   "wrongPairs": [
+    {
+     "pair": [
+      "NV-P-2043",
+      "NV-P-2291"
+     ],
+     "entity": "ENT-NV-P-2043",
+     "weight": 5.87,
+     "ordinary": false
+    }
+   ]
+  },
+  {
+   "seed": 404,
+   "records": {
+    "Person": 2312,
+    "Taxpayer": 2028,
+    "ForeignParty": 97
+   },
+   "pairsKept": 66,
+   "pairsAboveCutoff": 12,
+   "seconds": 5,
+   "wrongPairs": [
+    {
+     "pair": [
+      "NV-P-1129",
+      "NV-P-2296"
+     ],
+     "entity": "ENT-NV-P-1129",
+     "weight": 6.61,
+     "ordinary": false
+    }
+   ]
+  },
+  {
+   "seed": 405,
+   "records": {
+    "Person": 2323,
+    "Taxpayer": 2029,
+    "ForeignParty": 100
+   },
+   "pairsKept": 54,
+   "pairsAboveCutoff": 14,
+   "seconds": 5,
+   "wrongPairs": [
+    {
+     "pair": [
+      "NV-P-1593",
+      "NV-P-2310"
+     ],
+     "entity": "ENT-NV-P-1593",
+     "weight": 5.47,
+     "ordinary": false
+    },
+    {
+     "pair": [
+      "NV-T-1987",
+      "NV-T-996"
+     ],
+     "entity": "ENT-NV-T-1987",
+     "weight": 8.65,
+     "ordinary": true
+    }
+   ]
+  }
+ ],
+ "groups": [
+  {
+   "seed": 401,
+   "group": "la401-01",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "father-son",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Viktor Ito' and his son 'Viktor Ito II': two people, same home, separate firms"
+  },
+  {
+   "seed": 401,
+   "group": "la401-02",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.29
+   ],
+   "note": "'Upland Prime Transport & Sons' registered a second time as 'Upland Prime Tranpsort & Sons': same premises, the same director"
+  },
+  {
+   "seed": 401,
+   "group": "la401-03",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "re-registered",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Nectar Golden Plumbing & Sons' stopped filing in 2025 and re-registered as 'Nectar Golden Plumbing & Sons' (new premises, same director)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-04",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "nickname",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    6.34
+   ],
+   "note": "'Delia Engel' entered again as 'Del Engel' (same home; directs another firm already on the register)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-05",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "namesake-firm",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Ember Blue Motors Ltd' and 'Ember Blue Motors Ltd' are two unrelated firms in the same trade, in another town, different directors"
+  },
+  {
+   "seed": 401,
+   "group": "la401-06",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake-same-town",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Dawit Jovanovic', living apart in the same town, directing unrelated firms"
+  },
+  {
+   "seed": 401,
+   "group": "la401-07",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "mixed-spellings",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.3,
+    1.3,
+    1.56,
+    null,
+    null,
+    null
+   ],
+   "note": "Aldren Chemicals Inc (XA) written by paying banks as 'ALDREN CHEMICALS INC', 'ALDREN CHEMICALS INC.', 'ALDREN CHEMIACLS INC'"
+  },
+  {
+   "seed": 401,
+   "group": "la401-08",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "moved-house",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Ivy Perez' entered again as 'Ivy Perez' (moved house; directs another, newer firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-09",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Everly Consulting Inc' and 'Everley Consulting Inc' (XB) are unrelated companies abroad"
+  },
+  {
+   "seed": 401,
+   "group": "la401-10",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "legal-form",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.56,
+    1.3,
+    1.56,
+    null,
+    null,
+    null
+   ],
+   "note": "Ingram Components Group (XB) written by paying banks as 'INGRAM COMPONENTS', 'INGRAM COMPONENTS GROUP LTD', 'INGRAM COMPONENTS'"
+  },
+  {
+   "seed": 401,
+   "group": "la401-11",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "shared-premises",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Falcon Prime Farms Enterprises' and 'Falcon Dairy Ltd' are two unrelated firms in the same trade, at the same premises, different directors"
+  },
+  {
+   "seed": 401,
+   "group": "la401-12",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Calloway Machinery SA' and 'Galloway Machinery SA' (XB) are unrelated companies abroad"
+  },
+  {
+   "seed": 401,
+   "group": "la401-13",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Gabriel Ivanova' entered again as 'G. Ivanova' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-14",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "abbreviation",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.56,
+    1.3,
+    1.56,
+    null,
+    null,
+    null
+   ],
+   "note": "Ingram Industries GmbH (XC) written by paying banks as 'INGRAM INDS GMBH', 'INGRAM INDUSTRIES GMBH', 'INGRAM INDS GMBH'"
+  },
+  {
+   "seed": 401,
+   "group": "la401-15",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    12.53
+   ],
+   "note": "'Nora Kim' entered again as 'Nora Adaeze Kim' (same home; directs another firm already on the register)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-16",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Ben Ito' and 'Bea Ito': one letter apart, two different people at different homes"
+  },
+  {
+   "seed": 401,
+   "group": "la401-17",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "renamed",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.52
+   ],
+   "note": "'Ember Farms Holdings' stopped filing in 2025 and re-registered as 'Ember Group Holdings' (same premises, director entered again under a variant name)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-18",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    12.53
+   ],
+   "note": "director of 'Ember Farms Holdings' entered again as 'Lena Thabo Joshi' for the new firm"
+  },
+  {
+   "seed": 401,
+   "group": "la401-19",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "transliteration",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Malik Achebe' entered again as 'Maalik Achebe' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-20",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "namesake-abroad",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two unrelated companies called 'Garrick Consulting Group', one in XB, one in XC"
+  },
+  {
+   "seed": 401,
+   "group": "la401-21",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "family-member",
+   "entries": 2,
+   "outcome": "wrongly joined",
+   "missingEntries": [],
+   "weights": [
+    6.34
+   ],
+   "note": "'Kofi Costa' and 'Zane Costa' share a family name and a home but are two people; the second holds shares in the family firm"
+  },
+  {
+   "seed": 401,
+   "group": "la401-22",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "transliteration",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    13.85
+   ],
+   "note": "'Nora Olsen' entered again as 'Nora Olson' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-23",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 3,
+   "outcome": "partly joined",
+   "missingEntries": [],
+   "weights": [
+    6.34,
+    -1.05,
+    -1.05
+   ],
+   "note": "'Fatima Fischer' entered again as 'Fattima Fischer' (same home; directs another, newer firm) and 'Fatima Fscher' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-24",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "lookalike-account",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    1.56
+   ],
+   "note": "account abroad in the name 'STANMOOR CONSULTING LTD' belongs to someone other than 'Stanmore Consulting Ltd'"
+  },
+  {
+   "seed": 401,
+   "group": "la401-25",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Yar Weber' entered again as 'Weber Yar' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-26",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "lookalike-successor",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Dune Logistics (Pty) Ltd' and 'New Dune Logistics' are two unrelated firms in the same trade, registered in 2025 by other people, different directors"
+  },
+  {
+   "seed": 401,
+   "group": "la401-27",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "word-order",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.29
+   ],
+   "note": "'North First Plumbing & Sons' registered a second time as 'First North Plumbing & Sons': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 401,
+   "group": "la401-28",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "director of 'North First Plumbing & Sons' entered again as 'Yarra Slva' for its second registration"
+  },
+  {
+   "seed": 401,
+   "group": "la401-29",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Clara Chen', living apart in different towns, directing unrelated firms"
+  },
+  {
+   "seed": 401,
+   "group": "la401-30",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "cut-off",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.56,
+    1.56,
+    1.56,
+    null,
+    null,
+    null
+   ],
+   "note": "Calloway Machinery Co (XA) written by paying banks as 'CALLOWAY MAC', 'CALLOWAY MACHIN', 'CALLOWAY M'"
+  },
+  {
+   "seed": 401,
+   "group": "la401-31",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "abbreviation",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.29
+   ],
+   "note": "'Kestrel Blue Couriers' registered a second time as 'Kestrel Blue Cour.': same premises, the same director"
+  },
+  {
+   "seed": 401,
+   "group": "la401-32",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "upper-case",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Flint New Lodge Holdings' registered a second time as 'FLINT NEW LODGE HOLDINGS': a different address (the branch), the same director"
+  },
+  {
+   "seed": 401,
+   "group": "la401-33",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "upper-case",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.3,
+    1.3,
+    null
+   ],
+   "note": "Baxter Software SA (XB) written by paying banks as 'BAXTER SOFTWARE SA.', 'BAXTER SOFTWARE SA'"
+  },
+  {
+   "seed": 401,
+   "group": "la401-34",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "unrelated-accounts",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "accounts abroad in the names 'Brennan Software' and 'Brannan Software' belong to two different holders"
+  },
+  {
+   "seed": 401,
+   "group": "la401-35",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "married-name",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Vera Lopez' entered again as 'Vera Ivanova' (moved on marriage; also on the register as a shareholder of the same firm)"
+  },
+  {
+   "seed": 401,
+   "group": "la401-36",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "address-variant",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    12.53
+   ],
+   "note": "'Carl Ndlovu' entered again as 'Carl Ndlovu' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-01",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "moved-house",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Ugo Costa' entered again as 'Ugo Costa' (moved house; directs another firm already on the register)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-02",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "family-member",
+   "entries": 2,
+   "outcome": "wrongly joined",
+   "missingEntries": [],
+   "weights": [
+    5.52
+   ],
+   "note": "'Wei Hall' and 'Rosa Hall' share a family name and a home but are two people; the second directs a firm of their own"
+  },
+  {
+   "seed": 402,
+   "group": "la402-03",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "lookalike-successor",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Hollow Fisheries Co' and 'New Hollow Fisheries' are two unrelated firms in the same trade, registered in 2025 by other people, different directors"
+  },
+  {
+   "seed": 402,
+   "group": "la402-04",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "father-son",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Leo Costa' and his son 'Leo Costa II': two people, same home, separate firms"
+  },
+  {
+   "seed": 402,
+   "group": "la402-05",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "family-member",
+   "entries": 2,
+   "outcome": "wrongly joined",
+   "missingEntries": [],
+   "weights": [
+    5.52
+   ],
+   "note": "'Zane Gupta' and 'Farid Gupta' share a family name and a home but are two people; the second directs a firm of their own"
+  },
+  {
+   "seed": 402,
+   "group": "la402-06",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "namesake-abroad",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two unrelated companies called 'Fenwick Trading Inc', one in XA, one in XB"
+  },
+  {
+   "seed": 402,
+   "group": "la402-07",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 3,
+   "outcome": "partly joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    5.52,
+    null
+   ],
+   "note": "'Quinn Mbeki' entered again as 'Quuinn Mbeki' (home written differently; directs another, newer firm) and 'Qiunn Mbeki' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-08",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    19.05
+   ],
+   "note": "'Kofi Moreau' entered again as 'K Moreau' (same home; directs another firm already on the register)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-09",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    11.55
+   ],
+   "note": "'Gabriel Ito' entered again as 'Gabriel Elena Ito' (home written differently; directs another firm already on the register)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-10",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "upper-case",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    11.23
+   ],
+   "note": "'Vale First Pharma Holdings' registered a second time as 'VALE FIRST PHARMA HOLDINGS': same premises, the same director"
+  },
+  {
+   "seed": 402,
+   "group": "la402-11",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "abbreviation",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.15
+   ],
+   "note": "'Cedar First Builders Enterprises' registered a second time as 'Cedar First Bldrs Enterprises': premises written differently, the same director"
+  },
+  {
+   "seed": 402,
+   "group": "la402-12",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Thorne Textiles Inc' and 'Thorne Software Ltd' (XC) are unrelated companies abroad"
+  },
+  {
+   "seed": 402,
+   "group": "la402-13",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "unrelated-accounts",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "accounts abroad in the names 'Langford Software' and 'Lankford Software' belong to two different holders"
+  },
+  {
+   "seed": 402,
+   "group": "la402-14",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "other-country-bank",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    1.79,
+    1.79,
+    null,
+    null,
+    null
+   ],
+   "note": "Baxter Components Group (XB) written by paying banks as 'BAXTER COMPPONENTS GROUP' (bank in XC), 'BAXTER COMPONENTS GROUP LTD', 'BAXTER COMPONENTS GROUP LTD'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-15",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    11.55
+   ],
+   "note": "'Rosa Olsen' entered again as 'Rosa Lee Olsen' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-16",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "mixed-spellings",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.24,
+    1.79,
+    1.79,
+    null,
+    null,
+    null
+   ],
+   "note": "Fenwick Supply SA (XA) written by paying banks as 'FENWICK SUP', 'FENWICK SUPPLY', 'FENWICK SUPPLY SA.'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-17",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "re-registered",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Iris Construction Enterprises' stopped filing in 2025 and re-registered as 'Iris Construction Enterprises Limited' (new premises, director entered again under a variant name)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-18",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    13.29
+   ],
+   "note": "director of 'Iris Construction Enterprises' entered again as 'Carl Hussaain' for the new firm"
+  },
+  {
+   "seed": 402,
+   "group": "la402-19",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Bella Torres' entered again as 'TORRES Bella' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-20",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "namesake-firm",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Mesa Packaging' and 'Mesa Packaging' are two unrelated firms in the same trade, in another town, different directors"
+  },
+  {
+   "seed": 402,
+   "group": "la402-21",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Jon Olsen' and 'Joy Olsen': one letter apart, two different people at different homes"
+  },
+  {
+   "seed": 402,
+   "group": "la402-22",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "nickname",
+   "entries": 3,
+   "outcome": "partly joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    19.05,
+    2.54
+   ],
+   "note": "'Ben Farouk' entered again as 'Benjamin Farouk' (home written differently; directs another, newer firm) and 'B Farouk' (home address written differently; also on the register as a shareholder of the same firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-23",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "namesake-firm",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Fern Blue Lodge' and 'Fern Blue Lodge' are two unrelated firms in the same trade, in another town, different directors"
+  },
+  {
+   "seed": 402,
+   "group": "la402-24",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake-same-town",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Abel Qureshi', living apart in the same town, directing unrelated firms"
+  },
+  {
+   "seed": 402,
+   "group": "la402-25",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "address-variant",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    11.55
+   ],
+   "note": "'Dina Gomez' entered again as 'Dina Gomez' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-26",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "cut-off",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.79,
+    1.79,
+    1.79,
+    null,
+    null,
+    null
+   ],
+   "note": "Wexford Trading Inc (XA) written by paying banks as 'WEXFORD TRADING', 'WEXFORD TRADING INC.', 'WEXFORD TRADING INC.'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-27",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "upper-case",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.79,
+    1.79,
+    1.79,
+    null,
+    null,
+    null
+   ],
+   "note": "Kerrigan Industries Ltd (XA) written by paying banks as 'KERRIGAN INDUSTRIES LTD', 'KERRIGAN INDUSTRIES LTD.', 'KERRIGAN INDUSTRIES LTD.'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-28",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "legal-form",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.79,
+    1.24,
+    1.79,
+    null,
+    null,
+    null
+   ],
+   "note": "Ingram Industries SA (XA) written by paying banks as 'INGRAM INDUSTRIES', 'INGRAM INDUSTRIES S.A.', 'INGRAM INDUSTRIES SA.'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-29",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "married-name",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Naledi Chen' entered again as 'Naledi Ilic' (moved on marriage; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-30",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "typo",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.24,
+    1.24,
+    null
+   ],
+   "note": "Ollerton Trading Co (XB) written by paying banks as 'Olleerton Trading Co', 'OLLETON TRADING CO'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-31",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "transliteration",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Xenia Xu' entered again as 'Xenia Hsu' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 402,
+   "group": "la402-32",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "shared-premises",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Falcon Plumbing Holdings' and 'Falcon Builders' are two unrelated firms in the same trade, at the same premises, different directors"
+  },
+  {
+   "seed": 402,
+   "group": "la402-33",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "word-order",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.15
+   ],
+   "note": "'Lotus Golden Engineering Holdings' registered a second time as 'Golden Lotus Engineering Holdings': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 402,
+   "group": "la402-34",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    19.05
+   ],
+   "note": "director of 'Lotus Golden Engineering Holdings' entered again as 'F. Dubois' for its second registration"
+  },
+  {
+   "seed": 402,
+   "group": "la402-35",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Reed New Packaging' and 'Reed United New Packaging' are two unrelated firms in the same trade, elsewhere, different directors"
+  },
+  {
+   "seed": 402,
+   "group": "la402-36",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "abbreviation",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.24,
+    1.79,
+    null
+   ],
+   "note": "Radley Consulting SA (XC) written by paying banks as 'RADLEY CONSLT SA', 'RADLEY CONSULTING SA.'"
+  },
+  {
+   "seed": 402,
+   "group": "la402-37",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Delia Ndlovu', living apart in different towns, directing unrelated firms"
+  },
+  {
+   "seed": 402,
+   "group": "la402-38",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "legal-form",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    11.23
+   ],
+   "note": "'Bramble United Furniture Ltd' registered a second time as 'Bramble United Furniture (Pty) Ltd': same premises, the same director"
+  },
+  {
+   "seed": 402,
+   "group": "la402-39",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "abbreviation",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.24,
+    1.24,
+    null
+   ],
+   "note": "Hollis Supply GmbH (XB) written by paying banks as 'HOLLIS SUPP GMBH', 'HOLLIS SUPP GMBH'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-01",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.23
+   ],
+   "note": "'Meridian Golden Foods' registered a second time as 'Meridian Gollden Foods': same premises, the same director"
+  },
+  {
+   "seed": 403,
+   "group": "la403-02",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "cut-off",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    2.21,
+    1.79,
+    null
+   ],
+   "note": "Stanmore Machinery SA (XA) written by paying banks as 'STANMORE MAC', 'STANMORE MACHINERY SA'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-03",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "legal-form",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    10.77
+   ],
+   "note": "'Hollow Pharma & Sons' registered a second time as 'Hollow Pharma & Sons Limited': same premises, the same director"
+  },
+  {
+   "seed": 403,
+   "group": "la403-04",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "lookalike-successor",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Saffron Twin Packaging Ltd' and 'New Saffron Twin Packaging' are two unrelated firms in the same trade, registered in 2025 by other people, different directors"
+  },
+  {
+   "seed": 403,
+   "group": "la403-05",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "address-variant",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    13.04
+   ],
+   "note": "'Xenia Costa' entered again as 'XENIA COSTA' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-06",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Dina Ndlovu' and 'Dana Ndlovu': one letter apart, two different people at different homes"
+  },
+  {
+   "seed": 403,
+   "group": "la403-07",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "lookalike-successor",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Glen Packaging Holdings' and 'New Glen Packaging' are two unrelated firms in the same trade, registered in 2025 by other people, different directors"
+  },
+  {
+   "seed": 403,
+   "group": "la403-08",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Delta Green Foods & Sons' and 'North Green Foods & Sons' are two unrelated firms in the same trade, elsewhere, different directors"
+  },
+  {
+   "seed": 403,
+   "group": "la403-09",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "moved-house",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    null,
+    null
+   ],
+   "note": "'Malik Larsen' entered again as 'Malik Larsen' (moved house; directs another, newer firm) and 'Mali Larsen' (home address written differently; directs another firm already on the register)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-10",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Xenia Lopez', living apart in different towns, directing unrelated firms"
+  },
+  {
+   "seed": 403,
+   "group": "la403-11",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake-same-town",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Thandi Horvat', living apart in the same town, directing unrelated firms"
+  },
+  {
+   "seed": 403,
+   "group": "la403-12",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Thorne Consulting Ltd' and 'Thornton Consulting Ltd' (XC) are unrelated companies abroad"
+  },
+  {
+   "seed": 403,
+   "group": "la403-13",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "transliteration",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    15.24
+   ],
+   "note": "'Tara Gomez' entered again as 'Tara Gomes' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-14",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    null,
+    null
+   ],
+   "note": "'Malik Perez' entered again as 'Perez, M.' (home written differently; directs another, newer firm) and 'Perez Malik' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-15",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    13.04
+   ],
+   "note": "'Rosa Larsen' entered again as 'Rosa Efua Larsen' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-16",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "abbreviation",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    9.23
+   ],
+   "note": "'Lotus Prime Construction Enterprises' registered a second time as 'Lotus Prime Construction Ent.': same premises, the same director"
+  },
+  {
+   "seed": 403,
+   "group": "la403-17",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "lookalike-account",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "account abroad in the name 'FENWICK SOFTWARE' belongs to someone other than 'Fenwick Machinery SA'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-18",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "renamed",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Orchid Green Construction Ltd' stopped filing in 2025 and re-registered as 'Orchid Group Ltd' (new premises, same director)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-19",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "re-registered",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Vale Golden Farms & Sons' stopped filing in 2025 and re-registered as 'Vale Golden Farms & Sons Ltd' (new premises, same director)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-20",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "father-son",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Chidi Ivanova' and his son 'Chidi Ivanova Jr': two people, same home, separate firms"
+  },
+  {
+   "seed": 403,
+   "group": "la403-21",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "unrelated-accounts",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "accounts abroad in the names 'Kingsley Industries' and 'Kingsbury Industries' belong to two different holders"
+  },
+  {
+   "seed": 403,
+   "group": "la403-22",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "family-member",
+   "entries": 2,
+   "outcome": "wrongly joined",
+   "missingEntries": [],
+   "weights": [
+    5.87
+   ],
+   "note": "'Nledi Joshi' and 'Gita Joshi' share a family name and a home but are two people; the second directs a firm of their own"
+  },
+  {
+   "seed": 403,
+   "group": "la403-23",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "other-country-bank",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    2.21,
+    null
+   ],
+   "note": "Ollerton Consulting SA (XA) written by paying banks as 'OLLERTON CONSULTING SA.' (bank in XC), 'OLLERTON CONSLT SA'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-24",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "married-name",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Yara Mensah' entered again as 'Yara Mensah-Fischer' (moved on marriage; directs another, newer firm)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-25",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "typo",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    2.21,
+    2.21,
+    null
+   ],
+   "note": "Yardley Foods Inc (XA) written by paying banks as 'YARDLEY FODS INC', 'YARDLEY FOOODS INC'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-26",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "namesake-firm",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Fable United Hotels Enterprises' and 'Fable United Hotels Enterprises' are two unrelated firms in the same trade, in another town, different directors"
+  },
+  {
+   "seed": 403,
+   "group": "la403-27",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "abbreviation",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    2.21,
+    2.21,
+    1.79,
+    null,
+    null,
+    null
+   ],
+   "note": "Oakridge Group (XC) written by paying banks as 'OAKRIDGE GRP', 'OAKRIDGE GRP', 'OAKRIDGE GROUP.'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-28",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "namesake-abroad",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two unrelated companies called 'Baxter Software Ltd', one in XB, one in XA"
+  },
+  {
+   "seed": 403,
+   "group": "la403-29",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "upper-case",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.79,
+    1.79,
+    null
+   ],
+   "note": "Yardley Consulting Co (XB) written by paying banks as 'YARDLEY CONSULTING CO.', 'YARDLEY CONSULTING CO'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-30",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "nickname",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Femi Adeyemi' entered again as 'Oluwafemi Adeyemi' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 403,
+   "group": "la403-31",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "upper-case",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    10.77
+   ],
+   "note": "'Flint Royal Textiles' registered a second time as 'FLINT ROYAL TEXTILES': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 403,
+   "group": "la403-32",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "address-variant",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    -0.97
+   ],
+   "note": "director of 'Flint Royal Textiles' entered again as 'Mira Kowalski' for its second registration"
+  },
+  {
+   "seed": 403,
+   "group": "la403-33",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "mixed-spellings",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    2.21,
+    1.79,
+    2.21,
+    null,
+    null,
+    null
+   ],
+   "note": "Dorrance Machinery Co (XB) written by paying banks as 'DORRANCE MACHINRY CO', 'DORRANCE MACHINERY', 'DORRANCE MACHI'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-34",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "legal-form",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.79,
+    1.79,
+    null
+   ],
+   "note": "Wexford Foods Group (XB) written by paying banks as 'WEXFORD FOODS GROUP LTD', 'WEXFORD FOODS GROUP LTD'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-35",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "shared-premises",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Sable Green Timber' and 'Sable Packaging Enterprises' are two unrelated firms in the same trade, at the same premises, different directors"
+  },
+  {
+   "seed": 403,
+   "group": "la403-36",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "other-country-bank",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    1.79,
+    null
+   ],
+   "note": "Keystone Chemicals (XB) written by paying banks as 'KEYSTONE CHEMICALS' (bank in XA), 'KEYSTONE CHEMICALS'"
+  },
+  {
+   "seed": 403,
+   "group": "la403-37",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    1.1,
+    null
+   ],
+   "note": "'Bongani Farouk' entered again as 'Farouk Bongani' (same home; directs another, newer firm) and 'B. Farouk' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-01",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "abbreviation",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.97
+   ],
+   "note": "'Orchid Packaging (Pty) Ltd' registered a second time as 'Orchid Pkg (Pty) Ltd': premises written differently, the director entered again under a variant name"
+  },
+  {
+   "seed": 404,
+   "group": "la404-02",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    16.08
+   ],
+   "note": "director of 'Orchid Packaging (Pty) Ltd' entered again as 'Malik Mreau' for its second registration"
+  },
+  {
+   "seed": 404,
+   "group": "la404-03",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Eli Weber' entered again as 'Weber Eli' (moved house; directs another, newer firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-04",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "namesake-abroad",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two unrelated companies called 'Radley Chemicals Co', one in XC, one in XA"
+  },
+  {
+   "seed": 404,
+   "group": "la404-05",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "abbreviation",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.66,
+    0.86,
+    null
+   ],
+   "note": "Garrick Foods Ltd (XC) written by paying banks as 'GARRICK FDS LTD', 'GARRICK FOODS LTD'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-06",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "legal-form",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    10.37
+   ],
+   "note": "'Iris Fisheries (Pty) Ltd' registered a second time as 'Iris Fisheries Pty Ltd': premises written differently, the same director"
+  },
+  {
+   "seed": 404,
+   "group": "la404-07",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "namesake-firm",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Heron Pharmacy Ltd' and 'Heron Pharmacy Ltd' are two unrelated firms in the same trade, in another town, different directors"
+  },
+  {
+   "seed": 404,
+   "group": "la404-08",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "cut-off",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.66,
+    0.86,
+    0.66,
+    null,
+    null,
+    null
+   ],
+   "note": "Marsden Chemicals Group (XA) written by paying banks as 'MARSDEN CHEMI', 'MARSDEN CHEMICALS GROUP.', 'MARSDEN CHEMICALS'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-09",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "re-registered",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    7.79
+   ],
+   "note": "'Rowan Prime Hardware & Sons' stopped filing in 2025 and re-registered as 'Rowan Prime Hardware (New) & Sons' (same premises, director entered again under a variant name)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-10",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.76
+   ],
+   "note": "director of 'Rowan Prime Hardware & Sons' entered again as 'C Yilmaz' for the new firm"
+  },
+  {
+   "seed": 404,
+   "group": "la404-11",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    7.79
+   ],
+   "note": "'Coral Farms' registered a second time as 'Cral Farms': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 404,
+   "group": "la404-12",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    10.98
+   ],
+   "note": "director of 'Coral Farms' entered again as 'Abara, Sami' for its second registration"
+  },
+  {
+   "seed": 404,
+   "group": "la404-13",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "transliteration",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    16.08
+   ],
+   "note": "'Isaac Perez' entered again as 'Isaac Peres' (home written differently; directs another firm already on the register)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-14",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Wexford Chemicals Ltd' and 'Wexham Chemicals Ltd' (XC) are unrelated companies abroad"
+  },
+  {
+   "seed": 404,
+   "group": "la404-15",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    8.61
+   ],
+   "note": "'Wild New Trading' registered a second time as 'Wild New Tradng': premises written differently, the same director"
+  },
+  {
+   "seed": 404,
+   "group": "la404-16",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "family-member",
+   "entries": 2,
+   "outcome": "wrongly joined",
+   "missingEntries": [],
+   "weights": [
+    6.61
+   ],
+   "note": "'Tara Perez' and 'Cyrus Perez' share a family name and a home but are two people; the second directs a firm of their own"
+  },
+  {
+   "seed": 404,
+   "group": "la404-17",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "father-son",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Dawit Gupta' and his son 'Dawit Gupta Jnr': two people, same home, separate firms"
+  },
+  {
+   "seed": 404,
+   "group": "la404-18",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "upper-case",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.86,
+    0.86,
+    0.86,
+    null,
+    null,
+    null
+   ],
+   "note": "Baxter Software GmbH (XB) written by paying banks as 'BAXTER SOFTWARE GMBH', 'BAXTER SOFTWARE GMBH', 'BAXTER SOFTWARE GMBH'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-19",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "typo",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.66,
+    0.66,
+    0.66,
+    null,
+    null,
+    null
+   ],
+   "note": "Radley Consulting Inc (XA) written by paying banks as 'RADLEY CONSULTIG INC', 'RADLEY CONSUTING INC', 'RADLEY CONSSULTING INC'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-20",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "other-country-bank",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    0.66,
+    0.66,
+    null,
+    null,
+    null
+   ],
+   "note": "Yardley Consulting Group (XB) written by paying banks as 'YARDLEY CONSULTING GRP' (bank in XC), 'YARDLEY CONSLT GROUP', 'YARDLEY CONSULTING'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-21",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "unrelated-accounts",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "accounts abroad in the names 'Harlow Supply' and 'Harlowe Supply' belong to two different holders"
+  },
+  {
+   "seed": 404,
+   "group": "la404-22",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "legal-form",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.86,
+    0.86,
+    0.86,
+    null,
+    null,
+    null
+   ],
+   "note": "Marsden Supply Ltd (XA) written by paying banks as 'MARSDEN SUPPLY LIMITED', 'MARSDEN SUPPLY LTD', 'MARSDEN SUPPLY LTD'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-23",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "abbreviation",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Zephyr Transport' registered a second time as 'Zephyr Transp.': a different address (the branch), the same director"
+  },
+  {
+   "seed": 404,
+   "group": "la404-24",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Kira Dlamini' and 'Mira Dlamini': one letter apart, two different people at different homes"
+  },
+  {
+   "seed": 404,
+   "group": "la404-25",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "shared-premises",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Tamarind Bakery' and 'Tamarind Foods Holdings' are two unrelated firms in the same trade, at the same premises, different directors"
+  },
+  {
+   "seed": 404,
+   "group": "la404-26",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "renamed",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Stone Packaging Enterprises' stopped filing in 2025 and re-registered as 'New Stone Packaging Enterprises' (premises written differently, same director)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-27",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake-same-town",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Karim Frey', living apart in the same town, directing unrelated firms"
+  },
+  {
+   "seed": 404,
+   "group": "la404-28",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "mixed-spellings",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.66,
+    0.86,
+    null
+   ],
+   "note": "Hollis Textiles Group (XB) written by paying banks as 'HOLLIS TEXTILES G', 'HOLLIS TEXTILES GROUP LTD'"
+  },
+  {
+   "seed": 404,
+   "group": "la404-29",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "lookalike-successor",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Upland Twin Farms Holdings' and 'New Upland Twin Farms' are two unrelated firms in the same trade, registered in 2025 by other people, different directors"
+  },
+  {
+   "seed": 404,
+   "group": "la404-30",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Zane Nakamura' entered again as 'Zane Marie Nakamura' (home written differently; also on the register as a shareholder of the same firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-31",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    16.18
+   ],
+   "note": "'Omar Jovanovic' entered again as 'O. Jovanovic' (same home; also on the register as a shareholder of the same firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-32",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "address-variant",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Amir Chen' entered again as 'Amir Chen' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-33",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "nickname",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    6.61
+   ],
+   "note": "'Mateo Lopez' entered again as 'Teo Lopez' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-34",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    16.08
+   ],
+   "note": "'Fatima Becker' entered again as 'Fatima Bekcer' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-35",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "married-name",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Bella Tanaka' entered again as 'Bella Tanaka-Qureshi' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 404,
+   "group": "la404-36",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "word-order",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Nimbus Royal Transport Holdings' registered a second time as 'Royal Nimbus Transport Holdings': premises written differently, the director entered again under a variant name"
+  },
+  {
+   "seed": 404,
+   "group": "la404-37",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    6.61
+   ],
+   "note": "director of 'Nimbus Royal Transport Holdings' entered again as 'Zra Perez' for its second registration"
+  },
+  {
+   "seed": 404,
+   "group": "la404-38",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Quinn Qureshi', living apart in different towns, directing unrelated firms"
+  },
+  {
+   "seed": 404,
+   "group": "la404-39",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "upper-case",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    2.73
+   ],
+   "note": "'Cobalt Minerals' registered a second time as 'COBALT MINERALS': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 404,
+   "group": "la404-40",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "director of 'Cobalt Minerals' entered again as 'RAO Alan' for its second registration"
+  },
+  {
+   "seed": 405,
+   "group": "la405-01",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake-same-town",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Yara Fischer', living apart in the same town, directing unrelated firms"
+  },
+  {
+   "seed": 405,
+   "group": "la405-02",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Rosa Jovanovic' and 'Rasa Jovanovic': one letter apart, two different people at different homes"
+  },
+  {
+   "seed": 405,
+   "group": "la405-03",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "address-variant",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Bea Rossi' entered again as 'Bea Rossi' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-04",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "abbreviation",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.9,
+    0.75,
+    0.75,
+    null,
+    null,
+    null
+   ],
+   "note": "Marsden Industries Ltd (XA) written by paying banks as 'MARSDEN INDS LTD', 'MARSDEN INDUSTRIES LTD', 'MARSDEN INDUSTRIES LTD'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-05",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "namesake-firm",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Pioneer Blue Logistics' and 'Pioneer Blue Logistics' are two unrelated firms in the same trade, in another town, different directors"
+  },
+  {
+   "seed": 405,
+   "group": "la405-06",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "father-son",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Mateo Ndlovu' and his son 'Mateo Ndlovu Jr': two people, same town, separate firms"
+  },
+  {
+   "seed": 405,
+   "group": "la405-07",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "middle-name",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    null,
+    null
+   ],
+   "note": "'Dara Varga' entered again as 'Dara Ann Varga' (home written differently; directs another, newer firm) and 'VARGA Dara' (home address written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-08",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "unrelated-accounts",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "accounts abroad in the names 'Merriman Chemicals' and 'Merryman Chemicals' belong to two different holders"
+  },
+  {
+   "seed": 405,
+   "group": "la405-09",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "renamed",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.01
+   ],
+   "note": "'Falcon United Clinic & Sons' stopped filing in 2025 and re-registered as 'Falcon Holdings' (same premises, same director)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-10",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake-same-town",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Yuusf Khan', living apart in the same town, directing unrelated firms"
+  },
+  {
+   "seed": 405,
+   "group": "la405-11",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "upper-case",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.75,
+    0.75,
+    0.75,
+    null,
+    null,
+    null
+   ],
+   "note": "Garrick Industries GmbH (XA) written by paying banks as 'GARRICK INDUSTRIES GMBH', 'GARRICK INDUSTRIES GMBH.', 'GARRICK INDUSTRIES GMBH'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-12",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "other-country-bank",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    0.75,
+    1.9,
+    null,
+    null,
+    null
+   ],
+   "note": "Wexford Foods Group (XC) written by paying banks as 'WEXFORD FOODS GRP' (bank in XB), 'WEXFORD FOODS GROUP.', 'WEXFORD FO'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-13",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "nickname",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Delia Ivanova' entered again as 'Del Ivanova' (home written differently; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-14",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Lockwood Software GmbH' and 'Lockhart Software GmbH' (XB) are unrelated companies abroad"
+  },
+  {
+   "seed": 405,
+   "group": "la405-15",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "legal-form",
+   "entries": 3,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    0.75,
+    0.75,
+    null
+   ],
+   "note": "Garrick Machinery Ltd (XC) written by paying banks as 'GARRICK MACHINERY', 'GARRICK MACHINERY LTD.'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-16",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "upper-case",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    11.0
+   ],
+   "note": "'Ivory Farms Holdings' registered a second time as 'IVORY FARMS HOLDINGS': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 405,
+   "group": "la405-17",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    5.47
+   ],
+   "note": "director of 'Ivory Farms Holdings' entered again as 'Maliik Rossi' for its second registration"
+  },
+  {
+   "seed": 405,
+   "group": "la405-18",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "moved-house",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Cyrus Novak' entered again as 'CYRUS NOVAK' (moved house; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-19",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "mixed-spellings",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.9,
+    0.75,
+    1.9,
+    null,
+    null,
+    null
+   ],
+   "note": "Aldren Machinery Inc (XB) written by paying banks as 'ALDREN MACHINE', 'ALDREN MACHINERY', 'ALDREN MACH INC'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-20",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "abbreviation",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    8.74
+   ],
+   "note": "'Drift Blue Supplies' registered a second time as 'Drift Blue Suppl.': same premises, the director entered again under a variant name"
+  },
+  {
+   "seed": 405,
+   "group": "la405-21",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    5.47
+   ],
+   "note": "director of 'Drift Blue Supplies' entered again as 'Oamr Ndlovu' for its second registration"
+  },
+  {
+   "seed": 405,
+   "group": "la405-22",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "family-member",
+   "entries": 2,
+   "outcome": "wrongly joined",
+   "missingEntries": [],
+   "weights": [
+    5.47
+   ],
+   "note": "'Priya Horvat' and 'Eli Horvat' share a family name and a home but are two people; the second holds shares in the family firm"
+  },
+  {
+   "seed": 405,
+   "group": "la405-23",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "transliteration",
+   "entries": 3,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    13.95,
+    18.41,
+    13.95
+   ],
+   "note": "'Cyrus Gomez' entered again as 'Cyrus Gomes' (same home; directs another, newer firm) and 'C Gomez' (same home; directs another firm already on the register)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-24",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "typo",
+   "entries": 3,
+   "outcome": "partly joined",
+   "missingEntries": [],
+   "weights": [
+    null,
+    18.41,
+    3.91
+   ],
+   "note": "'Ugo Jovanovic' entered again as 'Uo Jovanovic' (home written differently; directs another, newer firm) and 'U. Jovanovic' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-25",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "namesake-abroad",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two unrelated companies called 'Calloway Machinery GmbH', one in XA, one in XB"
+  },
+  {
+   "seed": 405,
+   "group": "la405-26",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "word-order",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    8.74
+   ],
+   "note": "'Lotus Blue Clinic Ltd' registered a second time as 'Blue Lotus Clinic Ltd': same premises, the same director"
+  },
+  {
+   "seed": 405,
+   "group": "la405-27",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "swapped-names",
+   "entries": 3,
+   "outcome": "partly joined",
+   "missingEntries": [],
+   "weights": [
+    9.99,
+    -0.55,
+    -0.55
+   ],
+   "note": "'Bea Perez' entered again as 'Perez, Bea' (same home; directs another, newer firm) and 'Bea Preez' (home address written differently; also on the register as a shareholder of the same firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-28",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "typo",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.9,
+    1.9,
+    1.9,
+    null,
+    null,
+    null
+   ],
+   "note": "Radley Software Ltd (XB) written by paying banks as 'Rdaley Software Ltd', 'RADLEY SFTWARE LTD', 'RADLEY SOFFTWARE LTD'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-29",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "married-name",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Xenia Ivanova' entered again as 'Xenia Tanaka' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-30",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "near-name",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Harbor United Electrics Enterprises' and 'Harbor Supplies Enterprises' are two unrelated firms in the same trade, elsewhere, different directors"
+  },
+  {
+   "seed": 405,
+   "group": "la405-31",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "re-registered",
+   "entries": 2,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Zephyr Blue Trading (Pty) Ltd' stopped filing in 2025 and re-registered as 'Zephyr Blue Trading (Pty) Ltd' (new premises, same director)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-32",
+   "kind": "different",
+   "entity": "Taxpayer",
+   "mess": "lookalike-successor",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "'Umber Furniture' and 'New Umber Furniture' are two unrelated firms in the same trade, registered in 2025 by other people, different directors"
+  },
+  {
+   "seed": 405,
+   "group": "la405-33",
+   "kind": "different",
+   "entity": "ForeignParty",
+   "mess": "lookalike-account",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "account abroad in the name 'BAXTER TEXTILES' belongs to someone other than 'Baxter Foods Co'"
+  },
+  {
+   "seed": 405,
+   "group": "la405-34",
+   "kind": "different",
+   "entity": "Person",
+   "mess": "namesake",
+   "entries": 2,
+   "outcome": "kept apart",
+   "missingEntries": [],
+   "weights": [
+    null
+   ],
+   "note": "two different people both called 'Leo Tanaka', living apart in different towns, directing unrelated firms"
+  },
+  {
+   "seed": 405,
+   "group": "la405-35",
+   "kind": "same",
+   "entity": "Person",
+   "mess": "initials",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    18.41
+   ],
+   "note": "'Karim Chen' entered again as 'Chen, K.' (same home; directs another, newer firm)"
+  },
+  {
+   "seed": 405,
+   "group": "la405-36",
+   "kind": "same",
+   "entity": "Taxpayer",
+   "mess": "legal-form",
+   "entries": 2,
+   "outcome": "joined",
+   "missingEntries": [],
+   "weights": [
+    10.92
+   ],
+   "note": "'Onyx Construction (Pty) Ltd' registered a second time as 'Onyx Construction Pty Ltd': premises written differently, the same director"
+  },
+  {
+   "seed": 405,
+   "group": "la405-37",
+   "kind": "same",
+   "entity": "ForeignParty",
+   "mess": "cut-off",
+   "entries": 4,
+   "outcome": "not joined",
+   "missingEntries": [],
+   "weights": [
+    1.9,
+    1.9,
+    0.75,
+    null,
+    null,
+    null
+   ],
+   "note": "Wexford Textiles Co (XB) written by paying banks as 'WEXFORD TEXTILE', 'WEXFORD TEXTILE', 'WEXFORD TEXTILES CO'"
+  }
+ ]
+}

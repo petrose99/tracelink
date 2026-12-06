@@ -31,6 +31,10 @@ It ran twice:
 | ordinary firms questioned | 0 (predicted 0–5) | **1** (predicted 0–3) | 0 |
 | the demo's own nine cases, in each economy | 45 of 45 | **44 of 45** (predicted all) | 45 of 45 |
 
+Record linkage (which register entries may be one person, firm or party abroad) had its own blind run: **44 of 124**
+planted same-entry groups joined, 6 of 65 look-alikes wrongly joined, 0 of 35 bank spellings of a party abroad
+joined. Below the prediction; why, in [docs/LINKAGE.md](docs/LINKAGE.md#the-blind-test).
+
 Per family in run 2 (prediction in brackets), run 1 beside it, how many the largest-turnover audit pick reaches on
 run 2's plants (next section), and why each miss happened, in an officer's words:
 
@@ -407,7 +411,8 @@ copy has a server worker thread of its own (Relate allows one writer per file); 
 never into the office store. The nine checks then run on the copy and must give the case the same findings as the
 office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
 alike. Closing the case seals the copy: the file's sha256 plus a plain JSON export beside it that rebuilds it.
-The copy also carries record linkage: the entity over each register entry, and each possible same-entry match. A
+The copy also carries record linkage ([docs/LINKAGE.md](docs/LINKAGE.md): how a pair is scored, and its blind
+result): the entity over each register entry, and each possible same-entry match. A
 match that reaches an entry outside the copy brings that entry and its firm in, marked as pulled. What the copy
 leaves out: [docs/LIMITS.md](docs/LIMITS.md#what-the-numbers-cannot-show).
 
@@ -448,8 +453,8 @@ the one sealed; it does not show the records were right when they were copied.
 ### The agent suggests links on the case copy; the checks say what they would change
 
 The case copy is the only place the agent may write, and only guesses, through two narrow tools:
-`propose_link` (a person or party DIRECTS or OWNS a firm, a firm HOLDS an account or is LOCATED_AT an address) and
-`propose_same_taxpayer` (two register entries are one firm, one person or one party abroad). Each guess must cite
+`propose_link` (a person or party DIRECTS or OWNS a firm, a firm HOLDS an account or is LOCATED_AT an address).
+That two register entries are one comes only from record linkage, never from the agent. Each guess must cite
 records that are in the copy and give a one-line reason; it is stored as a `:Guess` node with no `id` and no links,
 so no check, search, record card or brief ever meets it. The agent's own Cypher on the copy stays read-only: any
 write clause or procedure call is refused before it runs. After each guess the server, not the agent, loads the

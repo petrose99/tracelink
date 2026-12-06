@@ -37,6 +37,10 @@ situations where the checks are wrong.
   copy is a working slice: the firm two steps out, the records Brief me's office reads pull in, and the entries a
   possible same-entry match reaches with their firms. A link that none of these reaches is not in the copy. The case
   page says how many records the office added or changed since the copy, and "Pull them in" brings them in.
+- **Two entries, maybe one.** The scores for possible same-entry pairs come from the generated world, without
+  labels, and the model compares only names, addresses, directors and countries. In its blind run it joined 44 of 124
+  planted groups and none of the bank spellings of a party abroad ([LINKAGE.md](LINKAGE.md#the-blind-test)). A pair
+  below the cutoff is not shown as a suggestion; the officer's accept and reject are the only labels.
 - **Intent.** Two firms sharing a director is lawful. What the check asks is why the link was left off the return.
 
 ## Example 1: a lawful pair the checks would question
