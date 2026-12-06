@@ -1,6 +1,7 @@
 import type { Lane, Lever, RelId } from "./checks";
 import { isStaticSite, relateCall, relateHealth } from "./relate/client";
 import type { CloseBody, Closed } from "./closing";
+import { letterAct, type LetterEntry, type LetterState } from "./letterStage";
 
 export type Demo = "ordinary" | "linkage";
 
@@ -851,7 +852,7 @@ export interface CaseCopy {
   copiedWith?: string;
   /** Why `relate pull` was tried and did not work, so our Bolt code made the copy. */
   pullFailed?: string;
-  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed };
+  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string } };
   /** Just closed (POST close): the ledger's close line. */
   closed?: Closed;
 }
@@ -889,9 +890,9 @@ export function localClosed(): Record<string, Closed> {
 export const CASE_CLOSED = "tracelink:case-closed";
 
 /** `POST /api/case/<ref>/close`: outcome, one-line reason, letter sent or not, a note on each suggestion left open. */
-export async function closeCase(ref: string, body: CloseBody): Promise<CopyResult> {
+export async function closeCase(ref: string, body: CloseBody, hasLetter = false): Promise<CopyResult> {
   if (isStaticSite) {
-    const r = await relateCall("copyClose", [ref, body]);
+    const r = await relateCall("copyClose", [ref, { ...body, letter: hasLetter ? localLetters()[ref] ?? { state: "draft" } : null }]);
     if (r.status !== 200) return { ok: false, message: String(r.body.error ?? r.status) };
     const d = r.body as unknown as CaseCopy;
     if (d.closed) localStorage.setItem(CLOSED_KEY, JSON.stringify({ ...localClosed(), [ref]: d.closed }));
@@ -904,13 +905,52 @@ export async function closeCase(ref: string, body: CloseBody): Promise<CopyResul
   return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
 }
 
+// ---------- the information request's letter stage (4zv part 2): signed off, changed, marked sent ----------
+
+const LETTER_KEY = "tracelink.letters";
+const LETTER_LOG = "tracelink.letterLog";
+/** On the static site each case's letter is kept in this browser's local storage, as the ledger is. */
+export function localLetters(): Record<string, LetterState> {
+  try { return JSON.parse(localStorage.getItem(LETTER_KEY) ?? "{}") as Record<string, LetterState>; } catch { return {}; }
+}
+export type LetterResult = { ok: true; data: LetterState & { entry?: LetterEntry } } | { ok: false; message: string };
+
+/** `GET /api/case/<ref>/letter`: the letter on the case (draft, signed off, sent). */
+export async function caseLetter(ref: string): Promise<LetterResult> {
+  if (isStaticSite) {
+    const cur = localLetters()[ref] ?? { state: "draft" };
+    return { ok: true, data: { ...cur, sealed: !!localClosed()[ref], inBrowser: true } };
+  }
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/letter`, { cache: "no-store" }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as (LetterState & { error?: string }) | null) : null;
+  return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
+}
+
+/** `POST /api/case/<ref>/letter {action, text?}`: sign the letter off, open it for a change, or mark it sent. */
+export async function letterStep(ref: string, body: { action: "signoff" | "change" | "sent"; text?: string }): Promise<LetterResult> {
+  if (isStaticSite) {
+    if (localClosed()[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
+    try {
+      const [st, entry] = await letterAct(ref, localLetters()[ref] ?? { state: "draft" }, body);
+      localStorage.setItem(LETTER_KEY, JSON.stringify({ ...localLetters(), [ref]: st }));
+      let log: LetterEntry[] = [];
+      try { log = JSON.parse(localStorage.getItem(LETTER_LOG) ?? "[]") as LetterEntry[]; } catch { /* a broken log starts again */ }
+      localStorage.setItem(LETTER_LOG, JSON.stringify([...log, entry]));
+      return { ok: true, data: { ...st, entry, inBrowser: true } };
+    } catch (e) { return { ok: false, message: (e as Error).message }; }
+  }
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/letter`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as (LetterState & { error?: string; entry?: LetterEntry }) | null) : null;
+  return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
+}
+
 /** The static site after a reload: the in-browser copy is new, so a case closed earlier in this browser is closed
  * again from its stored line (same outcome, a new in-browser seal). */
 export async function reclose(ref: string): Promise<CopyResult | null> {
   const e = isStaticSite ? localClosed()[ref] : undefined;
   if (!e) return null;
   const notes = Object.fromEntries(e.leftOpen.map((x) => [x.guessId, x.note]));
-  const r = await relateCall("copyClose", [ref, { outcome: e.outcome, reason: e.reason, letterSent: e.letterSent, officer: e.officer, notes }]);
+  const r = await relateCall("copyClose", [ref, { outcome: e.outcome, reason: e.reason, officer: e.officer, notes, letter: localLetters()[ref] ?? null }]);
   if (r.status !== 200) return null;
   const d = r.body as unknown as CaseCopy;
   return { ok: true, data: { ...d, closed: e, seal: d.seal ? { ...d.seal, outcome: e } : d.seal } };

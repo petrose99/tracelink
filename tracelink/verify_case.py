@@ -34,9 +34,52 @@ import relate
 from checks import findings as F
 from checks import run as checks
 from tracelink import casecopy as C
+from tracelink import letter as L
 
 ROOT = C.ROOT
 DEMO = ROOT / "examples" / "case-file"
+
+# The demo case file's information request, as the case page builds it from the case brief (web/src/letterStage.ts).
+DEMO_LETTER = """Norvale Revenue Office
+Reference: NV-T-047
+Subject: Request for information
+
+Dear Elm Minerals,
+
+Why we are writing
+The company register lists Rosa Lima as a director of Elm Minerals since 17 February 2012 and of Zephyr Pharma since 19 July 2011. Your bank account shows 6 payments between Elm Minerals and Zephyr Pharma in 2025, 278,721.75 XTS in all. A director in common can make two firms related parties. This is a question, not a finding: there may be a lawful reason, and we would like to hear it.
+
+What we would like to know
+1. What is the shared director's role in your firm and in Zephyr Pharma, and what did the payments between you buy?
+   Company register: Rosa Lima, director of Elm Minerals, since 17 February 2012
+   Company register: Rosa Lima, director of Zephyr Pharma, since 19 July 2011
+   29 January 2025, from Zephyr Pharma, 34,332.81 XTS
+   1 February 2025, to Zephyr Pharma, 55,071.36 XTS
+   2 February 2025, from Zephyr Pharma, 42,177.50 XTS
+   26 March 2025, from Zephyr Pharma, 58,624.34 XTS
+   25 July 2025, to Zephyr Pharma, 59,643.37 XTS
+   5 November 2025, from Zephyr Pharma, 28,872.37 XTS
+
+What to send
+- the contracts and invoices for the payments listed
+- the board minutes approving them
+- your list of related parties for the year
+
+If there is a lawful reason
+- If the shared director is a professional nominee who sits on many boards and runs neither firm, the director's appointment letters and other board seats would show it.
+- If the firms are a group and leaving Zephyr Pharma off the return was an oversight, a corrected return would declare Zephyr Pharma as a related party.
+- If the payments were for ordinary goods or services at market prices, invoices and price lists would match the payments.
+
+Please answer by
+{28 days after it is sent}
+
+What happens next
+When we have your answer, we will tell you in writing whether we need anything else. If we do not hear from you by that date, we will decide on the records we already hold, and we may write to you again.
+
+Yours faithfully,
+Demo officer
+Made-up case: not for sending
+"""
 
 
 def find_seal(path):
@@ -171,9 +214,12 @@ def verify(seal_path, expect=None):
                         "MATCH (g:Guess) RETURN g.guessId AS id, g.status AS s")}
                     closed = [dict(r) for r in db.execute(
                         "MATCH (c:CaseCopy) RETURN c.outcome AS outcome, c.closeReason AS reason, c.closedBy AS officer")]
+                    on_file = L.read(db)
                 finally:
                     db.close()
                 for e in seal.get("decisions", []):
+                    if e.get("decision") not in ("accept", "reject"):
+                        continue     # the letter's steps are checked below, with the letter
                     want = {"accept": "accepted", "reject": "rejected"}.get(e.get("decision"))
                     got = guesses.get(e.get("guessId"))
                     line(got == want, "officer's decision on " + str(e.get("guessId")),
@@ -187,6 +233,14 @@ def verify(seal_path, expect=None):
                          f"{out.get('outcomeLabel')} ({out.get('reason')!r}), by {out.get('officer')} on "
                          f"{str(out.get('at'))[:10]}, is recorded in the Relate file too" if same
                          else f"the seal says {out.get('outcome')}, the Relate file says {got.get('outcome') or 'nothing'}")
+                lt = seal.get("letter")
+                if lt:      # step 4zv: the information request as signed off, in the seal and on the file's note
+                    same = (on_file.get("sha") == lt.get("sha") == L.sha(lt.get("text") or "")
+                            and on_file.get("state") == lt.get("state"))
+                    line(same, "the information request", lt.get("line", "") + f", fingerprint {str(lt.get('sha'))[:8]}; "
+                         "the letter's text in the Relate file hashes to it too" if same
+                         else f"the seal's letter has fingerprint {str(lt.get('sha'))[:8]}, the Relate file's "
+                              f"{str(on_file.get('sha') or 'none')[:8]}")
             if export.is_file():
                 try:
                     script = json.loads(export.read_text())
@@ -243,11 +297,18 @@ def make_demo(out=DEMO, store=ROOT / "data" / "demo.rl", ref="NV-T-047"):
             R.mark(cc.open(), g["guessId"], "reject", reason, officer, e["at"])
             cc.open().flush()
             # Closed as the case page closes it (step 4zv): the outcome on the copy's note and in the seal.
-            c = R.close_entry(ref, R.check_close({"outcome": "request-sent", "letterSent": True,
+            # The information request signed off and marked sent first (4zv letter stage), as the page does it.
+            lt = L.state({})
+            for b in ({"action": "signoff", "text": DEMO_LETTER, "officer": "Demo officer"},
+                      {"action": "sent", "officer": "Demo officer"}):
+                lt, f = L.act(lt, b)
+                ledger.append(L.entry(ref, f))
+            L.write(cc.open(), lt)
+            c = R.close_entry(ref, R.check_close({"outcome": "request-sent",
                                                   "reason": "Asked for the agreement behind the payments to NV-T-048"},
-                                                 []))
+                                                 [], letter=lt))
             R.mark_closed(cc.open(), c)
-            seal = cc.seal(ledger.entries(), c)
+            seal = cc.seal(ledger.entries(), c, L.seal_part(lt))
         finally:
             src.close()
         good = out / ref

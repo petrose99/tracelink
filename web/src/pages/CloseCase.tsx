@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { caseGuesses, closeCase, type CaseGuess } from "../data";
 import { CLOSE_REASON_MAX, OUTCOMES, OUTCOME_KEYS, type Closed, type OutcomeKey } from "../closing";
 import { useCaseClosed } from "../caseClosed";
+import type { LetterState } from "../letterStage";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
@@ -41,23 +42,23 @@ export function ClosedLine() {
   );
 }
 
-/** "Close the case" in Next step (4zv): an outcome, a one-line reason, whether the letter went out, and a note on any
- * suggestion still open. One action records it and seals the case file. */
-export function CloseCase({ firm, needsBrief, briefed, hasLetter, toBrief }: {
-  firm: string; needsBrief: boolean; briefed: boolean; hasLetter: boolean; toBrief: (e: React.MouseEvent) => void;
+/** "Close the case" in Next step (4zv): an outcome, a one-line reason, and a note on any suggestion still open. One
+ * action records it and seals the case file. "Information request sent" needs the letter marked sent (`letter`: the
+ * case's letter, null when the case has none to send). */
+export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBrief }: {
+  firm: string; needsBrief: boolean; briefed: boolean; letter: LetterState | null; letterHere: boolean; toBrief: (e: React.MouseEvent) => void;
 }) {
   const st = useCaseClosed();
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<OutcomeKey | null>(null);
   const [reason, setReason] = useState("");
-  const [sent, setSent] = useState(false);
   const [waiting, setWaiting] = useState<CaseGuess[] | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => { setOpen(false); setOutcome(null); setReason(""); setSent(false); setNotes({}); setAsking(false); setErr(null); }, [firm]);
+  useEffect(() => { setOpen(false); setOutcome(null); setReason(""); setNotes({}); setAsking(false); setErr(null); }, [firm]);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -72,13 +73,15 @@ export function CloseCase({ firm, needsBrief, briefed, hasLetter, toBrief }: {
   const unnoted = (waiting ?? []).filter((g) => !(notes[g.guessId] ?? "").trim());
   if (unnoted.length) blockers.push(<span key="g">Decide {unnoted.length === 1 ? "the open suggestion" : `the ${unnoted.length} open suggestions`} in the suggestions card, or leave a note on {unnoted.length === 1 ? "it" : "each"} below</span>);
   if (!outcome) blockers.push(<span key="o">Pick how the case ended</span>);
+  const sent = letter?.state === "sent";
+  if (outcome === "request-sent" && !sent) blockers.push(<span key="l">{!letter ? "This case has no information request to send; pick another outcome" : letterHere ? "Mark the information request as sent first, above" : "The information request goes out through the group case; mark it sent there first"}</span>);
   if (!reason.trim()) blockers.push(<span key="r">Write a one-line reason</span>);
   const ready = waiting !== null && blockers.length === 0;
 
   const close = async () => {
     if (!outcome) return;
     setBusy(true); setErr(null);
-    const r = await closeCase(firm, { outcome, reason, letterSent: hasLetter && sent, notes });
+    const r = await closeCase(firm, { outcome, reason, notes }, !!letter);
     setBusy(false); setAsking(false);
     if (!r.ok) setErr(r.message);
   };
@@ -97,7 +100,7 @@ export function CloseCase({ firm, needsBrief, briefed, hasLetter, toBrief }: {
         {OUTCOME_KEYS.map((k) => (
           <label key={k} className="small close-outcome">
             <input type="radio" name="outcome" value={k} checked={outcome === k} onChange={() => setOutcome(k)} disabled={asking} />
-            <span>{OUTCOMES[k]}</span>
+            <span>{OUTCOMES[k]}{k === "request-sent" && !sent && <span className="muted">{letter ? " (once the letter is marked sent)" : " (no letter on this case)"}</span>}</span>
           </label>
         ))}
       </fieldset>
@@ -106,12 +109,7 @@ export function CloseCase({ firm, needsBrief, briefed, hasLetter, toBrief }: {
         <input type="text" value={reason} maxLength={CLOSE_REASON_MAX} onChange={(e) => setReason(e.target.value)} disabled={asking}
           placeholder="e.g. The firm sent the agreement behind the payments" />
       </label>
-      {hasLetter && (
-        <label className="small close-outcome">
-          <input type="checkbox" checked={sent} onChange={() => setSent(!sent)} disabled={asking} />
-          <span>The information request was sent</span>
-        </label>
-      )}
+      {letter && <p className="note-line">{sent ? "The information request is marked sent; the case file records it." : "The information request is not marked sent yet."}</p>}
       {waiting === null && <p className="small muted" role="status">Looking for open suggestions…</p>}
       {waiting && waiting.length > 0 && (
         <fieldset className="close-notes stack-sm">

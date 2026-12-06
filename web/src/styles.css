@@ -779,3 +779,21 @@ details .blind-notes { margin-top: 6px; }
 .closed-line { background: var(--green-wash); border-color: var(--green-line); display: grid; gap: 6px; }
 .closed-line p { margin: 0; overflow-wrap: anywhere; }
 .closed-status { color: var(--green); font-weight: 500; }
+
+/* 4zv part 2: the letter stage in Next step (draft → signed off → sent), its four checks and the text editors */
+.letter-stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
+.letter-stages li::before { content: "○ "; }
+.letter-stages li.now { color: var(--ink); font-weight: 500; }
+.letter-stages li.now::before { content: "● "; }
+.letter-stages li.done::before { content: "✓ "; color: var(--green); }
+.letter-checks { border-top: 1px solid var(--line); padding-top: 10px; }
+.letter-checks > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.letter-checks li { overflow-wrap: anywhere; }
+.letter-checks li.ok > span[aria-hidden] { color: var(--green); }
+.letter-checks li.fail { font-weight: 500; }
+.letter-checks li ul { list-style: none; margin: 4px 0 0 18px; padding: 0; display: grid; gap: 4px; font-weight: 400; }
+.letter-edit label, .letter-q label { gap: 4px; }
+.letter-qs { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.letter-recs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.letter-stage .btn { min-height: 44px; }
+.letter-stage .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }

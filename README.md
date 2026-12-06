@@ -421,8 +421,12 @@ agents, suppliers). Records are matched on their lasting keys (tax numbers, reco
 copy has a server worker thread of its own (Relate allows one writer per file); the agent's guesses go here,
 never into the office store. The nine checks then run on the copy and must give the case the same findings as the
 office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
-alike. The officer closes the case in Next step: an outcome (information request sent, explained by records,
-passed on for review, or passed on for an audit), a one-line reason, and a note on any suggestion left open. That one
+alike. Next step drafts the information request from the case brief in six fixed parts, naming records by date,
+amount and other party, never by office id. Sign-off waits on four checks; one refuses a record the firm cannot see,
+such as another firm's payment. The signed text gets a fingerprint, and "Mark as sent" sets the answer date 28 days
+on. The officer closes the case in Next step: an outcome (information request sent, which needs the letter marked
+sent; explained by records; passed on for review; or passed on for an audit), a one-line reason, and a note on any
+suggestion left open. That one
 action writes the outcome to the review ledger and the copy, then seals the copy: the file's sha256 plus a plain JSON
 export beside it that rebuilds it. A closed case takes no new suggestions, decisions or agent runs.
 The copy also carries record linkage ([docs/LINKAGE.md](docs/LINKAGE.md): how a pair is scored, and its blind

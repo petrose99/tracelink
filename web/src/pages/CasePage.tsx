@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { LANES, LEVERS, REL_ASK, REL_ORDER, type RelId } from "../checks";
+import { LANES, LEVERS, REL_ORDER, type RelId } from "../checks";
 import { LeverBadge, Term } from "../components";
 import { FIRM_REF, loadCase, type CaseFile, type Hit, type HitCypher, type Meta, type ProofRef, type RelCheck } from "../data";
 import { REL_STATUS, relNamesOf } from "./Worklist";
@@ -12,7 +12,9 @@ import { CaseCopyCard } from "./CaseCopyCard";
 import { GuessesCard } from "./GuessesCard";
 import { ExplanationsCard } from "./ExplanationsCard";
 import { ClaimPointCtx, useClaimPoint, useClaimPointState } from "../claimPoint";
-import { briefAsks, letterBody, type LetterAsk } from "../letter";
+import { caseLetter } from "../data";
+import type { LetterState } from "../letterStage";
+import { LetterStage } from "./LetterStage";
 import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
 import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
@@ -292,12 +294,6 @@ function ProofTable({ h }: { h: { id: string; refs: ProofRef[]; refsTotal: numbe
   );
 }
 
-function draft(c: CaseFile, asks: LetterAsk[] = []): { title: string; body: string } | null {
-  if (c.lever === "no_action" || !c.hits.length) return null;
-  const due = new Date(Date.now() + 30 * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  return { title: "Draft information request", body: letterBody(c.ref, orderHits(c.hits), REL_ASK, due, asks) };
-}
-
 /** One line in words with firm references as links to their cases. */
 function LinkText({ text, me }: { text: string; me: string }) {
   const parts = text.split(/(NV-T-\d+)/);
@@ -382,67 +378,32 @@ function toBrief(e: React.MouseEvent) {
 function NextStep({ c, firm }: { c: CaseFile; firm: string }) {
   const cp = useClaimPoint();
   const briefed = cp?.briefed ?? null;
-  const asks = briefAsks(briefed);
-  const [off, setOff] = useState<Set<number>>(new Set());
-  useEffect(() => setOff(new Set()), [briefed]);
-  const ticked = asks.filter((_, i) => !off.has(i));
-  const d = c.kind !== "group" && c.lane === "group" && c.addressee == null ? null : draft(c, ticked);
-  const [open, setOpen] = useState(false);
+  const hasLetter = !(c.kind !== "group" && c.lane === "group" && c.addressee == null) && c.lever !== "no_action" && c.hits.length > 0;
+  // A firm a check fired on has a letter on its case copy, even when it is drafted on its group case's page.
+  const fired = c.hits.length > 0;
   const nothing = c.lever === "no_action";
-  const closedNow = !!useCaseClosed()?.sealed;
-  const who = briefed?.mode === "agent" ? "drafted by an agent" : "written from the checks";
+  const shut = useCaseClosed();
+  const closedNow = !!shut?.sealed;
+  const [letter, setLetter] = useState<LetterState | null>(null);
+  useEffect(() => {
+    let live = true;
+    setLetter(null);
+    if (fired) caseLetter(firm).then((r) => { if (live && r.ok) setLetter(r.data); });
+    return () => { live = false; };
+  }, [firm, fired, closedNow]);
   return (
     <section className="card stack-sm next-step" aria-labelledby="next-h">
       <h2 id="next-h" style={{ fontSize: 20 }}>Next step</h2>
       <div className="row" title={`Why: ${c.why.replace(/\.$/, "")}.`}><LeverBadge lever={c.lever} /></div>
       <p className="small">{LEVERS[c.lever].what}</p>
-      {d && !cp?.brief && !briefed && !closedNow && (
-        <p className="small read-first"><a href={`#/case/${c.ref}`} onClick={toBrief}>Read the case brief first</a></p>
-      )}
-      {!d && c.lane === "group" && c.kind !== "group" && (
+      {!hasLetter && c.lane === "group" && c.kind !== "group" && (
         <p className="small">
           The request goes out through {(c.groups ?? []).length === 1 ? "the group case" : "the group cases"}{" "}
           {(c.groups ?? []).map((g, i) => <span key={g}>{i ? ", " : ""}<a className="mono" href={`#/case/${g}`}>{g.split("+").join(" + ")}</a></span>)}, to the member named there.
         </p>
       )}
-      {d && (
-        <>
-          <div className="row">
-            <button type="button" className="btn primary" aria-expanded={open} aria-controls="draft-letter" onClick={() => setOpen(!open)}>
-              {d.title}
-            </button>
-          </div>
-          {open && (
-            <div className="stack-sm" id="draft-letter">
-              <p className="row"><span className="badge outline">Made-up case: not for sending</span></p>
-              {asks.length > 0 && (
-                <fieldset className="letter-asks">
-                  <legend className="small"><strong>Questions from the case brief</strong> ({who}; check each before sending)</legend>
-                  {asks.map((a, i) => (
-                    <div key={i} className="letter-ask-row">
-                      <label className="letter-ask small">
-                        <input type="checkbox" checked={!a.blocked && !off.has(i)} disabled={a.blocked} aria-describedby={a.marks?.length ? `letter-mark-${i}` : undefined}
-                          onChange={() => setOff((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; })} />
-                        <span>{a.question} <span className="muted mono">{a.refs.join(", ")}</span></span>
-                      </label>
-                      {a.marks && a.marks.length > 0 && (
-                        <p className="small wording-mark" id={`letter-mark-${i}`}>
-                          <span className="badge amber">Wording</span>{" "}
-                          {a.blocked
-                            ? "Kept out of the letter: this question judges the firm, and the letter asks for facts and documents only."
-                            : a.marks.map((m, j) => <span key={m.rule}>{j ? " " : ""}{m.title}. {m.reason}</span>)}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </fieldset>
-              )}
-              <div className="letter" tabIndex={0} aria-label={`${d.title}, made-up case: not for sending`}>{`MADE-UP CASE: NOT FOR SENDING\n\n${d.body}`}</div>
-            </div>
-          )}
-        </>
-      )}
-      <CloseCase firm={firm} needsBrief={c.hits.length > 0} briefed={!!briefed} hasLetter={!!d} toBrief={toBrief} />
+      {hasLetter && <LetterStage c={c} firm={firm} briefed={briefed} letter={letter} setLetter={setLetter} sealed={closedNow} toBrief={toBrief} />}
+      <CloseCase firm={firm} needsBrief={c.hits.length > 0} briefed={!!briefed} letter={fired ? letter ?? { state: "draft" } : null} letterHere={hasLetter} toBrief={toBrief} />
       <p className="note-line">
         {nothing ? "No check fired on this firm; close it when you have looked." : "No check or score closes a case; the officer decides."}
       </p>

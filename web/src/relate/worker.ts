@@ -23,6 +23,7 @@ import * as RV from "./review";
 import * as EX from "./explain";
 import * as WR from "./writing";
 import { checkClose, type CloseBody } from "../closing";
+import { sealPart, type LetterState } from "../letterStage";
 
 interface Copy { db: RelateDb; part: X.Dump; info: Record<string, unknown>; seal: Record<string, unknown> | null }
 interface Ready {
@@ -121,9 +122,11 @@ async function copyClose(r: Ready, ref: string, body: CloseBody): Promise<X.Answ
   try { e = checkClose(ref, body, open); } catch (err) { return [400, { error: (err as Error).message, open: open.map((g) => g.guessId) }]; }
   copyExec(c)("MERGE (n:CaseCopy {case: $ref}) SET n.outcome = $o, n.outcomeLabel = $l, n.closeReason = $r, n.closedBy = $by, n.closedAt = $at, n.letterSent = $sent",
               { ref, o: e.outcome, l: e.outcomeLabel, r: e.reason, by: e.officer, at: e.at, sent: e.letterSent });
-  const text = JSON.stringify({ ...c.part, guesses: GS.listing(copyExec(c)), outcome: e });
+  const letter = sealPart(body.letter as LetterState | null | undefined);
+  if (letter) copyExec(c)("MERGE (n:CaseCopy {case: $ref}) SET n.letterState = $s, n.letterText = $t, n.letterSha = $h", { ref, s: letter.state, t: letter.text ?? null, h: letter.sha ?? null });
+  const text = JSON.stringify({ ...c.part, guesses: GS.listing(copyExec(c)), outcome: e, letter });
   c.seal = { case: ref, file: null, sha256: null, export: "in this browser", exportSha256: await CC.sha256(text),
-             nodes: c.part.nodes, relationships: c.part.relationships, outcome: e, sealedAt: e.at };
+             nodes: c.part.nodes, relationships: c.part.relationships, outcome: e, ...(letter ? { letter } : {}), sealedAt: e.at };
   c.seal.sealSha256 = await CC.sha256(JSON.stringify(c.seal));
   const [st, out] = copyStatus(r, ref);
   return [st, { ...out, closed: e }];

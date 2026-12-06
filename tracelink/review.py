@@ -320,10 +320,12 @@ OUTCOMES = {
 NOTE_MAX = REASON_MAX
 
 
-def check_close(body, open_guesses, brief_needed=False, briefed=True):
+def check_close(body, open_guesses, brief_needed=False, briefed=True, letter=None):
     """The close as it would be written: {outcome, outcomeLabel, reason, officer, letterSent, leftOpen}, or
     ValueError in plain words. `open_guesses`: the copy's suggestions still waiting for a decision (status
-    'proposed'); each needs a note in body['notes'] ({guessId: text}) to be left open."""
+    'proposed'); each needs a note in body['notes'] ({guessId: text}) to be left open. `letter`: the case's
+    information request (tracelink/letter.py state), None when the case has none to send; "Information request
+    sent" needs it marked sent, and whether it went out is read from it, not from the body."""
     if not isinstance(body, dict):
         raise ValueError("send a JSON object")
     outcome = body.get("outcome")
@@ -347,9 +349,13 @@ def check_close(body, open_guesses, brief_needed=False, briefed=True):
         if len(note) > NOTE_MAX:
             raise ValueError(f"keep each note to one line ({NOTE_MAX} characters)")
         left.append({"guessId": g["guessId"], "a": g["a"], "b": g["b"], "note": note})
+    sent = bool(letter) and letter.get("state") == "sent"
+    if outcome == "request-sent" and not sent:
+        raise ValueError("mark the information request as sent first (Next step, the letter)" if letter
+                         else "this case has no information request to send; pick another outcome")
     officer = " ".join(str(body.get("officer") or "").split())[:OFFICER_MAX] or DEFAULT_OFFICER
     return {"outcome": outcome, "outcomeLabel": OUTCOMES[outcome], "reason": reason, "officer": officer,
-            "letterSent": body.get("letterSent") is True, "leftOpen": left}
+            "letterSent": sent, "leftOpen": left}
 
 
 def close_entry(case, c):

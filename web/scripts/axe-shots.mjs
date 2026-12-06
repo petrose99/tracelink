@@ -283,7 +283,8 @@ for (const width of [1440, 390]) {
         info.letterAsks = asks;
         if (asks !== (b.ask ?? []).filter((a) => a.refs?.length).length) errs.push(`letter: ${asks} brief questions offered, brief has ${b.ask?.length}`);
         if (asks) {
-          const q0 = (b.ask ?? []).filter((a) => a.refs?.length)[0].question;
+          // 4zv: the letter names no office ids, so "Zephyr Pharma (NV-T-048)" reads "Zephyr Pharma" there.
+          const q0 = (b.ask ?? []).filter((a) => a.refs?.length)[0].question.replace(/\s*\((?:NV-[A-Z]-\d+|[A-Z]{2,4}-\d{3,})\)/g, "");
           const has = async () => (await page.locator(".next-step .letter").textContent() ?? "").includes(q0);
           if (!(await has())) errs.push("letter: a ticked brief question is not in the letter");
           await page.locator(".letter-asks input[type=checkbox]").first().uncheck();

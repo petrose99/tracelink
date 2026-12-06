@@ -64,6 +64,7 @@ import relate
 from checks import run as checks
 from tracelink import dump as D
 from tracelink import office as O
+from tracelink import letter as L
 from tracelink import pull as P
 from agent import trace as T
 
@@ -389,10 +390,11 @@ class CaseCopy:
     def counts(self):
         return O.totals(self.open())
 
-    def seal(self, decisions=(), outcome=None):
+    def seal(self, decisions=(), outcome=None, letter=None):
         """Close the file, fingerprint it and write the plain JSON export beside it. Returns the seal.
         `decisions`: the review ledger's lines; those on this case go into the seal. `outcome`: how the officer closed
-        the case (review.close_entry, step 4zv), kept in the seal so its fingerprint covers it."""
+        the case (review.close_entry, step 4zv), kept in the seal so its fingerprint covers it. `letter`: the information
+        request as signed off and sent (tracelink/letter.py seal_part), also inside the fingerprint."""
         if self.sealed:
             return json.loads(self.seal_path.read_text())
         db = self.open()
@@ -409,6 +411,7 @@ class CaseCopy:
                 "result": [{k: h[k] for k in ("check", "title", "members", "value", "why", "refs")} for h in result],
                 "decisions": [e for e in decisions if e.get("case") == self.ref and e.get("decision") != "close"],
                 **({"outcome": outcome} if outcome else {}),
+                **({"letter": letter} if letter else {}),
                 "sealedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         seal["sealSha256"] = seal_sha256(seal)
         self.seal_path.write_text(json.dumps(seal, indent=1))
@@ -512,7 +515,8 @@ class Desk:
             if cc.sealed:
                 raise ValueError("this case is already closed and sealed")
             pool.submit(lambda: mark(cc.open())).result()
-            pool.submit(cc.seal, list(decisions), outcome).result()
+            letter = L.seal_part(pool.submit(lambda: L.read(cc.open())).result())
+            pool.submit(cc.seal, list(decisions), outcome, letter).result()
         return self.status(ref)
 
     def refresh(self, ref):
@@ -530,6 +534,7 @@ class Desk:
                 "MATCH (s:Setting) RETURN properties(s) AS s")]).result()     # Ask's peer prices (4zp)
             runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
             pulled = pool.submit(lambda: P.pulled_ids(cc.open())).result()  # and the records they pulled in (4zr)
+            letter = pool.submit(lambda: L.read(cc.open())).result()        # the letter as signed or sent (4zv)
             self._make(ref, pool, cc)
             if pulled:      # read again from the office store as it is now, before the runs' READ links are made
                 self.pull(ref, pulled)
@@ -544,6 +549,8 @@ class Desk:
                     T.write_run(db, T.R.load(r["procedure"]), r, case=r.get("case"))
                 db.flush()
             pool.submit(put_back).result()
+            if letter["state"] != "draft":
+                pool.submit(lambda: L.write(cc.open(), letter)).result()
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
@@ -630,6 +637,24 @@ class Desk:
         if not cc.exists() or cc.info() is None:
             return None
         return self.run(ref, fingerprint)
+
+    def letter(self, ref, step=None):
+        """The information request on the case (step 4zv): its state, or with `step(state) -> new state` one step on
+        it, written on the copy under the case's lock. None if there is no copy; ValueError if the copy is sealed."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            if cc.sealed:
+                if step is not None:
+                    raise ValueError("this case is closed and sealed; its letter cannot change")
+                return {**L.state({}), **(cc.seal_info().get("letter") or {}), "sealed": True}
+            cur = pool.submit(lambda: L.read(cc.open())).result()
+            if step is None:
+                return cur
+            new = step(cur)
+            pool.submit(lambda: L.write(cc.open(), new)).result()
+            return new
 
     def run(self, ref, fn):
         """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd)."""

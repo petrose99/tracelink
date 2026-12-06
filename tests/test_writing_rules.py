@@ -3,6 +3,7 @@ each text a run delivered is an (:AgentText) its deliver step WROTE, and one Cyp
 it breaks with BREAKS. Hits are marked, never blocking or rewriting; the office store is never written. Model mocked."""
 
 import json
+import re
 import pathlib
 import sys
 import threading
@@ -196,20 +197,32 @@ def test_ask_answers_are_checked_too(site, monkeypatch):
     assert b["trace"]["writing"]["texts"] == len(S.texts(b))
 
 
-def test_the_letter_template_breaks_no_writing_rule_and_accuses_no_one(site):
-    """4zs part 3: the information request's fixed text, with every fired check's claim from the demo cases, checked by
-    the same Cypher query in Relate: no rule broken, no "suspected"."""
+def test_the_letter_breaks_no_writing_rule_and_accuses_no_one(site, monkeypatch):
+    """4zs part 3, 4zv letter stage: the information request as built from each flagged demo firm's offline brief (its
+    own sentences, the brief's questions and lawful reasons), checked by the same Cypher query in Relate: no rule
+    broken, no "suspected"."""
     import subprocess
-    _base, world, _d = site
-    hits = [{"claim": x["claim"], "calc": x["calc"]} for x in map(world.cases.hit, world.cases.hits)]
-    assert hits
-    payload = {"letters": [{"ref": "NV-T-047", "hits": hits, "items": ["x"], "due": "1 January 2027", "brief": None}]}
+    import urllib.request
+    from agent import brief as B
+    monkeypatch.setattr(B, "config", lambda: None)          # offline: no model calls
+    base, world, _d = site
+    firms = sorted({m for h in world.cases.hits for m in h["members"] if m.startswith("NV-T-")})[:12]
+    assert firms
+    letters = []
+    for f in firms:
+        case = json.loads(urllib.request.urlopen(f"{base}/data/cases/{f}.json").read())
+        if not case["hits"]:
+            continue
+        letters.append({"ref": f, "firm": f, "hits": case["hits"], "brief": post(base, f"/api/case/{f}/brief", {})})
     out = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", str(ROOT / "web" / "scripts" / "case-order.mjs")],
-                         input=json.dumps(payload), capture_output=True, text=True, timeout=60, check=True)
-    body = json.loads(out.stdout)["letters"][0]["body"]
-    lines = [x for x in body.split("\n\n") if x.strip()]
+                         input=json.dumps({"letters": letters}), capture_output=True, text=True, timeout=60, check=True)
+    texts = [x["text"] for x in json.loads(out.stdout)["letters"]]
+    assert len(texts) >= 5 and all(texts)
+    lines = sorted({x for t in texts for x in t.split("\n") if x.strip()})
     assert checked(lines) == []
-    assert "suspect" not in body.lower()
+    assert all("suspect" not in t.lower() for t in texts)
+    ids = [m.group(0) for t in texts for m in re.finditer(r".{0,40}(?:NV-[A-Z]-\d|PAY-\d|CUS-\d|RET-\d).{0,20}", t.split("\n", 2)[2])]
+    assert ids == []                                                                    # no office ids
 
 
 def test_the_request_text_leaves_out_a_question_that_judges_the_firm():

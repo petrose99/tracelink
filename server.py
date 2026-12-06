@@ -44,6 +44,11 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   close the case (4zv): an outcome (request-sent, explained, review, audit), a one-line
                                   reason, a note on each suggestion left open; needs the case brief when a check fired.
                                   Writes a "close" line to cases/ledger.jsonl and the outcome on the copy, then seals it
+  GET /api/case/<ref>/letter      the information request on the case: draft, signed (text, fingerprint, who, when)
+                                  or sent (with the answer date, 28 days on)
+  POST /api/case/<ref>/letter {action: signoff|change|sent, text?, officer?}
+                                  one step on the letter (4zv): sign off the text (six headed parts), open it for a
+                                  change (clears the sign-off), or mark it sent; on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint}
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
@@ -114,6 +119,7 @@ from tracelink.casecopy import CASES, Desk, relate_cli  # noqa: E402
 from tracelink.agentqueue import AgentQueue, Busy  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
+from tracelink import letter as Letter  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
 from agent import explain as EX  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
@@ -124,6 +130,7 @@ FIRM = re.compile(r"^NV-T-\d{1,6}\Z")
 CASE_REF = re.compile(r"^NV-T-\d{1,6}(\+NV-T-\d{1,6}){0,49}\Z")
 LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 CYPHER_BODY = 8 * 1024
+LETTER_BODY = 64 * 1024      # a signed letter's text (tracelink/letter.py TEXT_MAX characters) as JSON
 QUESTION_MAX = 500
 TICKET = re.compile(r"[A-Za-z0-9-]{1,40}")
 
@@ -249,8 +256,10 @@ class World:
             return 409, {"error": "this case is already closed and sealed"}
         waiting = [g for g in self.copies.run(ref, Guess.listing) if g.get("status") == "proposed"]
         fired = any(ref in h["members"] for h in self.cases.hits)
+        letter = self.copies.letter(ref) if fired else None     # a firm no check fired on has no letter to send
         try:
-            c = Review.check_close(body, waiting, brief_needed=fired, briefed=self._brief_file(ref).is_file())
+            c = Review.check_close(body, waiting, brief_needed=fired, briefed=self._brief_file(ref).is_file(),
+                                   letter=letter)
         except ValueError as e:
             return 400, {"error": str(e), "open": [g["guessId"] for g in waiting]}
         e = Review.close_entry(ref, c)
@@ -262,6 +271,39 @@ class World:
             return 409, {"error": "this case has no copy yet"}
         self.ledger.append(e)
         return 200, {**out, "closed": e}
+
+    def letter(self, ref):
+        """GET /api/case/<ref>/letter: the information request's state on the case copy (draft, signed, sent)."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        st = self.copies.letter(ref)
+        if st is None:
+            return 200, {"ref": ref, "state": "draft", "copy": "none"}
+        return 200, {"ref": ref, **st}
+
+    def letter_step(self, ref, body):
+        """POST /api/case/<ref>/letter {action: signoff|change|sent, text?, officer?}: one step on the letter (4zv).
+        The step goes on the copy's note and, as a "letter" line, into the ledger."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        if not any(ref in h["members"] for h in self.cases.hits):
+            return 409, {"error": "no check fired on this firm, so there is no information request to send"}
+        done = {}
+
+        def step(cur):
+            new, f = Letter.act(cur, body, briefed=self._brief_file(ref).is_file())
+            done["entry"] = Letter.entry(ref, f)
+            return new
+        try:
+            st = self.copies.letter(ref, step)
+        except ValueError as e:
+            return (409 if "sealed" in str(e) else 400), {"error": str(e)}
+        if st is None:
+            return 409, {"error": "this case has no copy yet"}
+        self.ledger.append(done["entry"])
+        return 200, {"ref": ref, **st, "entry": done["entry"]}
 
     def closed(self):
         """GET /api/closed: every closed case, for the worklist."""
@@ -835,6 +877,7 @@ def handler(world):
                                                         (r"/api/case/([^/]+)/explanations", world.explanations),
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
+                            (r"/api/case/([^/]+)/letter", world.letter),
                             (r"/api/group/([^/]+)", world.group),
                             (r"/api/case/([^/]+)", world.case)):
                 m = re.fullmatch(pat, path)
@@ -859,7 +902,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|guesses|decide|refresh|explanations|pull|match)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|guesses|decide|refresh|explanations|pull|match|letter)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -872,8 +915,9 @@ def handler(world):
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = -1
-            if not 0 < n <= CYPHER_BODY:
-                return self.json(413, {"error": f"the body must be 1 to {CYPHER_BODY} bytes"})
+            most = LETTER_BODY if cm and cm.group(2) == "letter" else CYPHER_BODY
+            if not 0 < n <= most:
+                return self.json(413, {"error": f"the body must be 1 to {most} bytes"})
             try:
                 body = json.loads(self.rfile.read(n))
             except ValueError:
@@ -885,6 +929,8 @@ def handler(world):
                     return self.json(*world.decide(cm.group(1), body))
                 if cm and cm.group(2) == "close":
                     return self.json(*world.close_case(cm.group(1), body))
+                if cm and cm.group(2) == "letter":
+                    return self.json(*world.letter_step(cm.group(1), body))
                 if cm and cm.group(2) == "match":
                     return self.json(*world.weigh_match(cm.group(1), body))
                 ticket = body.get("ticket") if isinstance(body.get("ticket"), str) \

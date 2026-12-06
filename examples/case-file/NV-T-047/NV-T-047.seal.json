@@ -1,9 +1,9 @@
 {
  "case": "NV-T-047",
  "file": "NV-T-047.rl",
- "sha256": "a775853a9738e775e5ef0a196dadffaa1645e2f0c95a0d3bbc698f7cc3ec6cc0",
+ "sha256": "5096be696d14bdab0f2192c45203552ef603620ab3fe0e1db34cf927ea2eeb49",
  "export": "NV-T-047.json",
- "exportSha256": "9993a8f69527a0ebb000285629c9645e7d4eba693969d41c35182c71146e5283",
+ "exportSha256": "e5757810f79393e4e572de62500e24ad39aeaf93adf01dca607327238659c30d",
  "nodes": 48,
  "relationships": 50,
  "checks": {
@@ -38,7 +38,7 @@
    "a": "NV-T-047",
    "aName": "Elm Minerals",
    "agentReason": "Rosa Lima is on the register of both firms and they pay each other; they may be one business under two names.",
-   "at": "2026-12-06T22:02:51Z",
+   "at": "2026-12-06T22:43:51Z",
    "b": "NV-T-048",
    "bName": "Zephyr Pharma",
    "by": "scripted demo (no model)",
@@ -63,10 +63,29 @@
     }
    ],
    "type": null
+  },
+  {
+   "at": "2026-12-06T22:43:51Z",
+   "case": "NV-T-047",
+   "decision": "letter",
+   "letterSha": "47d48fe64e6170992255b8f3c26c9f971e765c08733c9f640fa89c5b4ee717c1",
+   "line": "Letter signed off by Demo officer, 2026-12-06 \u00b7 fingerprint 47d48fe6",
+   "officer": "Demo officer",
+   "step": "signoff"
+  },
+  {
+   "at": "2026-12-06T22:43:51Z",
+   "case": "NV-T-047",
+   "decision": "letter",
+   "due": "2027-01-03",
+   "letterSha": "47d48fe64e6170992255b8f3c26c9f971e765c08733c9f640fa89c5b4ee717c1",
+   "line": "Letter marked sent by Demo officer, 2026-12-06 \u00b7 answer by 2027-01-03",
+   "officer": "Demo officer",
+   "step": "sent"
   }
  ],
  "outcome": {
-  "at": "2026-12-06T22:02:51Z",
+  "at": "2026-12-06T22:43:52Z",
   "case": "NV-T-047",
   "decision": "close",
   "outcome": "request-sent",
@@ -76,6 +95,16 @@
   "letterSent": true,
   "leftOpen": []
  },
- "sealedAt": "2026-12-06T22:02:51Z",
- "sealSha256": "8f59a2533c21a12324413d220fe478d3b29cacd1e6387b698822c43fb93759ab"
+ "letter": {
+  "state": "sent",
+  "text": "Norvale Revenue Office\nReference: NV-T-047\nSubject: Request for information\n\nDear Elm Minerals,\n\nWhy we are writing\nThe company register lists Rosa Lima as a director of Elm Minerals since 17 February 2012 and of Zephyr Pharma since 19 July 2011. Your bank account shows 6 payments between Elm Minerals and Zephyr Pharma in 2025, 278,721.75 XTS in all. A director in common can make two firms related parties. This is a question, not a finding: there may be a lawful reason, and we would like to hear it.\n\nWhat we would like to know\n1. What is the shared director's role in your firm and in Zephyr Pharma, and what did the payments between you buy?\n   Company register: Rosa Lima, director of Elm Minerals, since 17 February 2012\n   Company register: Rosa Lima, director of Zephyr Pharma, since 19 July 2011\n   29 January 2025, from Zephyr Pharma, 34,332.81 XTS\n   1 February 2025, to Zephyr Pharma, 55,071.36 XTS\n   2 February 2025, from Zephyr Pharma, 42,177.50 XTS\n   26 March 2025, from Zephyr Pharma, 58,624.34 XTS\n   25 July 2025, to Zephyr Pharma, 59,643.37 XTS\n   5 November 2025, from Zephyr Pharma, 28,872.37 XTS\n\nWhat to send\n- the contracts and invoices for the payments listed\n- the board minutes approving them\n- your list of related parties for the year\n\nIf there is a lawful reason\n- If the shared director is a professional nominee who sits on many boards and runs neither firm, the director's appointment letters and other board seats would show it.\n- If the firms are a group and leaving Zephyr Pharma off the return was an oversight, a corrected return would declare Zephyr Pharma as a related party.\n- If the payments were for ordinary goods or services at market prices, invoices and price lists would match the payments.\n\nPlease answer by\n{28 days after it is sent}\n\nWhat happens next\nWhen we have your answer, we will tell you in writing whether we need anything else. If we do not hear from you by that date, we will decide on the records we already hold, and we may write to you again.\n\nYours faithfully,\nDemo officer\nMade-up case: not for sending\n",
+  "sha": "47d48fe64e6170992255b8f3c26c9f971e765c08733c9f640fa89c5b4ee717c1",
+  "signedBy": "Demo officer",
+  "signedAt": "2026-12-06T22:43:51Z",
+  "line": "Letter: signed off by Demo officer; no second look asked for; sent 2026-12-06, answer by 2027-01-03",
+  "sentAt": "2026-12-06T22:43:51Z",
+  "due": "2027-01-03"
+ },
+ "sealedAt": "2026-12-06T22:43:52Z",
+ "sealSha256": "1bbb08cc3ca4c89e8275c0eeaf295f01b7380a1414af64944aa6dde4a210794f"
 }

@@ -14,6 +14,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from agent import brief as B  # noqa: E402
+from tracelink import letter as L  # noqa: E402
 from tracelink import review as R  # noqa: E402
 from tracelink import verify_case as V  # noqa: E402
 from tests.test_casecopy import call  # noqa: E402
@@ -66,6 +67,10 @@ def test_closing_records_the_outcome_seals_the_copy_and_refuses_anything_new(sit
     assert st == 400 and g in e["error"] and e["open"] == [g]                          # the open suggestion
     st, e = call(base, f"/api/case/{REF}/close", "POST", {**OK, "outcome": None, "notes": {g: "left for the reply"}})
     assert st == 400 and "how the case ended" in e["error"]
+    st, e = call(base, f"/api/case/{REF}/close", "POST", {**OK, "notes": {g: "left for the reply"}})
+    assert st == 400 and "mark the information request as sent" in e["error"]   # the letter, not a tick box
+    for b in ({"action": "signoff", "text": V.DEMO_LETTER}, {"action": "sent"}):
+        assert call(base, f"/api/case/{REF}/letter", "POST", b)[0] == 200
     st, s = call(base, f"/api/case/{REF}/close", "POST", {**OK, "notes": {g: "left for the reply"}, "officer": "A. Officer"})
     assert st == 200 and s["state"] == "sealed"
     out = s["seal"]["outcome"]
@@ -73,7 +78,8 @@ def test_closing_records_the_outcome_seals_the_copy_and_refuses_anything_new(sit
     assert out["letterSent"] is True and out["leftOpen"][0]["note"] == "left for the reply"
     # in the ledger, once, after the guess decisions; not among the seal's guess decisions
     lines = [json.loads(x) for x in (folder / "ledger.jsonl").read_text().splitlines()]
-    assert [x["decision"] for x in lines] == ["close"] and lines[0] == out
+    assert [x["decision"] for x in lines] == ["letter", "letter", "close"] and lines[-1] == out
+    assert s["seal"]["letter"]["state"] == "sent" and s["seal"]["letter"]["sha"] == L.sha(V.DEMO_LETTER)
     assert all(d.get("decision") != "close" for d in s["seal"]["decisions"])
     # on the copy's own note, and anyone can check it again
     r = V.verify(folder / f"{REF}.seal.json")
@@ -108,4 +114,5 @@ def test_a_firm_no_check_fired_on_closes_without_a_brief(site):
 def test_the_shipped_case_file_is_closed_with_an_outcome():
     seal = json.loads((V.DEMO / "NV-T-047" / "NV-T-047.seal.json").read_text())
     assert seal["outcome"]["outcome"] == "request-sent" and seal["outcome"]["case"] == "NV-T-047"
-    assert seal["decisions"] and all(d["decision"] == "reject" for d in seal["decisions"])
+    assert [d["decision"] for d in seal["decisions"]] == ["reject", "letter", "letter"]
+    assert seal["letter"]["state"] == "sent" and seal["outcome"]["letterSent"] is True

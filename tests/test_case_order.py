@@ -20,10 +20,20 @@ sys.path.insert(0, str(ROOT))
 import server  # noqa: E402
 
 NODE = "node"
-HITS = [{"claim": "Two firms share a director.", "calc": "NV-P-047 directs NV-T-047 and NV-T-048."}]
-ITEMS = ["The contracts between the firms", "Bank statements"]
-ASK = {"question": "Who decides prices between the two firms?", "documents": ["Board minutes"], "refs": ["REG-1", "PAY-2"]}
-ASK2 = {"question": "Why do the bank accounts match?", "documents": [], "refs": ["BANK-3"]}
+FIRM = "NV-T-047"
+PAY = {"kind": "Payment", "values": {"amount": 55071.36, "currency": "XTS", "valueDate": "2025-02-01"},
+       "link": {"type": "PAID", "from": FIRM, "fromName": "Elm Minerals", "to": "NV-T-048", "toName": "Zephyr Pharma"}}
+REG = {"kind": "Register row", "values": {"validFrom": "2012-02-17"},
+       "link": {"type": "DIRECTS", "from": "NV-P-047", "fromName": "Rosa Lima", "to": FIRM, "toName": "Elm Minerals"}}
+OTHER = {"kind": "Return", "values": {"filedAt": "2026-01-15", "period": 202512, "tax": "WHT"}}
+RECORDS = {"PAY-2": PAY, "REG-1": REG, "RET-9": OTHER}
+HITS = [{"id": "R4", "refs": [{"f": "w", "s": "Withholding tax return", "r": None, "p": "2025-12",
+                               "c": [["party", None, "NV-T-048"]], "rec": "RET-9"}]}]
+ASK = {"question": "Who decides prices between you and Zephyr Pharma (NV-T-048)?", "documents": ["Board minutes"],
+       "refs": ["REG-1", "PAY-2"]}
+ASK2 = {"question": "Why do the bank accounts match?", "documents": [], "refs": ["RET-9"]}
+MAY = [{"text": "The payments were for ordinary goods at market prices. If so, invoices would match the payments.",
+        "refs": ["PAY-2"]}]
 
 
 def run_node(payload):
@@ -32,39 +42,97 @@ def run_node(payload):
     return json.loads(out.stdout)
 
 
-def letter(brief=None, off=()):
-    got = run_node({"letters": [{"ref": "NV-T-047", "hits": HITS, "items": ITEMS, "due": "1 January 2027",
-                                 "brief": brief, "off": list(off)}]})
+def brief(ask, **kw):
+    return {"question": None, "name": "Elm Minerals", "ask": ask, "may_say": MAY, "records": RECORDS, **kw}
+
+
+def letter(b=None, off=(), guesses=(), edit=None):
+    got = run_node({"letters": [{"ref": FIRM, "firm": FIRM, "hits": HITS, "brief": b, "off": list(off),
+                                 "guesses": list(guesses), "edit": edit}]})
     return got["letters"][0]
 
 
-def test_letter_without_a_brief_is_the_template():
+def test_no_brief_no_letter():
     x = letter()
-    assert x["asks"] == []
-    b = x["body"]
-    assert b.startswith("Norvale Revenue Office\nReference: NV-T-047\n")
-    assert "1. NV-P-047 directs NV-T-047 and NV-T-048." in b and "Two firms share a director." not in b
-    assert "Please send us the facts and documents listed below by 1 January 2027." in b
-    assert "What to send:\n- The contracts between the firms\n- Bank statements\n\nIf the firms" in b
-    assert "Please also answer" not in b
+    assert x["text"] is None and x["asks"] == []
+    first = x["checks"][0]
+    assert first["ok"] is False and "Brief me" in first["fails"][0]
+
+
+def test_the_letter_has_six_headed_parts_and_names_records_in_the_firms_terms():
+    t = letter(brief([ASK]))["text"]
+    heads = ["Why we are writing", "What we would like to know", "What to send", "If there is a lawful reason",
+             "Please answer by", "What happens next"]
+    at = [t.split("\n").index(h) for h in heads]
+    assert at == sorted(at)
+    assert t.startswith("Norvale Revenue Office\nReference: NV-T-047\n") and "Dear Elm Minerals," in t
+    assert "1. Who decides prices between you and Zephyr Pharma?\n" in t           # no office ids in the letter
+    assert "   1 February 2025, to Zephyr Pharma, 55,071.36 XTS" in t
+    assert "   Company register: Rosa Lima, director of Elm Minerals, since 17 February 2012" in t
+    assert "PAY-2" not in t and "REG-1" not in t and "NV-T-048" not in t
+    assert "Your bank account shows one payment between Elm Minerals and Zephyr Pharma in 2025, 55,071.36 XTS in all." in t
+    assert "A director in common can make two firms related parties." in t
+    assert "- If the payments were for ordinary goods at market prices, invoices would match the payments." in t
+    assert "Please answer by\n{28 days after it is sent}\n" in t
+    assert "we will decide on the records we already hold" in t
 
 
 def test_brief_questions_go_in_ticked_and_drop_out_unticked():
-    brief = {"question": None, "ask": [ASK, ASK2]}
-    b = letter(brief)["body"]
-    assert "Please also answer these questions:\n1. Who decides prices between the two firms?\n   Records concerned: REG-1, PAY-2\n   - Board minutes\n2. Why do the bank accounts match?" in b
-    b = letter(brief, off=[0])["body"]
-    assert "Who decides prices" not in b and "REG-1" not in b
-    assert "1. Why do the bank accounts match?\n   Records concerned: BANK-3" in b
-    b = letter(brief, off=[0, 1])["body"]
-    assert b == letter()["body"]
+    b = brief([ASK, dict(ASK2, refs=["PAY-2"])])
+    t = letter(b)["text"]
+    assert "1. Who decides prices" in t and "2. Why do the bank accounts match?" in t
+    t = letter(b, off=[0])["text"]
+    assert "Who decides prices" not in t and "1. Why do the bank accounts match?" in t
+    x = letter(b, off=[0, 1])
+    assert "What we would like to know\n\n" in x["text"]
+    assert [c["ok"] for c in x["checks"]] == [True, False, True, False]
 
 
 def test_ask_answers_and_uncited_lines_never_enter_the_letter():
-    x = letter({"question": "who else does its director run?", "ask": [ASK]})
-    assert x["asks"] == [] and "Who decides prices" not in x["body"]
-    x = letter({"question": None, "ask": [dict(ASK, refs=[])]})
+    x = letter({**brief([ASK]), "question": "who else does its director run?"})
+    assert x["asks"] == [] and "Who decides prices" not in x["text"]
+    x = letter(brief([dict(ASK, refs=[])]))
     assert x["asks"] == []
+
+
+def test_the_four_checks_pass_on_a_clean_letter():
+    x = letter(brief([ASK]))
+    assert [c["key"] for c in x["checks"]] == ["brief", "records", "guesses", "parts"]
+    assert all(c["ok"] for c in x["checks"]), x["checks"]
+
+
+def test_a_question_citing_another_firms_return_fails_check_two():
+    x = letter(brief([ASK2]))
+    c = x["checks"][1]
+    assert c["ok"] is False and c["fails"] == [
+        "Question 1 cites a record that belongs to Zephyr Pharma: WHT return for December 2025, filed 15 January 2026. "
+        "Cite this firm's own record or the company register."]
+    assert "RET-9" not in x["text"]
+
+
+def test_another_firms_record_is_named_by_the_briefs_own_words():
+    b = {**brief([dict(ASK2, question="Do you share an owner with Kite Motors (NV-T-048)?")]),
+         "records": {"REG-1": REG, "RET-9": OTHER}}         # no record carries NV-T-048's name
+    c = letter(b)["checks"][1]
+    assert c["fails"][0].startswith("Question 1 cites a record that belongs to Kite Motors: ")
+
+
+def test_a_line_on_an_unjudged_or_ruled_out_suggestion_fails_check_three():
+    g = {"guessId": "G-1", "status": "proposed", "says": "Elm Minerals and Zephyr Pharma may be one business"}
+    b = brief([dict(ASK, refs=["REG-1", "G-1"])])
+    c = letter(b, guesses=[g])["checks"][2]
+    assert c["ok"] is False and "rests on a possible link nobody has judged" in c["fails"][0]
+    c = letter(b, guesses=[dict(g, status="rejected", decidedAt="2026-12-04T10:00:00Z")])["checks"][2]
+    assert c["ok"] is False and "ruled out on 4 December 2026" in c["fails"][0]
+    assert letter(b, guesses=[dict(g, status="accepted")])["checks"][2]["ok"] is True
+
+
+def test_an_emptied_part_fails_check_four_and_a_changed_office_fails_check_one():
+    x = letter(brief([ASK]), edit={"lawful": "  "})
+    assert x["checks"][3]["fails"] == ['The letter has no "If there is a lawful reason" part, or it is empty. '
+                                       'Put the heading back with its text.']
+    x = letter(brief([ASK], officeChanges={"count": 2, "sealed": False}))
+    assert x["checks"][0]["ok"] is False and x["checks"][0]["fails"][0].startswith("2 records changed in the office")
 
 
 def test_links_table_puts_the_checks_links_first_then_by_type():
@@ -123,7 +191,8 @@ def test_case_page_order_in_source():
     # The things the owner said must not change.
     assert "Read the case brief first" in src
     assert "No check or score closes a case; the officer decides." in src
-    assert 'className="btn primary"' in src and "Draft information request" in src
+    letter = (WEB / "src" / "pages" / "LetterStage.tsx").read_text()
+    assert 'className="btn primary"' in letter and "Draft information request" in letter
     brief = (WEB / "src" / "pages" / "BriefPanel.tsx").read_text()
     assert "A draft · the officer decides" in brief          # 4zw (owner yes, 4 Dec): one badge for every brief
     assert not re.search(r"useEffect\(\(\) => \{[^}]*run\(\)", brief), "Brief me must not run on page load"
@@ -136,11 +205,11 @@ HEDGE = {"section": "ask", "index": 1, "rule": "hedge", "title": "Hedges", "reas
 def test_a_question_that_judges_the_firm_never_enters_the_letter():
     """4zs part 3: the letter leaves the office and stays neutral. A brief question the writing check in Relate marked
     "judges" is shown but cannot go in; a question with another mark goes in, and the officer sees the mark."""
-    brief = {"question": None, "ask": [dict(ASK, question="Why did the firm conceal its owner?"), ASK2],
-             "trace": {"writing": {"hits": [JUDGED, HEDGE]}}}
-    x = letter(brief)
+    b = {**brief([dict(ASK, question="Why did the firm conceal its owner?"), dict(ASK2, refs=["PAY-2"])]),
+         "trace": {"writing": {"hits": [JUDGED, HEDGE]}}}
+    x = letter(b)
     assert x["asks"] == ["Why did the firm conceal its owner?", ASK2["question"]]
     assert x["blocked"] == ["Why did the firm conceal its owner?"]
-    assert "conceal" not in x["body"] and "1. Why do the bank accounts match?" in x["body"]
-    x = letter(brief, off=[1])
-    assert x["body"] == letter()["body"]
+    assert "conceal" not in x["text"] and "1. Why do the bank accounts match?" in x["text"]
+    x = letter(b, off=[1])
+    assert "What we would like to know\n\n" in x["text"]          # nothing ticked that may go in
