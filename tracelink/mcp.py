@@ -1,12 +1,15 @@
 """Tracelink as an MCP server: any MCP client (Claude Code, Claude Desktop, Cursor, ...) investigates Norvale.
 
-    python -m tracelink.mcp                      # stdio, on data/demo.rl
+    python -m tracelink.mcp                      # stdio: the office store if it runs, else data/demo.rl
+    python -m tracelink.mcp --office off         # always data/demo.rl
     python -m tracelink.mcp --store other.rl
 
 It speaks the Model Context Protocol over stdio (newline-delimited JSON-RPC 2.0) and adds the tax office's tools on
-top of a Relate store opened read-only: the worklist, each case with its records, the nine checks and their Cypher,
-the path between two firms, and a check that every id the client cites is a record in the graph. Relate refuses any
-write on a read-only connection, so no tool can change the graph.
+top of the office store, read-only: the worklist, each case with its records, the nine checks and their Cypher,
+the path between two firms, and a check that every id the client cites is a record in the graph. The office store is
+the one server.py reads: the office graph server over Bolt (read transactions, so the server refuses any write) when
+it runs and holds the same world as the demo file, else the demo file itself (Relate refuses any write on a
+read-only connection). `initialize` and `schema` say which one answers.
 
 Relate's own MCP server (`relate serve --mcp stdio --database data/demo.rl --read-only`) gives a client plain Cypher
 and the schema; this one gives it the case work. Both can be configured side by side (see .mcp.json).
@@ -23,6 +26,7 @@ sys.path.insert(0, str(ROOT))
 from agent.graph import Graph  # noqa: E402
 from checks import run as checks  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
+from tracelink import office as O  # noqa: E402
 from tracelink.cases import ASKS, Cases  # noqa: E402
 
 PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]
@@ -30,7 +34,7 @@ NAME, VERSION = "tracelink", "0.1.0"
 MAX_PATH_HOPS = 6
 
 INSTRUCTIONS = """Tracelink: a worklist for tax officers at the Norvale Revenue Office (a made-up country; every firm,
-person and amount is invented). The data is a read-only Relate graph of the company register, bank payments, customs
+person and amount is invented). The data is a read-only graph of the company register, bank payments, customs
 declarations, invoices, tax returns and the tax ledger. Nine relationship checks (R1-R9, plain Cypher) look for links
 firms did not declare.
 Start with `worklist`, then `case` for one ref. Follow money with `money`, records with `record`, ties between two
@@ -93,12 +97,27 @@ PROMPTS = [{"name": "investigate_case", "description": "Brief me on one case fro
 
 
 class Tracelink:
-    """The tools, on one read-only Relate connection."""
+    """The tools, on one read-only connection to the office store (as server.py chooses it)."""
 
-    def __init__(self, store):
-        self.g = Graph(store)
+    def __init__(self, store, office_uri=None):
+        self.file = Graph(store)
+        src = O.worklist_source(pathlib.Path(store).name, O.totals(self.file.db), self.file.hits(), office_uri)
+        hits = src.pop("hits")
+        self.office_db = O.connect(uri=office_uri) if src["engine"] != "demo file" else None
+        self.store = f"Office store · {self.office_db.engine}" if self.office_db else "Demo file"
+        self.source = src
+        self.g = Graph.on(self.office_db, hits=hits, store=self.store) if self.office_db else self.file
         ids = {iid: checks.load(iid)[0] for iid in checks.IDS}
-        self.cases = Cases(self.g.db, self.g.hits(), ids)
+        self.cases = Cases(self.file.db, hits, ids)     # names and groups, as the server builds them
+
+    def close(self):
+        if self.office_db is not None:
+            self.office_db.close()
+
+    def about(self):
+        """Which store answers, and why when it is the demo file."""
+        return {"store": self.store, "version": self.source.get("version"),
+                **({"storeNote": f"no office server: {self.source['note']}"} if self.office_db is None else {})}
 
     def dealings(self, nid):
         try:
@@ -122,7 +141,7 @@ class Tracelink:
                         "firms": [{"id": m, "name": self.name(m), "amount": gr["amount"][m]} for m in gr["members"]],
                         "askFirst": gr["addressee"], "checks": [h["check"] for h in gr["hits"]],
                         "value": gr["value"], "why": gr["hits"][0]["why"]})
-        return {"firmsScanned": len(self.cases.taxpayers), "cases": len(out), "worklist": out}
+        return {"firmsScanned": len(self.cases.taxpayers), "cases": len(out), "worklist": out, "store": self.store}
 
     def case(self, ref):
         gr = self.cases.by_key.get(ref)
@@ -200,7 +219,7 @@ class Tracelink:
         if name == "cypher":
             return self.g.cypher(a["query"], a.get("params") or {})
         if name == "schema":
-            return self.g.schema()
+            return {**self.g.schema(), **self.about()}
         if name == "verify_refs":
             return self.verify_refs(a["ids"])
         raise KeyError(name)
@@ -221,8 +240,8 @@ class Tracelink:
 class Server:
     """JSON-RPC 2.0 over MCP: one message in, at most one message out."""
 
-    def __init__(self, store):
-        self.t = Tracelink(store)
+    def __init__(self, store, office_uri=None):
+        self.t = Tracelink(store, office_uri)
 
     def handle(self, msg):
         if not isinstance(msg, dict) or msg.get("jsonrpc") != "2.0" or not isinstance(msg.get("method"), str):
@@ -244,7 +263,7 @@ class Server:
                     "capabilities": {"tools": {"listChanged": False}, "prompts": {"listChanged": False}},
                     "serverInfo": {"name": NAME, "title": "Tracelink (Norvale tax worklist on Relate)",
                                    "version": VERSION},
-                    "instructions": INSTRUCTIONS}
+                    "instructions": INSTRUCTIONS + f"\nThe tools read: {self.t.store}."}
         if method == "ping":
             return {}
         if method == "tools/list":
@@ -286,28 +305,34 @@ def err(mid, code, message):
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}
 
 
-def serve(store, inp=sys.stdin, out=sys.stdout):
-    srv = Server(store)
-    for line in inp:
-        if not line.strip():
-            continue
-        try:
-            msg = json.loads(line)
-        except json.JSONDecodeError:
-            reply = err(None, -32700, "parse error")
-        else:
-            reply = ([r for r in (srv.handle(m) for m in msg) if r] or None) if isinstance(msg, list) \
-                else srv.handle(msg)
-        if reply:
-            out.write(json.dumps(reply, ensure_ascii=False) + "\n")
-            out.flush()
+def serve(store, inp=sys.stdin, out=sys.stdout, office_uri=None):
+    srv = Server(store, office_uri)
+    print(f"tracelink MCP: the tools read {srv.t.store}", file=sys.stderr, flush=True)
+    try:
+        for line in inp:
+            if not line.strip():
+                continue
+            try:
+                msg = json.loads(line)
+            except json.JSONDecodeError:
+                reply = err(None, -32700, "parse error")
+            else:
+                reply = ([r for r in (srv.handle(m) for m in msg) if r] or None) if isinstance(msg, list) \
+                    else srv.handle(msg)
+            if reply:
+                out.write(json.dumps(reply, ensure_ascii=False) + "\n")
+                out.flush()
+    finally:
+        srv.t.close()
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--store", default=str(ROOT / "data/demo.rl"))
+    ap.add_argument("--office", default=None, help="the office store's Bolt address, or 'off' to let the demo file "
+                    f"play it (default $TRACELINK_OFFICE or {O.DEFAULT_URI})")
     a = ap.parse_args(argv)
-    serve(a.store)
+    serve(a.store, office_uri=a.office)
 
 
 if __name__ == "__main__":

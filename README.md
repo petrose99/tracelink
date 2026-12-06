@@ -113,11 +113,22 @@ plants. No check reads either, but a learned model could.
 No model key is needed: without one, the case agent works offline from the checks. The front-end ships built
 (`web/dist`), so none of these needs Node.
 
+Started as an office runs it, the office graph server (Neo4j Community, in Docker) holds every record, the worklist
+and the Graph page read it, and each case is worked in its own Relate file:
+
+- **Docker:** `docker compose up`, then open http://localhost:8000. The first start downloads Neo4j (about 940 MB)
+  and loads the Norvale economy into it; later starts skip the load. `docker compose stop` stops both and keeps the
+  data.
+- **Python 3.12 and Docker:** `pip install -r requirements.txt && python -m tracelink.up`, then open
+  http://127.0.0.1:8000. It runs `docker compose up -d office`, waits for Neo4j to answer, loads the economy if it is
+  not there yet, and starts `server.py`. `python -m tracelink.up --stop` stops Neo4j and keeps its data.
 - **GitHub Codespaces:** Code → Codespaces → Create codespace. The dev container (`.devcontainer/`) installs the
-  Python packages and starts the server; port 8000 opens in the browser.
-- **Python 3.12:** `pip install -r requirements.txt && python server.py`, then open http://127.0.0.1:8000.
-- **Docker:** `docker build -t tracelink . && docker run --rm -p 127.0.0.1:8000:8000 tracelink`, then open
-  http://localhost:8000 (ready in about 2 seconds; case copies are gone when the container stops).
+  Python packages, adds Docker inside the codespace and runs `python -m tracelink.up`; port 8000 opens in the browser.
+
+Without Docker, `python server.py` starts the app alone. It prints "No office server" and the demo file
+`data/demo.rl` plays the office store; the header says `Office store: demo file`, and every page still works.
+The app image on its own does the same: `docker build -t tracelink . && docker run --rm -p 127.0.0.1:8000:8000
+tracelink`. When `tracelink.up` cannot start Neo4j, it says why and starts the app on the demo file.
 
 The server answers only requests addressed to this machine. The Codespace start script also allows that Codespace's
 own forwarded name (`--allow-host`), and the Docker image listens on all addresses inside the container only.
@@ -382,8 +393,8 @@ the nine checks run on it over Bolt and build the worklist. The casework happens
 into a Relate file of its own (below), and the case pages, the agent and the Cypher box read Relate files.
 
 ```bash
-docker compose up -d                 # Neo4j Community on 127.0.0.1:17687 (512 MB heap, 1 GB cap)
-pip install -r requirements.txt      # includes the neo4j driver
+python -m tracelink.up               # the three steps below in one go (or `docker compose up` for both containers)
+docker compose up -d office          # Neo4j Community on 127.0.0.1:17687 (512 MB heap, 1 GB cap)
 python -m tracelink.load_office      # the Norvale economy, same generator and Cypher as data/demo.rl (about 15 s)
 python server.py                     # "Office store: Neo4j" in the status line at the top
 ```
@@ -576,7 +587,7 @@ python -m http.server -d site 8090              # http://127.0.0.1:8090
 
 ## Investigate Norvale from any MCP client
 
-Two MCP servers read the same store, both read-only. `.mcp.json` in this folder lists both, so Claude Code picks them
+Two MCP servers, both read-only. Tracelink's reads the office store, as the app does; Relate's reads a Relate file. `.mcp.json` in this folder lists both, so Claude Code picks them
 up when started here (run it with this repo's Python environment active).
 
 | Server | Start | What a client gets |
@@ -584,7 +595,9 @@ up when started here (run it with this repo's Python environment active).
 | `relate` (Relate's own) | `relate serve --mcp stdio --database data/demo.rl --read-only` | `read_cypher`, `get_schema` on the graph. Needs the relate CLI. |
 | `tracelink` (this repo) | `python tracelink/mcp.py --store data/demo.rl` | The case work, Python only (`pip install -r requirements.txt`). |
 
-Tracelink's tools, on a Relate connection opened read-only (Relate refuses every write):
+Tracelink's tools read the office store: Neo4j over Bolt in read transactions when it runs and holds the demo
+world, else `data/demo.rl` opened read-only (`--office off` keeps it on the file). Either way the store refuses every
+write; `initialize` and `schema` say which store answers.
 
 | Tool | Answers |
 |---|---|

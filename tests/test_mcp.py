@@ -11,9 +11,11 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 STORE = ROOT / "data/demo.rl"
 
 
-def talk(msgs, tmp_path):
+def talk(msgs, tmp_path, office="off"):
+    """The demo file by default; office=None lets the server look for the office store as it does when started."""
     lines = "\n".join(m if isinstance(m, str) else json.dumps(m) for m in msgs) + "\n"
-    p = subprocess.run([sys.executable, str(ROOT / "tracelink/mcp.py"), "--store", str(STORE)], input=lines,
+    p = subprocess.run([sys.executable, str(ROOT / "tracelink/mcp.py"), "--store", str(STORE),
+                        *(["--office", office] if office else [])], input=lines,
                        capture_output=True, text=True, cwd=tmp_path, timeout=60)
     assert p.returncode == 0, p.stderr
     return [json.loads(x) for x in p.stdout.splitlines()]
@@ -54,7 +56,7 @@ def test_handshake_and_tools(session):
     assert len(out) == 18                      # 17 requests + the parse error; the notification gets no answer
     init = by[1]["result"]
     assert init["protocolVersion"] == "2025-06-18" and init["capabilities"]["tools"]
-    assert "Norvale" in init["instructions"]
+    assert "Norvale" in init["instructions"] and "The tools read: Demo file." in init["instructions"]
     names = {t["name"] for t in by[2]["result"]["tools"]}
     assert names == {"worklist", "case", "taxpayer", "find_name", "money", "record", "checks", "connection_path", "cypher",
                      "schema", "verify_refs", "dealings"}
@@ -124,3 +126,8 @@ def test_mcp_json_points_at_the_servers():
     cfg = json.loads((ROOT / ".mcp.json").read_text())["mcpServers"]
     assert cfg["tracelink"]["args"][0] == "tracelink/mcp.py"
     assert cfg["relate"]["args"] == ["serve", "--mcp", "stdio", "--database", "data/demo.rl", "--read-only"]
+
+
+def test_off_says_why_in_schema(tmp_path):
+    s = body(talk([tool(1, "schema")], tmp_path)[0])
+    assert s["store"] == "Demo file" and "turned off" in s["storeNote"] and "SHARES_" in s["note"] and s["labels"]

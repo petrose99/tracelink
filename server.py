@@ -889,7 +889,7 @@ def main(argv=None):
           f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
     if world.office_db is None:
         print(f"\n*** No office server: the demo file is playing the office store ({world.office['note']}).\n"
-              "*** Start it with `docker compose up -d && python -m tracelink.load_office` (see the README).\n",
+              "*** Start it with `python -m tracelink.up` (Docker: Neo4j, the load and this server in one go; see the README).\n",
               file=sys.stderr, flush=True)
     import signal
 

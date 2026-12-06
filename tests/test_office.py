@@ -2,7 +2,7 @@
 graph server the demo file plays the office store.
 
 The parity test needs the office store running with the demo world loaded (seed 7, 68 firms):
-    docker compose up -d && python -m tracelink.load_office
+    docker compose up -d office && python -m tracelink.load_office
 and is skipped otherwise.
 """
 
@@ -28,7 +28,7 @@ def demo():
 def neo(demo):
     db = office.connect()
     if db is None or not office.has_world(db) or office.totals(db) != office.totals(demo):
-        pytest.skip("no office store with the demo world: docker compose up -d && python -m tracelink.load_office")
+        pytest.skip("no office store with the demo world: docker compose up -d office && python -m tracelink.load_office")
     yield db
     db.close()
 

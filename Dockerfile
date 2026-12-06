@@ -3,7 +3,8 @@
 #   docker run --rm -p 127.0.0.1:8000:8000 tracelink        # then open http://localhost:8000
 # It serves the committed front-end (web/dist) on the demo world (data/demo.rl). Without a model key the agent runs
 # offline from the checks; pass -e LLM_API_KEY=... (and LLM_BASE_URL, LLM_MODEL) to use your own model.
-# Case copies live inside the container and are gone when it stops.
+# Case copies live inside the container and are gone when it stops. With the office graph server (Neo4j) as well:
+# `docker compose up` (docker-compose.yml builds this image and runs it beside Neo4j).
 FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app

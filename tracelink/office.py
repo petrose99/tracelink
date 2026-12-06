@@ -1,6 +1,6 @@
 """The office store: the revenue office's central graph server, holding the whole economy.
 
-In the bigger system a graph server (here Neo4j Community, started by `docker compose up -d`) holds every record
+In the bigger system a graph server (here Neo4j Community, started by `docker compose up -d office`) holds every record
 the office has, and the nine checks run on it to build the worklist. Each case is then worked in Relate, in a file
 of its own. Without the graph server, data/demo.rl plays the office store and everything still runs.
 

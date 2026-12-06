@@ -1,8 +1,10 @@
-# The office's graph server: Neo4j Community (GPLv3), run as its own image; Tracelink ships none of its code.
-#   docker compose up -d                     # starts it on 127.0.0.1:17687 (Bolt) and :17474 (browser)
-#   python -m tracelink.load_office          # loads the Norvale economy into it
-#   python server.py                         # the worklist now comes from Neo4j; cases are worked in Relate
-# Without it, data/demo.rl plays the office store and everything still runs.
+# Tracelink as an office runs it: the office's graph server (Neo4j Community, GPLv3, run as its own image; Tracelink
+# ships none of its code) and the app, which loads the Norvale economy into it once and serves http://localhost:8000.
+#   docker compose up                        # both; then open http://localhost:8000 (first start about a minute)
+#   docker compose up -d office              # only Neo4j, on 127.0.0.1:17687 (Bolt) and :17474 (browser), for
+#                                            # `python -m tracelink.up` or `python server.py` on this machine
+#   docker compose stop                      # stop; the office data volume is kept
+# Without Neo4j, data/demo.rl plays the office store and everything still runs.
 name: tracelink
 services:
   office:
@@ -19,5 +21,24 @@ services:
     mem_limit: 1g
     volumes:
       - office-data:/data
+    healthcheck:
+      test: ["CMD", "cypher-shell", "-u", "neo4j", "-p", "norvale-office", "RETURN 1"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 15s
+  app:
+    build: .
+    image: tracelink-app
+    container_name: tracelink-app
+    depends_on:
+      office:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${TRACELINK_PORT:-8000}:8000"
+    environment:
+      TRACELINK_OFFICE: bolt://office:7687
+    # Load once (skipped when the office already holds the economy), then serve; 0.0.0.0 inside the container only.
+    command: ["sh", "-c", "python -m tracelink.load_office --if-needed && exec python server.py --bind 0.0.0.0 --allow-host localhost --allow-host 127.0.0.1"]
 volumes:
   office-data:

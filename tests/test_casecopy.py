@@ -182,7 +182,7 @@ def test_server_case_copy_refusals(site):
 
 
 def test_bolt_copy_equals_the_demo_file_copy(tmp_path):
-    """Needs the office store with the demo world (docker compose up -d && python -m tracelink.load_office)."""
+    """Needs the office store with the demo world (docker compose up -d office && python -m tracelink.load_office)."""
     demo = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)
     neo = O.connect()
     if neo is None or not O.has_world(neo) or O.totals(neo) != O.totals(demo):

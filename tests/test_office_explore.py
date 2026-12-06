@@ -3,7 +3,7 @@ same answers on the office graph server over Bolt as on data/demo.rl, the server
 and the server's answers say which store they read.
 
 The office-store tests need it running with the demo world loaded (seed 7):
-    docker compose up -d && python -m tracelink.load_office
+    docker compose up -d office && python -m tracelink.load_office
 and are skipped otherwise.
 """
 
@@ -40,7 +40,7 @@ def demo():
 def neo(demo):
     db = office.connect()
     if db is None or not office.has_world(db) or office.totals(db) != office.totals(demo):
-        pytest.skip("no office store with the demo world: docker compose up -d && python -m tracelink.load_office")
+        pytest.skip("no office store with the demo world: docker compose up -d office && python -m tracelink.load_office")
     yield db
     db.close()
 

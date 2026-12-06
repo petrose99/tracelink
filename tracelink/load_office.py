@@ -1,9 +1,11 @@
-"""Load the Norvale economy into the office's graph server over Bolt (start it first: `docker compose up -d`).
+"""Load the Norvale economy into the office's graph server over Bolt (start it first: `docker compose up -d office`).
 
     python -m tracelink.load_office                  # seed 7: the same world as data/demo.rl (with the register
                                                      # mess and its record linkage, read from data/linkage.json)
     python -m tracelink.load_office --firms 2000     # a bigger economy around the same planted cases (needs Splink)
     python -m tracelink.load_office --plain          # without the register mess and the linkage
+    python -m tracelink.load_office --if-needed      # load only when the office store does not hold data/demo.rl's
+                                                     # world yet (what `python -m tracelink.up` and docker compose run)
 
 The world comes from the same generator and the same Cypher that write data/demo.rl (world/generate.py), so the
 office store and the demo file hold the same records. Whatever the office store held before is removed first.
@@ -43,17 +45,37 @@ def load(db, seed=7, firms=None, linkage=True):
     return w, tm
 
 
+def holds_demo(db, store=ROOT / "data" / "demo.rl"):
+    """True when the office store holds the same world as the demo file (the test the server makes before it lets the
+    office store build the worklist)."""
+    import relate
+
+    if not office.has_world(db):
+        return False
+    demo = relate.connect(str(store), read_only=True)
+    try:
+        return office.totals(demo) == office.totals(db)
+    finally:
+        demo.close()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--firms", type=int, default=gen.BASE_FIRMS)
     ap.add_argument("--uri", default=None, help=f"Bolt address (default $TRACELINK_OFFICE or {office.DEFAULT_URI})")
     ap.add_argument("--plain", action="store_true", help="no register mess, no record linkage")
+    ap.add_argument("--if-needed", action="store_true",
+                    help="skip the load when the office store already holds the demo file's world (same totals)")
     a = ap.parse_args(argv)
     db = office.connect(read_only=False, uri=a.uri)
     if db is None:
-        sys.exit(f"No office store at {a.uri or office.settings()[0]}: start it with `docker compose up -d` "
+        sys.exit(f"No office store at {a.uri or office.settings()[0]}: start it with `docker compose up -d office` "
                  "(it takes about 20 s to open)")
+    if a.if_needed and holds_demo(db):
+        print(f"Office store ({db.version} at {db.uri}) already holds the demo world: not loaded again")
+        db.close()
+        return
     t0 = time.perf_counter()
     w, tm = load(db, a.seed, a.firms, linkage=not a.plain)
     n = db.execute("MATCH (n) RETURN count(n) AS n")[0]["n"]
