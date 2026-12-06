@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from "react";
+import { useCaseClosed } from "../caseClosed";
 import { caseExplanations, type CaseExplanations, type ExplLine, type Explanation } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
@@ -53,6 +54,7 @@ export function ExplanationsCard({ firm }: { firm: string }) {
   const [d, setD] = useState<CaseExplanations | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const closed = !!useCaseClosed()?.sealed;   // 4zv: nothing new runs on a closed case
 
   useEffect(() => {
     let live = true;
@@ -89,7 +91,7 @@ export function ExplanationsCard({ firm }: { firm: string }) {
       </details>
       {err && <AgentError message={err} busy={busy} onRetry={test} />}
       <div className="row">
-        <button type="button" className="btn" onClick={test} disabled={busy}>
+        <button type="button" className="btn" onClick={test} disabled={busy || closed}>
           {d?.state === "done" ? "Test them again" : "Test the explanations"}
         </button>
         {busy && <AgentWait call={call} doing="Testing each explanation on its own copy…" />}

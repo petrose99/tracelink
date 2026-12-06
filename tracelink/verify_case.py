@@ -3,7 +3,8 @@
 A case file is what the office keeps when a case closes (tracelink/casecopy.py, `seal`): the case's Relate file,
 its plain JSON export, and the seal beside them (<ref>.seal.json): both fingerprints, the checks' version, the
 Relate version, the officer's result (what the nine checks found for the case on the copy), the review ledger's
-decisions on the case and the date, with a fingerprint over all of that.
+decisions on the case, how the officer closed it (outcome and reason, step 4zv) and the date, with a fingerprint
+over all of that.
 
 Anyone reviewing the decision (the taxpayer's side, an appeals reviewer, an auditor of the office) can open the
 exact records the officer saw and run the checks again:
@@ -168,6 +169,8 @@ def verify(seal_path, expect=None):
                     in_file = contents(db)
                     guesses = {r["id"]: r["s"] for r in db.execute(
                         "MATCH (g:Guess) RETURN g.guessId AS id, g.status AS s")}
+                    closed = [dict(r) for r in db.execute(
+                        "MATCH (c:CaseCopy) RETURN c.outcome AS outcome, c.closeReason AS reason, c.closedBy AS officer")]
                 finally:
                     db.close()
                 for e in seal.get("decisions", []):
@@ -176,6 +179,14 @@ def verify(seal_path, expect=None):
                     line(got == want, "officer's decision on " + str(e.get("guessId")),
                          f"{e.get('decision')} ({e.get('reason')!r}) is recorded in the Relate file too" if got == want
                          else f"the seal says {e.get('decision')}, the Relate file says {got or 'nothing'}")
+                out = seal.get("outcome")
+                if out:      # step 4zv: how the officer closed the case, in the seal and on the file's own note
+                    got = closed[0] if closed else {}
+                    same = all(got.get(k) == out.get(k) for k in ("outcome", "reason", "officer"))
+                    line(same, "how the case closed",
+                         f"{out.get('outcomeLabel')} ({out.get('reason')!r}), by {out.get('officer')} on "
+                         f"{str(out.get('at'))[:10]}, is recorded in the Relate file too" if same
+                         else f"the seal says {out.get('outcome')}, the Relate file says {got.get('outcome') or 'nothing'}")
             if export.is_file():
                 try:
                     script = json.loads(export.read_text())
@@ -205,9 +216,8 @@ def verify(seal_path, expect=None):
 
 def make_demo(out=DEMO, store=ROOT / "data" / "demo.rl", ref="NV-T-047"):
     """The case file shipped in the repo: NV-T-047 copied from data/demo.rl, the agent's scripted guess ("one firm
-    under two names") rejected by the officer, sealed; plus a deliberately altered copy for the demonstration (one
+    under two names") rejected by the officer, closed with an outcome and sealed; plus a deliberately altered copy for the demonstration (one
     register row taken out of its export: the director link to NV-T-048)."""
-    from agent import propose as P
     from tracelink import guesses as G
     from tracelink import review as R
 
@@ -220,14 +230,24 @@ def make_demo(out=DEMO, store=ROOT / "data" / "demo.rl", ref="NV-T-047"):
             cc.make(src, "demo file", hits)
             cc.note(check=cc.check(hits))
             ledger = R.Ledger(pathlib.Path(tmp) / "ledger.jsonl")
-            P.investigate(lambda fn: fn(cc.open()), ref, cfg=False)
-            g = G.listing(cc.open())[0]
+            # The guess the demo file was first made with (the agent no longer proposes same-firm guesses since
+            # step 4zu: record linkage does), stored as it was, so the officer's rejection has something to rest on.
+            g = G.store(cc.open(), ref, G.check_guess(
+                cc.open(), "same", ref, "NV-T-048", refs=["company-register:NV-T-047:NV-P-047",
+                                                          "company-register:NV-T-048:NV-P-047", "PAY-00077"],
+                reason="Rosa Lima is on the register of both firms and they pay each other; they may be one "
+                       "business under two names."), "scripted demo (no model)")
             reason, officer = R.check_decision(g, "reject", "Different tax numbers, addresses and bank accounts",
                                                g["refs"], None)
             e = ledger.append(R.entry(ref, g, "reject", reason, officer, R.versions(src, g["refs"])))
             R.mark(cc.open(), g["guessId"], "reject", reason, officer, e["at"])
             cc.open().flush()
-            seal = cc.seal(ledger.entries())
+            # Closed as the case page closes it (step 4zv): the outcome on the copy's note and in the seal.
+            c = R.close_entry(ref, R.check_close({"outcome": "request-sent", "letterSent": True,
+                                                  "reason": "Asked for the agreement behind the payments to NV-T-048"},
+                                                 []))
+            R.mark_closed(cc.open(), c)
+            seal = cc.seal(ledger.entries(), c)
         finally:
             src.close()
         good = out / ref

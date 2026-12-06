@@ -389,9 +389,10 @@ class CaseCopy:
     def counts(self):
         return O.totals(self.open())
 
-    def seal(self, decisions=()):
+    def seal(self, decisions=(), outcome=None):
         """Close the file, fingerprint it and write the plain JSON export beside it. Returns the seal.
-        `decisions`: the review ledger's lines; those on this case go into the seal."""
+        `decisions`: the review ledger's lines; those on this case go into the seal. `outcome`: how the officer closed
+        the case (review.close_entry, step 4zv), kept in the seal so its fingerprint covers it."""
         if self.sealed:
             return json.loads(self.seal_path.read_text())
         db = self.open()
@@ -406,7 +407,8 @@ class CaseCopy:
                 "nodes": n["nodes"], "relationships": n["relationships"],
                 "checks": checks_version(), "relate": relate.__version__,
                 "result": [{k: h[k] for k in ("check", "title", "members", "value", "why", "refs")} for h in result],
-                "decisions": [e for e in decisions if e.get("case") == self.ref],
+                "decisions": [e for e in decisions if e.get("case") == self.ref and e.get("decision") != "close"],
+                **({"outcome": outcome} if outcome else {}),
                 "sealedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         seal["sealSha256"] = seal_sha256(seal)
         self.seal_path.write_text(json.dumps(seal, indent=1))
@@ -498,6 +500,19 @@ class Desk:
             if not cc.exists() or cc.info() is None:
                 return None
             pool.submit(cc.seal, list(decisions)).result()
+        return self.status(ref)
+
+    def close_case(self, ref, mark, outcome, decisions=()):
+        """Close the case (step 4zv): mark(db) writes the outcome on the copy, then the copy is sealed with the outcome
+        in the seal, on the case's own thread and under its lock. None if there is no copy; ValueError if sealed."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            if cc.sealed:
+                raise ValueError("this case is already closed and sealed")
+            pool.submit(lambda: mark(cc.open())).result()
+            pool.submit(cc.seal, list(decisions), outcome).result()
         return self.status(ref)
 
     def refresh(self, ref):
@@ -674,7 +689,8 @@ def since_copy(office, copy, ref, hits):
 
 
 FINGERPRINT = pathlib.Path(__file__).resolve().parents[1] / "agent" / "fingerprint.cypher"
-AGENT_LABELS = ["Procedure", "Step", "AgentRun", "StepRun", "AgentText", "WritingRule", "Guess", "Setting"]
+AGENT_LABELS = ["Procedure", "Step", "AgentRun", "StepRun", "AgentText", "WritingRule", "Guess", "Setting",
+                "CaseCopy"]   # the copy's own note (and, once closed, its outcome) is not a record
 
 
 def fingerprint(db):

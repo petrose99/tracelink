@@ -1,9 +1,9 @@
 {
  "case": "NV-T-047",
  "file": "NV-T-047.rl",
- "sha256": "6daaf2121a7a9d6336cb75b9b7b7bcdc702583a33c1f77a8948552e0008c718a",
+ "sha256": "a775853a9738e775e5ef0a196dadffaa1645e2f0c95a0d3bbc698f7cc3ec6cc0",
  "export": "NV-T-047.json",
- "exportSha256": "88e629d0b8317d8d0293a86186d7cef9a5b2c280fdb76d0dc6ff0390c74c83fd",
+ "exportSha256": "9993a8f69527a0ebb000285629c9645e7d4eba693969d41c35182c71146e5283",
  "nodes": 48,
  "relationships": 50,
  "checks": {
@@ -38,7 +38,7 @@
    "a": "NV-T-047",
    "aName": "Elm Minerals",
    "agentReason": "Rosa Lima is on the register of both firms and they pay each other; they may be one business under two names.",
-   "at": "2026-12-04T05:09:06Z",
+   "at": "2026-12-06T22:02:51Z",
    "b": "NV-T-048",
    "bName": "Zephyr Pharma",
    "by": "scripted demo (no model)",
@@ -65,6 +65,17 @@
    "type": null
   }
  ],
- "sealedAt": "2026-12-04T05:09:07Z",
- "sealSha256": "3c43b0d6830c2ddd4ddf081f3a7f3c2c08cffd34f7c746c5d5ba42f345db0a81"
+ "outcome": {
+  "at": "2026-12-06T22:02:51Z",
+  "case": "NV-T-047",
+  "decision": "close",
+  "outcome": "request-sent",
+  "outcomeLabel": "Information request sent",
+  "reason": "Asked for the agreement behind the payments to NV-T-048",
+  "officer": "officer on this computer",
+  "letterSent": true,
+  "leftOpen": []
+ },
+ "sealedAt": "2026-12-06T22:02:51Z",
+ "sealSha256": "8f59a2533c21a12324413d220fe478d3b29cacd1e6387b698822c43fb93759ab"
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REL_ORDER, isRel, type RelId } from "../checks";
 import { CheckChips, Term } from "../components";
-import { loadRows, type Meta, type Row } from "../data";
+import { closedCases, loadRows, type ClosedRow, type Meta, type Row } from "../data";
 
 const SIZE = 25;
 
@@ -21,6 +21,16 @@ export function reasonOf(r: Pick<Row, "top" | "topDetail">, relNames: Partial<Re
   return "No check fired on this firm.";
 }
 
+/** The firm whose case copy closes for this row: the firm itself, or a group case's addressee. */
+const closingFirm = (r: Row) => (r.kind === "group" ? r.addressee ?? r.members?.[0] ?? r.ref : r.ref);
+
+/** The status in words; a closed case says how it ended (4zv). */
+function statusOf(r: Row, closed: Record<string, ClosedRow>): string {
+  const c = closed[closingFirm(r)];
+  if (c) return `Closed: ${c.outcomeLabel}`;
+  return r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "";
+}
+
 export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -31,8 +41,10 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
   const relNames = relNamesOf(meta);
   const relIds = REL_ORDER.filter((id) => meta.relChecks?.[id]);
 
+  const [closed, setClosed] = useState<Record<string, ClosedRow>>({});
   useEffect(() => {
     loadRows().then(setRows, (e) => setErr(String(e)));
+    closedCases().then(setClosed, () => setClosed({}));
   }, []);
 
   const set = (k: string, v: string) => {
@@ -144,7 +156,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
                   <td><RefCell r={r} /></td>
                   <td><CheckChips rel={r.rel} relNames={relNames} /></td>
                   <td className="reason">{reasonOf(r, relNames)}</td>
-                  <td>{r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "–"}</td>
+                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}</td>
                 </tr>
               ))}
             </tbody>
@@ -156,7 +168,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
             <li key={r.ref} className="wl-card">
               <div className="wl-card-head">
                 <RefCell r={r} />
-                <span className="small muted">{r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : ""}</span>
+                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}</span>
               </div>
               <div className="reason small">{reasonOf(r, relNames)}</div>
               <CheckChips rel={r.rel} relNames={relNames} />

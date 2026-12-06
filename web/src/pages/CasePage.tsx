@@ -15,6 +15,8 @@ import { ClaimPointCtx, useClaimPoint, useClaimPointState } from "../claimPoint"
 import { briefAsks, letterBody, type LetterAsk } from "../letter";
 import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
+import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
+import { ClosedLine, CloseCase } from "./CloseCase";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -29,6 +31,8 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
   const [c, setC] = useState<CaseFile | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const cp = useClaimPointState(refId);
+  const closedFirm = c ? (c.kind === "group" ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref) : "";
+  const closing = useCaseClosedState(closedFirm);
   useEffect(() => {
     setC(null);
     setErr(null);
@@ -54,6 +58,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
 
   return (
     <ClaimPointCtx.Provider value={cp}>
+    <CaseClosedCtx.Provider value={closing}>
     <div className="stack">
       <nav aria-label="Breadcrumb" className="small">
         <a href="#/">Worklist</a> <span className="muted" aria-hidden="true">/</span> <span aria-current="page">{isGroup ? c.ref.split("+").join(" + ") : c.ref}</span>
@@ -100,7 +105,8 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           <BriefPanel firm={briefFirm} forGroup={isGroup} />
         </div>
         <aside className="rail" aria-label="Next step and decision">
-          <NextStep c={c} />
+          <ClosedLine />
+          <NextStep c={c} firm={briefFirm} />
           <BriefMap firm={briefFirm} />
           <CaseCopyCard firm={briefFirm} names={relNames} />
         </aside>
@@ -131,6 +137,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </div>
       </div>
     </div>
+    </CaseClosedCtx.Provider>
     </ClaimPointCtx.Provider>
   );
 }
@@ -332,7 +339,8 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
       <span className="mono">{h.id}</span> {nameOf(h.id, relNames)}
     </a>
   );
-  const status = c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
+  const shut = useCaseClosed();
+  const status = shut?.sealed && shut.closed ? `Closed: ${shut.closed.outcomeLabel}` : c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
   return (
     <section className="card case-band" aria-labelledby="why-h">
       <div className="band-top">
@@ -371,7 +379,7 @@ function toBrief(e: React.MouseEvent) {
   (document.getElementById("brief-me") as HTMLElement | null)?.focus({ preventScroll: true });
 }
 
-function NextStep({ c }: { c: CaseFile }) {
+function NextStep({ c, firm }: { c: CaseFile; firm: string }) {
   const cp = useClaimPoint();
   const briefed = cp?.briefed ?? null;
   const asks = briefAsks(briefed);
@@ -381,13 +389,14 @@ function NextStep({ c }: { c: CaseFile }) {
   const d = c.kind !== "group" && c.lane === "group" && c.addressee == null ? null : draft(c, ticked);
   const [open, setOpen] = useState(false);
   const nothing = c.lever === "no_action";
+  const closedNow = !!useCaseClosed()?.sealed;
   const who = briefed?.mode === "agent" ? "drafted by an agent" : "written from the checks";
   return (
     <section className="card stack-sm next-step" aria-labelledby="next-h">
       <h2 id="next-h" style={{ fontSize: 20 }}>Next step</h2>
       <div className="row" title={`Why: ${c.why.replace(/\.$/, "")}.`}><LeverBadge lever={c.lever} /></div>
       <p className="small">{LEVERS[c.lever].what}</p>
-      {d && !cp?.brief && !briefed && (
+      {d && !cp?.brief && !briefed && !closedNow && (
         <p className="small read-first"><a href={`#/case/${c.ref}`} onClick={toBrief}>Read the case brief first</a></p>
       )}
       {!d && c.lane === "group" && c.kind !== "group" && (
@@ -433,8 +442,9 @@ function NextStep({ c }: { c: CaseFile }) {
           )}
         </>
       )}
+      <CloseCase firm={firm} needsBrief={c.hits.length > 0} briefed={!!briefed} hasLetter={!!d} toBrief={toBrief} />
       <p className="note-line">
-        {nothing ? "Nothing to decide here: no check fired on this firm." : "No check or score closes a case; the officer decides."}
+        {nothing ? "No check fired on this firm; close it when you have looked." : "No check or score closes a case; the officer decides."}
       </p>
     </section>
   );

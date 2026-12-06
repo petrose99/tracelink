@@ -15,7 +15,7 @@ The case API answers in demo mode (one synthetic world, "norvale"):
   /api/case/<ref>/relationships   its group cases with each check's proof records, and the data-gap list
   /api/case/<ref>/drawing         the Relationships drawing: dots, lines with their records, steps of 25; for a
                                   group key (refs joined by +) one drawing seeded on every member
-  /api/case/<ref>/outcomes        always empty: this server keeps no outcomes ledger
+  /api/case/<ref>/outcomes        how the case was closed, if it was (the ledger's close line), else empty
   /api/groups                     every case in queue order, without proofs
   /api/group/<key>                one case (key = member refs joined by +) with proofs
 
@@ -40,7 +40,12 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
 
   GET /api/case/<ref>/copy        the case copy: none yet, open (records, links, source, the checks on it), or sealed
   POST /api/case/<ref>/copy {}    copy the case out of the office store into cases/<ref>.rl (kept if it exists)
-  POST /api/case/<ref>/seal {}    close it: sha256 of the file and a plain JSON export beside it, the checks version,
+  POST /api/case/<ref>/close {outcome, reason, letterSent?, notes?: {guessId: note}, officer?}
+                                  close the case (4zv): an outcome (request-sent, explained, review, audit), a one-line
+                                  reason, a note on each suggestion left open; needs the case brief when a check fired.
+                                  Writes a "close" line to cases/ledger.jsonl and the outcome on the copy, then seals it
+  GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint}
+  POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
                                   never written again (python -m tracelink.verify_case checks it)
   GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
@@ -230,6 +235,43 @@ class World:
         s = self.copies.seal(ref, self.ledger.entries())
         return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
 
+    def close_case(self, ref, body):
+        """POST /api/case/<ref>/close: the officer closes the case (step 4zv). One action: the outcome goes to the
+        ledger and onto the copy, and the copy is sealed with it. Refused while a suggestion is open without a note,
+        or, when a check fired on the firm, before a case brief was made."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        st = self.copies.status(ref)
+        if st["state"] == "none":
+            return 409, {"error": "this case has no copy yet"}
+        if st["state"] == "sealed":
+            return 409, {"error": "this case is already closed and sealed"}
+        waiting = [g for g in self.copies.run(ref, Guess.listing) if g.get("status") == "proposed"]
+        fired = any(ref in h["members"] for h in self.cases.hits)
+        try:
+            c = Review.check_close(body, waiting, brief_needed=fired, briefed=self._brief_file(ref).is_file())
+        except ValueError as e:
+            return 400, {"error": str(e), "open": [g["guessId"] for g in waiting]}
+        e = Review.close_entry(ref, c)
+        try:
+            out = self.copies.close_case(ref, lambda db: Review.mark_closed(db, e), e, self.ledger.entries())
+        except ValueError as err:
+            return 409, {"error": str(err)}
+        if out is None:
+            return 409, {"error": "this case has no copy yet"}
+        self.ledger.append(e)
+        return 200, {**out, "closed": e}
+
+    def closed(self):
+        """GET /api/closed: every closed case, for the worklist."""
+        out = {}
+        for ref, e in Review.closings(self.ledger.entries()).items():
+            seal = self.copies.status(ref).get("seal") if FIRM.match(ref) else None
+            out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent")},
+                        "sealSha256": (seal or {}).get("sealSha256")}
+        return 200, {"closed": out}
+
     def guesses(self, ref, cutoff=None):
         """GET /api/case/<ref>/guesses[?cutoff=]: the guesses on the case copy, each with what the checks would find,
         and the record-linkage matches at or above the officer's cutoff (default: the linkage run's own)."""
@@ -382,6 +424,8 @@ class World:
         bad = self._firm(ref)
         if bad:
             return bad
+        if self.copies.status(ref)["state"] == "sealed":
+            return 409, {"error": "this case is closed and sealed: nothing more runs on it"}
         try:
             with self.queue.turn("explanations", ref, ticket) as waited:
                 self.copies.open(ref)
@@ -455,7 +499,8 @@ class World:
     def outcomes(self, ref):
         if not CASE_REF.match(ref):
             return 400, {"error": "not a case reference"}
-        return 200, {"ref": ref, "ledger": False, "outcomes": []}
+        e = Review.closings(self.ledger.entries()).get(ref)
+        return 200, {"ref": ref, "ledger": False, "outcomes": [], "closed": e}
 
     def groups(self):
         return 200, {"groups": [self.cases.group_answer(g, full=False) for g in self.cases.groups]}
@@ -521,6 +566,11 @@ class World:
         if bad:
             return bad
         since = self._since(ref)
+        if self.copies.status(ref)["state"] == "sealed":     # 4zv: a closed case takes no new Brief me run
+            got = None if question else self.kept_brief(ref, sealed=True)
+            if got:
+                return 200, {**got, "officeChanges": since}
+            return 409, {"error": "this case is closed and sealed: Brief me and Ask do not run on it", "sealed": True}
         if not question and not again:
             got = self.kept_brief(ref)
             if got:
@@ -589,14 +639,16 @@ class World:
         except Exception as e:      # noqa: BLE001 - not keeping it only means the next Brief me asks the model again
             sys.stderr.write(f"brief for {ref} not kept: {type(e).__name__}\n")
 
-    def kept_brief(self, ref):
-        """The kept brief, if the case copy's records have not changed since it was written; else None."""
+    def kept_brief(self, ref, sealed=False):
+        """The kept brief, if the case copy's records have not changed since it was written; else None. A closed
+        case shows the brief it was closed on, whatever its fingerprint."""
         f = self._brief_file(ref)
         if not f.is_file():
             return None
         try:
             got = json.loads(f.read_text())
-            if self.copies.status(ref)["state"] == "none" or got["fingerprint"] != self.copies.fingerprint(ref):
+            if not sealed and (self.copies.status(ref)["state"] == "none"
+                               or got["fingerprint"] != self.copies.fingerprint(ref)):
                 return None
         except Exception:       # noqa: BLE001 - unreadable or no copy: brief again
             return None
@@ -764,6 +816,8 @@ def handler(world):
                 return world.sources(qs)
             if path == "/api/ledger":
                 return world.ledger_all()
+            if path == "/api/closed":
+                return world.closed()
             if path == "/api/agent/queue":
                 return world.agent_queue(qs)
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)
@@ -805,7 +859,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|guesses|decide|refresh|explanations|pull|match)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|guesses|decide|refresh|explanations|pull|match)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -829,6 +883,8 @@ def handler(world):
             try:
                 if cm and cm.group(2) == "decide":
                     return self.json(*world.decide(cm.group(1), body))
+                if cm and cm.group(2) == "close":
+                    return self.json(*world.close_case(cm.group(1), body))
                 if cm and cm.group(2) == "match":
                     return self.json(*world.weigh_match(cm.group(1), body))
                 ticket = body.get("ticket") if isinstance(body.get("ticket"), str) \

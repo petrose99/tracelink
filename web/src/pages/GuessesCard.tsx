@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
+import { CASE_CLOSED, caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
 /** "4 Dec, 14:05 UTC" from an ISO time. */
@@ -457,7 +457,10 @@ export function GuessesCard({ firm }: { firm: string }) {
       if (r.ok) setD(r.data);
       else setErr(r.message);
     });
-    return () => { live = false; };
+    // Closed on the page (4zv): the copy is sealed now, so list again (no more asking or deciding).
+    const closed = (e: Event) => { if ((e as CustomEvent).detail === firm) caseGuesses(firm).then((r) => { if (live && r.ok) setD(r.data); }); };
+    window.addEventListener(CASE_CLOSED, closed);
+    return () => { live = false; window.removeEventListener(CASE_CLOSED, closed); };
   }, [firm]);
 
   const call = useAgentCall();
@@ -527,7 +530,7 @@ export function GuessesCard({ firm }: { firm: string }) {
             {busy && <AgentWait call={call} doing="The agent is reading the case copy…" />}
           </div>
         )}
-        {d?.copy === "sealed" && <p className="small muted">The case copy is sealed: no more suggestions can be added.</p>}
+        {d?.copy === "sealed" && <p className="small muted">The case is closed and its copy sealed: no more suggestions can be added.</p>}
         {d && !busy && <p className="sugg-status" role="status">{status}{run && usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</p>}
         {agentGs.map((g) => (
           <Suggestion key={g.guessId} firm={firm} it={fromGuess(g)} line={d?.matches?.default ?? 0} records={records} queries={queries}

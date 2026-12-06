@@ -1,5 +1,6 @@
 import type { Lane, Lever, RelId } from "./checks";
 import { isStaticSite, relateCall, relateHealth } from "./relate/client";
+import type { CloseBody, Closed } from "./closing";
 
 export type Demo = "ordinary" | "linkage";
 
@@ -850,7 +851,9 @@ export interface CaseCopy {
   copiedWith?: string;
   /** Why `relate pull` was tried and did not work, so our Bolt code made the copy. */
   pullFailed?: string;
-  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string };
+  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed };
+  /** Just closed (POST close): the ledger's close line. */
+  closed?: Closed;
 }
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };
@@ -873,6 +876,53 @@ export async function caseCopy(ref: string, action: CopyAction): Promise<CopyRes
   const b = (await res.json().catch(() => null)) as (CaseCopy & { error?: string }) | null;
   if (res.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+}
+
+// ---------- closing a case (step 4zv): one action records the outcome and seals the copy ----------
+
+const CLOSED_KEY = "tracelink.closedCases";
+/** On the static site the closed cases are kept in this browser's local storage, as the ledger is. */
+export function localClosed(): Record<string, Closed> {
+  try { return JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "{}") as Record<string, Closed>; } catch { return {}; }
+}
+/** A case was closed on this page: the rest of the page (brief, suggestions, worklist) looks again. */
+export const CASE_CLOSED = "tracelink:case-closed";
+
+/** `POST /api/case/<ref>/close`: outcome, one-line reason, letter sent or not, a note on each suggestion left open. */
+export async function closeCase(ref: string, body: CloseBody): Promise<CopyResult> {
+  if (isStaticSite) {
+    const r = await relateCall("copyClose", [ref, body]);
+    if (r.status !== 200) return { ok: false, message: String(r.body.error ?? r.status) };
+    const d = r.body as unknown as CaseCopy;
+    if (d.closed) localStorage.setItem(CLOSED_KEY, JSON.stringify({ ...localClosed(), [ref]: d.closed }));
+    window.dispatchEvent(new CustomEvent(CASE_CLOSED, { detail: ref }));
+    return { ok: true, data: d };
+  }
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/close`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as (CaseCopy & { error?: string }) | null) : null;
+  if (res?.ok && b) { window.dispatchEvent(new CustomEvent(CASE_CLOSED, { detail: ref })); return { ok: true, data: b }; }
+  return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
+}
+
+/** The static site after a reload: the in-browser copy is new, so a case closed earlier in this browser is closed
+ * again from its stored line (same outcome, a new in-browser seal). */
+export async function reclose(ref: string): Promise<CopyResult | null> {
+  const e = isStaticSite ? localClosed()[ref] : undefined;
+  if (!e) return null;
+  const notes = Object.fromEntries(e.leftOpen.map((x) => [x.guessId, x.note]));
+  const r = await relateCall("copyClose", [ref, { outcome: e.outcome, reason: e.reason, letterSent: e.letterSent, officer: e.officer, notes }]);
+  if (r.status !== 200) return null;
+  const d = r.body as unknown as CaseCopy;
+  return { ok: true, data: { ...d, closed: e, seal: d.seal ? { ...d.seal, outcome: e } : d.seal } };
+}
+
+/** `GET /api/closed`: every closed case, for the worklist ({ref: outcome, who, when}). */
+export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; sealSha256?: string | null }
+export async function closedCases(): Promise<Record<string, ClosedRow>> {
+  if (isStaticSite) return localClosed();
+  const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);
+  const b = res?.ok ? ((await res.json().catch(() => null)) as { closed: Record<string, ClosedRow> } | null) : null;
+  return b?.closed ?? {};
 }
 
 /** The agent's guesses on the case copy (tracelink/guesses.py, relate/guesses.ts): never records; what each would

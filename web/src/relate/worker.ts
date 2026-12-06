@@ -5,7 +5,7 @@
  * its hits with the export's, then answers the Graph page: legend, search, node, expand and the Cypher box.
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
- *                     "copy"|"copyOpen"|"copySeal"|"guesses"|"propose"|"decide"|"refresh"|"match"|
+ *                     "copy"|"copyOpen"|"copySeal"|"copyClose"|"guesses"|"propose"|"decide"|"refresh"|"match"|
  *                     "explanations"|"explain"|"writing", args, base}
  * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in,
  * and they are carried into the case copy as NOT_SAME / NOT_LINKED links before the agent proposes.
@@ -22,6 +22,7 @@ import * as GS from "./guesses";
 import * as RV from "./review";
 import * as EX from "./explain";
 import * as WR from "./writing";
+import { checkClose, type CloseBody } from "../closing";
 
 interface Copy { db: RelateDb; part: X.Dump; info: Record<string, unknown>; seal: Record<string, unknown> | null }
 interface Ready {
@@ -107,6 +108,25 @@ async function copySeal(r: Ready, ref: string): Promise<X.Answer> {
                sealedAt: new Date().toISOString().replace(/\.\d+Z$/, "Z") };
   }
   return copyStatus(r, ref);
+}
+
+/** Close the case (4zv): the same rules as server.py close_case; the outcome goes on the copy's note and into the seal.
+ * The page keeps the close line in local storage, as it keeps the ledger. */
+async function copyClose(r: Ready, ref: string, body: CloseBody): Promise<X.Answer> {
+  const c = r.copies.get(ref);
+  if (!c) return [409, { error: "this case has no copy yet" }];
+  if (c.seal) return [409, { error: "this case is already closed and sealed" }];
+  const open = GS.listing(copyExec(c)).filter((g) => g.status === "proposed");
+  let e;
+  try { e = checkClose(ref, body, open); } catch (err) { return [400, { error: (err as Error).message, open: open.map((g) => g.guessId) }]; }
+  copyExec(c)("MERGE (n:CaseCopy {case: $ref}) SET n.outcome = $o, n.outcomeLabel = $l, n.closeReason = $r, n.closedBy = $by, n.closedAt = $at, n.letterSent = $sent",
+              { ref, o: e.outcome, l: e.outcomeLabel, r: e.reason, by: e.officer, at: e.at, sent: e.letterSent });
+  const text = JSON.stringify({ ...c.part, guesses: GS.listing(copyExec(c)), outcome: e });
+  c.seal = { case: ref, file: null, sha256: null, export: "in this browser", exportSha256: await CC.sha256(text),
+             nodes: c.part.nodes, relationships: c.part.relationships, outcome: e, sealedAt: e.at };
+  c.seal.sealSha256 = await CC.sha256(JSON.stringify(c.seal));
+  const [st, out] = copyStatus(r, ref);
+  return [st, { ...out, closed: e }];
 }
 
 const copyExec = (c: Copy): X.Exec => (cy, p) => JSON.parse(c.db.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
@@ -247,12 +267,13 @@ async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
     }
     return propose(r, ref, (a[1] ?? []) as RV.LedgerEntry[]);
   }
-  if (op === "copy" || op === "copyOpen" || op === "copySeal") {
+  if (op === "copy" || op === "copyOpen" || op === "copySeal" || op === "copyClose") {
     const ref = String(a[0] ?? "");
     if (!FIRM.test(ref)) return [400, { error: "case copies are for one firm, NV-T-nnn" }];
     if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
     if (op === "copy") return copyStatus(r, ref);
     if (op === "copyOpen") return copyOpen(r, ref);
+    if (op === "copyClose") return copyClose(r, ref, (a[1] ?? {}) as CloseBody);
     return copySeal(r, ref);
   }
   if (op === "writing") {     // 4zs: the brief's wording, checked on a throwaway Relate graph of its own

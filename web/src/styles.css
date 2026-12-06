@@ -764,3 +764,18 @@ details .blind-notes { margin-top: 6px; }
 @media (max-width: 760px) {
   .match-score > summary, .match-quiet > summary, .match-line > summary, .match-ruled > summary { min-height: 44px; }
 }
+
+/* 4zv: closing a case in Next step, and the closed line at the top of the rail */
+.close-form { border-top: 1px solid var(--line); padding-top: 10px; }
+.close-outcomes { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; display: grid; gap: 6px; }
+.close-outcomes legend, .close-notes legend { padding: 0 4px; }
+.close-outcome { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 6px; align-items: start; }
+.close-outcome input { width: 18px; height: 18px; margin: 2px 0 0; }
+.close-form input[type="text"] { width: 100%; }
+.close-notes { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0; }
+.close-blockers { color: var(--muted); }
+.close-blockers ul { list-style: none; margin: 4px 0 0; padding-left: 0; display: grid; gap: 2px; }
+.close-blockers li::before { content: "· "; }
+.closed-line { background: var(--green-wash); border-color: var(--green-line); display: grid; gap: 6px; }
+.closed-line p { margin: 0; overflow-wrap: anywhere; }
+.closed-status { color: var(--green); font-weight: 500; }

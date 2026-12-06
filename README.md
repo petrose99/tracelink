@@ -421,7 +421,10 @@ agents, suppliers). Records are matched on their lasting keys (tax numbers, reco
 copy has a server worker thread of its own (Relate allows one writer per file); the agent's guesses go here,
 never into the office store. The nine checks then run on the copy and must give the case the same findings as the
 office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
-alike. Closing the case seals the copy: the file's sha256 plus a plain JSON export beside it that rebuilds it.
+alike. The officer closes the case in Next step: an outcome (information request sent, explained by records,
+passed on for review, or passed on for an audit), a one-line reason, and a note on any suggestion left open. That one
+action writes the outcome to the review ledger and the copy, then seals the copy: the file's sha256 plus a plain JSON
+export beside it that rebuilds it. A closed case takes no new suggestions, decisions or agent runs.
 The copy also carries record linkage ([docs/LINKAGE.md](docs/LINKAGE.md): how a pair is scored, and its blind
 result): the entity over each register entry, and each possible same-entry match. A
 match that reaches an entry outside the copy brings that entry and its firm in, marked as pulled. What the copy
@@ -460,7 +463,8 @@ Anyone reviewing the decision can open the exact records the officer saw and run
 to the office's systems. When a case closes, the seal (`cases/<ref>.seal.json`) records the sha256 of the case's
 Relate file and of its plain JSON export, the checks' version (sha256 of the nine files and the git commit of
 `checks/`), the Relate version, the officer's result (what the nine checks found for the case on the copy), the
-review ledger's decisions on the case and the date, with a fingerprint over all of it. One command checks it:
+review ledger's decisions on the case, how the officer closed it (outcome and reason) and the date, with a
+fingerprint over all of it. One command checks it:
 
 ```bash
 python -m tracelink.verify_case examples/case-file/NV-T-047/NV-T-047.seal.json           # same result as the officer's
@@ -471,7 +475,8 @@ It checks the seal's own fingerprint (and, with `--expect <fingerprint>`, the on
 side), both file fingerprints and the checks' version (taken from git when `checks/` has changed since), then
 opens a copy of the Relate file with Relate and rebuilds the graph from the export in memory, runs the same nine
 checks on each, and prints "same result as the officer's" or exactly what differs. `examples/case-file/NV-T-047/`
-is a sealed demo case (the agent's "one firm under two names" guess, rejected by the officer); the `-altered` copy
+is a sealed demo case (the agent's "one firm under two names" guess, rejected by the officer; closed as
+"Information request sent"); the `-altered` copy
 has one register row taken out of its export, so its fingerprint fails and the common-director finding is gone.
 The command also lists, record by record, what the Relate file and the export hold differently. Limits: anyone
 can rebuild a case file and its seal from scratch, so the seal only proves something against the fingerprint the

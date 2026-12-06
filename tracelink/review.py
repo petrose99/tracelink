@@ -303,3 +303,70 @@ def mark(db, guess_id, decision, reason, officer, at):
                "x.decidedAt = $at", {"id": guess_id, "s": "accepted" if decision == "accept" else "rejected",
                                      "r": reason, "o": officer, "at": at})
     db.flush()
+
+
+# ---------- closing a case (step 4zv) ----------
+# The officer closes a case from Next step: an outcome, a one-line reason, whether the letter went out, and a note on
+# any suggestion still open. That one action writes a "close" line to the ledger, puts the outcome on the copy's
+# CaseCopy note and seals the copy, so the outcome is inside the seal's fingerprint. An audit is one outcome among
+# others and never the default: the office cannot audit every case.
+
+OUTCOMES = {
+    "request-sent": "Information request sent",
+    "explained": "Explained by records, no further action",
+    "review": "Passed on for review",
+    "audit": "Passed on for an audit",
+}
+NOTE_MAX = REASON_MAX
+
+
+def check_close(body, open_guesses, brief_needed=False, briefed=True):
+    """The close as it would be written: {outcome, outcomeLabel, reason, officer, letterSent, leftOpen}, or
+    ValueError in plain words. `open_guesses`: the copy's suggestions still waiting for a decision (status
+    'proposed'); each needs a note in body['notes'] ({guessId: text}) to be left open."""
+    if not isinstance(body, dict):
+        raise ValueError("send a JSON object")
+    outcome = body.get("outcome")
+    if outcome not in OUTCOMES:
+        raise ValueError("pick how the case ended: " + "; ".join(OUTCOMES.values()))
+    reason = " ".join(str(body.get("reason") or "").split())
+    if not reason:
+        raise ValueError("give a one-line reason")
+    if len(reason) > REASON_MAX:
+        raise ValueError(f"keep the reason to one line ({REASON_MAX} characters)")
+    if brief_needed and not briefed:
+        raise ValueError("read the case brief first (Brief me)")
+    notes = body.get("notes") or {}
+    if not isinstance(notes, dict):
+        raise ValueError("notes must be {suggestion id: note}")
+    left = []
+    for g in open_guesses:
+        note = " ".join(str(notes.get(g["guessId"]) or "").split())
+        if not note:
+            raise ValueError(f"decide every open suggestion or leave a note on it ({g['guessId']} has neither)")
+        if len(note) > NOTE_MAX:
+            raise ValueError(f"keep each note to one line ({NOTE_MAX} characters)")
+        left.append({"guessId": g["guessId"], "a": g["a"], "b": g["b"], "note": note})
+    officer = " ".join(str(body.get("officer") or "").split())[:OFFICER_MAX] or DEFAULT_OFFICER
+    return {"outcome": outcome, "outcomeLabel": OUTCOMES[outcome], "reason": reason, "officer": officer,
+            "letterSent": body.get("letterSent") is True, "leftOpen": left}
+
+
+def close_entry(case, c):
+    """The ledger line for a closed case (decision 'close')."""
+    return {"at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "case": case,
+            "decision": "close", **c}
+
+
+def closings(entries):
+    """{case: its close line} from ledger lines (one close per case; a sealed case cannot close twice)."""
+    return {e["case"]: e for e in entries if e.get("decision") == "close"}
+
+
+def mark_closed(db, e):
+    """The outcome on the copy's CaseCopy note, before the seal, so the file and its export carry it."""
+    db.execute("MATCH (c:CaseCopy) SET c.outcome = $o, c.outcomeLabel = $l, c.closeReason = $r, c.closedBy = $by, "
+               "c.closedAt = $at, c.letterSent = $sent, c.leftOpen = $left",
+               {"o": e["outcome"], "l": e["outcomeLabel"], "r": e["reason"], "by": e["officer"], "at": e["at"],
+                "sent": e["letterSent"], "left": [f"{x['guessId']}: {x['note']}" for x in e["leftOpen"]]})
+    db.flush()

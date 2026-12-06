@@ -2,6 +2,7 @@ import { LETTER_BLOCKS } from "../letter";
 import { useEffect, useRef, useState } from "react";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
+import { useCaseClosed } from "../caseClosed";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun, type WritingHit,
   type BriefRunStep, type BriefSection, type SourceCheck, OFFICE_CHANGED } from "../data";
@@ -28,6 +29,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   const out = useRef<HTMLDivElement>(null);
   const cp = useClaimPoint();
   const setShared = cp?.setBrief;
+  const closed = !!useCaseClosed()?.sealed;   // 4zv: a closed case shows the brief it was closed on, and runs nothing new
   useEffect(() => { setShared?.(b); }, [b, setShared]);
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   };
 
   if (agent === null) return null;
-  const askForm = agent !== "off" && !isStaticSite && agent.live && (<form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
+  const askForm = !closed && agent !== "off" && !isStaticSite && agent.live && (<form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
             <p className="small muted" id="ask-scope">
               The agent answers only through {agent.questions?.length ?? "a few"} fixed questions on the records
               {agent.questions?.length ? <> ({agent.questions.slice(0, 3).map((x) => x.toLowerCase()).join("; ")}; …)</> : null}.
@@ -93,7 +95,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
             <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy}>
               Brief me
             </button>
-            {b?.kept && b.question == null && !busy && (
+            {b?.kept && b.question == null && !busy && !closed && (
               <button type="button" className="btn" onClick={() => run(undefined, true)}>Brief me again</button>
             )}
             {busy && (
@@ -103,6 +105,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               </>
             )}
           </div>
+          {closed && <p className="note-line">This case is closed: Brief me shows the brief it was closed on, and nothing new runs on it.</p>}
           <details className="how">
             <summary>How this works</summary>
             <p className="small">

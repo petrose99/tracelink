@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
-import { OFFICE_CHANGED, caseCopy, officeSince, pullSince, type CaseCopy, type OfficeSince } from "../data";
+import { useCaseClosed } from "../caseClosed";
+import { CASE_CLOSED, OFFICE_CHANGED, caseCopy, officeSince, pullSince, type CaseCopy, type OfficeSince } from "../data";
 
 /** The case's own Relate file: copied out of the office store when the case opens, sealed when it closes. */
 export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Partial<Record<string, string>> }) {
   const [c, setC] = useState<CaseCopy | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [asking, setAsking] = useState(false);
   const [since, setSince] = useState<OfficeSince | null>(null);
   const [pulling, setPulling] = useState(false);
   const [pulled, setPulled] = useState<string | null>(null);
@@ -15,7 +14,6 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
     let live = true;
     setC(null);
     setErr(null);
-    setAsking(false);
     setSince(null);
     setPulled(null);
     caseCopy(firm, "open").then((r) => {
@@ -26,8 +24,14 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
     // Brief me looks too, before every brief: when it finds something new, look again here.
     const again = (e: Event) => { if ((e as CustomEvent).detail === firm) officeSince(firm).then((s) => { if (live) setSince(s); }); };
     window.addEventListener(OFFICE_CHANGED, again);
-    return () => { live = false; window.removeEventListener(OFFICE_CHANGED, again); };
+    // Closed on the page (4zv): the copy is sealed now; show its seal.
+    const closed = (e: Event) => { if ((e as CustomEvent).detail === firm) caseCopy(firm, "status").then((r) => { if (live && r.ok) setC(r.data); }); };
+    window.addEventListener(CASE_CLOSED, closed);
+    return () => { live = false; window.removeEventListener(OFFICE_CHANGED, again); window.removeEventListener(CASE_CLOSED, closed); };
   }, [firm]);
+  // On the static site a case closed earlier in this browser is sealed again after a reload (caseClosed.ts).
+  const ctx = useCaseClosed();
+  useEffect(() => { if (ctx?.firm === firm && ctx.copy?.state === "sealed") setC(ctx.copy); }, [ctx, firm]);
 
   const pullIn = async () => {
     setPulling(true);
@@ -38,15 +42,6 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
     const n = r.data.pulled.length + r.data.updated.length;
     setPulled(`${n === 1 ? "One record" : `${n.toLocaleString("en-GB")} records`} pulled in from the office store and marked as pulled.`);
     setSince(await officeSince(firm));
-  };
-
-  const seal = async () => {
-    setBusy(true);
-    const r = await caseCopy(firm, "seal");
-    setBusy(false);
-    setAsking(false);
-    if (r.ok) setC(r.data);
-    else setErr(r.message);
   };
 
   const where = c?.inBrowser ? "" : <>, <span className="mono">{c?.file?.split("/").slice(-2).join("/")}</span></>;
@@ -74,7 +69,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
       )}
       {pulled && <p className="small" role="status">{pulled}</p>}
       {c && c.state !== "none" && (
-        <details>
+        <details id="copy-details">
           <summary>
             <span>{c.state === "sealed" ? "Sealed" : "Worked in"} <span className="mono">{place}</span>{match && <> · {match}</>}{c.state === "sealed" && !c.inBrowser && c.seal?.sealSha256 && <> · anyone can check it again</>}</span>
           </summary>
@@ -108,19 +103,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
               </ul>
             </details>
           )}
-          {c.state === "open" && (
-            asking ? (
-              <div className="stack-sm">
-                <p className="small">Sealing closes the copy for good and records its fingerprint. Nothing can be added to it afterwards.</p>
-                <div className="row">
-                  <button type="button" className="btn primary" onClick={seal} disabled={busy}>{busy ? "Sealing…" : "Seal for good"}</button>
-                  <button type="button" className="btn ghost" onClick={() => setAsking(false)} disabled={busy}>Cancel</button>
-                </div>
-              </div>
-            ) : (
-              <div className="row"><button type="button" className="btn" onClick={() => setAsking(true)}>Close and seal the copy</button></div>
-            )
-          )}
+          {c.state === "open" && <p className="note-line">The copy is sealed when the case is closed, in Next step.</p>}
           {c.state === "sealed" && c.seal && (
             <div className="stack-sm">
               <p className="small">
@@ -136,7 +119,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
                   python -m tracelink.verify_case {c.file?.replace(/\.rl$/, ".seal.json")} --expect {c.seal.sealSha256}
                 </code>
               </>)}
-              <details>
+              <details id="copy-fingerprints">
                 <summary className="small">Fingerprints{c.inBrowser ? "" : " and how to open it"}</summary>
                 <div className="stack-sm" style={{ marginTop: 6 }}>
                   {c.seal.sealSha256 && (
