@@ -19,7 +19,8 @@ The case API answers in demo mode (one synthetic world, "norvale"):
   /api/groups                     every case in queue order, without proofs
   /api/group/<key>                one case (key = member refs joined by +) with proofs
 
-The graph explorer (tracelink/graphapi.py) answers from Relate too:
+The graph explorer (tracelink/graphapi.py) reads the office store, as the worklist does (the office graph server
+over Bolt when it runs, else data/demo.rl); each answer names it in `store` ("Office store · Neo4j" or "Demo file"):
 
   /api/graph/schema               labels and relationship types with counts, families, the time range
   /api/graph/search?q=&limit=     ids and names that start with q, and names as any record spells them (tracelink/names.py)
@@ -144,11 +145,18 @@ class World:
         self.loaded = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(pathlib.Path(store).stat().st_mtime))
         self.static = {"meta.json": self.cases.meta, "worklist.json": self.cases.rows}
         self.memo = {}
-        self.explorer = G.Explorer(self.db, self.loaded)
-        self.pool.submit(self.explorer.schema).result()    # the legend is counted once, at start
+        # Explore (search, one record, expand, dealings, the legend and the Cypher box) reads the office store, as the
+        # worklist does: the office graph server over Bolt when it built the worklist, else the demo file.
+        self.office_db = O.connect(uri=office_uri) if self.office["engine"] != "demo file" else None
+        self.store = f"Office store · {self.office_db.engine}" if self.office_db else "Demo file"
+        self.explore_pool = (ThreadPoolExecutor(max_workers=2, thread_name_prefix="office-explore") if self.office_db
+                             else self.pool)
+        self.explorer = G.Explorer(self.office_db or self.db, self.loaded)
+        self.explore_pool.submit(self.explorer.schema).result()    # the legend is counted once, at start
         # The Cypher box gets its own read-only connection and thread, so a slow query never holds up the case pages.
         self.box_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-cypher")
-        self.box = self.box_pool.submit(lambda: G.CypherBox(relate.connect(str(store), read_only=True))).result()
+        self.box = self.box_pool.submit(lambda: G.CypherBox(
+            self.office_db or relate.connect(str(store), read_only=True))).result()
         self.box_busy = threading.Lock()
         # The case agent: its own read-only connection on its own thread, one briefing at a time.
         self.agent_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="relate-agent")
@@ -171,6 +179,10 @@ class World:
                 db.close()
             setattr(obj, attr, None)
         self.copies.close()
+        if self.office_db is not None:
+            self.office_db.close()
+            self.box.db = None
+            self.explore_pool.shutdown()
         for pool, obj, attr in ((self.box_pool, self.box, "db"), (self.agent_pool, self.agent_graph, "db"),
                                 (self.review.pool, self.review, "_db"), (self.pool, self.cases, "findings"),
                                 (self.pool, self.graph, "db")):
@@ -456,12 +468,17 @@ class World:
     # ---------- graph explorer ----------
     def _graph(self, fn, *a):
         try:
-            out = self.pool.submit(fn, *a).result()
+            out = self.explore_pool.submit(fn, *a).result()
         except G.BadRequest as e:
             return 400, {"error": str(e)}
+        except Exception as e:  # noqa: BLE001 - the office server stopped answering: say so, do not fall back quietly
+            if self.office_db is None:
+                raise
+            return 503, {"error": f"The office store ({self.office_db.engine}) did not answer: {type(e).__name__}",
+                         "store": self.store}
         if out is None:
-            return 404, {"error": "no such node"}
-        return 200, out
+            return 404, {"error": "no such node", "store": self.store}
+        return 200, {**out, "store": self.store}
 
     def graph_schema(self, qs):
         return self._graph(self.explorer.schema)
@@ -488,7 +505,8 @@ class World:
         if not self.box_busy.acquire(timeout=G.TIMEOUT_S + 2):
             return 429, {"error": "Another query is still running; try again in a moment."}
         try:
-            return self.box_pool.submit(self.box.answer, query).result()
+            st, body = self.box_pool.submit(self.box.answer, query).result()
+            return st, {**body, "store": self.store}
         finally:
             self.box_busy.release()
 
@@ -869,6 +887,10 @@ def main(argv=None):
                        allow_hosts=allowed_hosts(a.allow_host))
     print(f"Tracelink on Relate: http://127.0.0.1:{a.port}/ (store {a.store}, {len(world.cases.hits)} hits, "
           f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
+    if world.office_db is None:
+        print(f"\n*** No office server: the demo file is playing the office store ({world.office['note']}).\n"
+              "*** Start it with `docker compose up -d && python -m tracelink.load_office` (see the README).\n",
+              file=sys.stderr, flush=True)
     import signal
 
     def stop(*_):                    # `docker stop` sends SIGTERM to PID 1: stop at once, like Ctrl+C

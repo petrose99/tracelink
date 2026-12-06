@@ -1,7 +1,8 @@
 """The graph explorer on Relate: search, one node, expand, the legend, and a read-only Cypher box.
 
-Every answer comes from Cypher run on the read-only Relate connection, so the explorer shows what is in data/demo.rl
-and nothing can change it. The shapes follow Neo4j Browser's model, which the front-end draws:
+Every answer comes from Cypher run on a read-only connection to the office store: the office's graph server over
+Bolt (read transactions, tracelink/office.py) when it runs, else the read-only Relate connection on data/demo.rl,
+which then plays the office store. Nothing can change either. The shapes follow Neo4j Browser's model, which the front-end draws:
 
   node          {id, labels, kind, caption, properties, expandable, hub, opens, degree?}
   relationship  {id, type, caption, family, status, start, end, dateKind, date, dates, validFrom, validTo, period,
@@ -18,8 +19,9 @@ Rules kept from the case drawing:
 
 The Cypher box has three guards, each enough on its own:
   1. a word filter that refuses write and admin clauses with a plain reason (strings and comments taken out first);
-  2. Relate itself: the store is opened read_only=True, so the engine refuses any write (WriteOnReadOnlyAccessDatabase);
-  3. `statement_timeout` on the connection, and reading stops at MAX_ROWS rows.
+  2. the store itself: Relate is opened read_only=True (WriteOnReadOnlyAccessDatabase), and the office server runs
+     the box in a read transaction, so either engine refuses any write;
+  3. a timeout (Relate's `statement_timeout`, the server's transaction timeout), and reading stops at MAX_ROWS rows.
 """
 
 import datetime as dt
@@ -30,6 +32,10 @@ import time
 import relate
 
 from tracelink import names
+from tracelink import office as O
+
+# Graph values from either store: Relate's own, or the office store's over Bolt (tracelink/office.py).
+NODE, REL, PATH = (relate.Node, O.GNode), (relate.Relationship, O.GRel), (relate.Path, O.GPath)
 
 # ── vocabulary ───────────────────────────────────────────────────────────────
 
@@ -410,7 +416,8 @@ class Explorer:
                 continue
             lines.append((line, other))
         lines.sort(key=lambda x: (STATUS_ORDER.get(x[0]["status"], 9), x[0]["type"],
-                                  _neg(x[0]["date"] or (x[0]["dates"] or {}).get("last") or x[0]["validFrom"] or "")))
+                                  _neg(x[0]["date"] or (x[0]["dates"] or {}).get("last") or x[0]["validFrom"] or ""),
+                                  x[0]["id"]))   # a tie (same type and date) in link id order, on any engine
         shown = lines[:limit]
         nodes = {}
         for _, (labels, props) in shown:
@@ -642,11 +649,11 @@ def refusal(cy):
 
 
 def _walk(v, nodes, rels):
-    if isinstance(v, relate.Node):
+    if isinstance(v, NODE):
         nodes.setdefault(v.element_id, v)
-    elif isinstance(v, relate.Relationship):
+    elif isinstance(v, REL):
         rels.setdefault(v.element_id, v)
-    elif isinstance(v, relate.Path):
+    elif isinstance(v, PATH):
         for x in v.nodes:
             _walk(x, nodes, rels)
         for x in v.relationships:
@@ -660,7 +667,7 @@ def _walk(v, nodes, rels):
 
 
 def _is_graph(v):
-    if isinstance(v, (relate.Node, relate.Relationship, relate.Path)):
+    if isinstance(v, NODE + REL + PATH):
         return True
     return isinstance(v, (list, tuple)) and bool(v) and all(_is_graph(x) for x in v)
 
@@ -681,6 +688,17 @@ class CypherBox:
             cy = refusal(cy)
         except Refused as r:
             return 400, r.body()
+        if isinstance(self.db, O.Bolt):     # the office store: a read transaction the server stops after TIMEOUT_S
+            try:
+                columns, got = self.db.capped(cy, MAX_ROWS + 1, TIMEOUT_S)
+            except O.QueryError as e:
+                if e.kind == "write":
+                    return 400, {"error": WRITE_REFUSED, "refused": "database", "detail": str(e)}
+                if e.kind == "timeout":
+                    return 504, {"error": f"Stopped after {TIMEOUT_S} s: try adding LIMIT or a WHERE.",
+                                 "refused": "timeout", "detail": str(e)}
+                return 400, {"error": GENERIC, "refused": "syntax", "detail": str(e)}
+            return 200, self._body(columns, got, t0)
         self.db.statement_timeout = TIMEOUT_S
         try:
             cur = self.db.execute(cy)
@@ -696,6 +714,9 @@ class CypherBox:
             return 400, {"error": GENERIC, "refused": "syntax", "detail": msg}
         finally:
             self.db.statement_timeout = None
+        return 200, self._body(columns, got, t0)
+
+    def _body(self, columns, got, t0):
         more = len(got) > MAX_ROWS
         got = [list(r.values()) if hasattr(r, "values") else list(r) for r in got[:MAX_ROWS]]
         if not columns and got:
@@ -710,7 +731,7 @@ class CypherBox:
         if body["dropped"]["relationships"]:
             notes.append("Links through a clearing agent (Same clearing agent) are never drawn and were left out.")
         body["notes"] = notes
-        return 200, body
+        return body
 
     def convert(self, columns, rows):
         nodes, rels = {}, {}
@@ -754,11 +775,11 @@ class CypherBox:
                 "table": table, "graph": bool(uniq), "dropped": dropped, "capped": capped}
 
     def cell(self, v, nodes):
-        if isinstance(v, relate.Node):
+        if isinstance(v, NODE):
             n = nodes.get(v.element_id, v)
             return caption_of(sorted(n.labels), _props(n))
-        if isinstance(v, relate.Relationship):
+        if isinstance(v, REL):
             return REL_CAPTION.get(v.type, v.type)
-        if isinstance(v, relate.Path):
+        if isinstance(v, PATH):
             return f"path of {len(v.relationships)} link{'s' * (len(v.relationships) != 1)}"
         return plain(v)

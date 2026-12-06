@@ -602,7 +602,8 @@ export class Explorer {
     const dkey = (l: Record<string, unknown>) =>
       String(l.date || (l.dates as { last?: string } | null)?.last || l.validFrom || "");
     lines.sort((x, y) => (STATUS_ORDER[x[0].status as string] ?? 9) - (STATUS_ORDER[y[0].status as string] ?? 9)
-      || cmp(x[0].type as string, y[0].type as string) || negCmp(dkey(x[0]), dkey(y[0])));
+      || cmp(x[0].type as string, y[0].type as string) || negCmp(dkey(x[0]), dkey(y[0]))
+      || cmp(x[0].id as string, y[0].id as string));   // a tie (same type and date) in link id order, on any engine
     const shown = lines.slice(0, limit);
     const nodes = new Map<unknown, Record<string, unknown> | null>();
     for (const [, [labels, props]] of shown) if (!nodes.has(props.id)) nodes.set(props.id, gnode(labels, props));

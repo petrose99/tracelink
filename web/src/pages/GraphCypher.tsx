@@ -151,7 +151,7 @@ export function GraphCypher({ onAnswer, fill }: {
             <label><input type="radio" name={`${id}-how`} checked={how === "add"} onChange={() => setHow("add")} /> Add to it</label>
           </fieldset>
           <button type="button" className="btn ghost rel-cypher-link" aria-expanded={practice} onClick={() => setPractice((p) => !p)}>Practice</button>
-          <span id={`${id}-help`} className="note-line">Ctrl+Enter runs it. It only reads the demo data, stops after 10 s and shows the first 500 rows.</span>
+          <span id={`${id}-help`} className="note-line">Ctrl+Enter runs it. It only reads, stops after 10 s and shows the first 500 rows.</span>
         </div>
         <div className={`rel-cypher-status${st.t === "fail" ? " is-fail" : ""}`} role="status">
           {st.t === "busy" ? <p>Running the query…</p> : st.t === "idle" ? null : <p>{st.words}</p>}

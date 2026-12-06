@@ -579,6 +579,8 @@ export interface GSchema {
   timeRange?: { dateFrom: string | null; dateTo: string | null } | null;
   /** Which source families hold any line (step 15); absent on older servers. */
   families?: { family: string; links: number; loaded: boolean }[];
+  /** Which store Explore reads (4zx0): "Office store · Neo4j" or "Demo file"; absent on the static site. */
+  store?: string;
 }
 let schemaP: Promise<GraphAnswer<GSchema>> | null = null;
 export function loadSchema(): Promise<GraphAnswer<GSchema>> {
@@ -774,6 +776,7 @@ export interface CypherAnswer {
   nodes: GNode[]; relationships: GRel[]; columns: string[]; rows: unknown[][]; table: boolean; graph: boolean;
   shown: number; more: boolean; cap: number; ms: number; notes: string[];
   dropped: { nodes: number; relationships: number }; capped: boolean;
+  store?: string;
 }
 export type CypherResult = { ok: true; data: CypherAnswer } | { ok: false; message: string; refused?: string; detail?: string };
 

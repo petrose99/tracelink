@@ -38,6 +38,10 @@ def plain(v):
         return {k: plain(x) for k, x in v.items()}
     if v is None or isinstance(v, (str, int, float, bool)):
         return v
+    if hasattr(v, "start_node_element_id") and hasattr(v, "properties"):   # a link from the office store (office.GRel)
+        return {"type": v.type, **{k: plain(x) for k, x in dict(v.properties).items()}}
+    if hasattr(v, "relationships") and hasattr(v, "nodes"):                # ... a path (office.GPath)
+        return [plain(x) for x in v]
     if hasattr(v, "start_node") and hasattr(v, "items"):    # a relationship from a Bolt office store (neo4j driver)
         return {"type": v.type, **{k: plain(x) for k, x in v.items()}}
     if hasattr(v, "labels") and hasattr(v, "items"):        # ... and a node

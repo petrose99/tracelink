@@ -24,8 +24,88 @@ def settings():
             os.environ.get("TRACELINK_OFFICE_PASSWORD", "norvale-office"))
 
 
+class GNode:
+    """A node read over Bolt, with the attributes a Relate node has (labels, properties, element_id)."""
+
+    def __init__(self, n):
+        self.element_id, self.labels = n.element_id, frozenset(n.labels)
+        self.properties = {k: native(x) for k, x in dict(n).items()}
+
+    def __getitem__(self, k):
+        return self.properties[k]
+
+    def get(self, k, default=None):
+        return self.properties.get(k, default)
+
+    def keys(self):
+        return self.properties.keys()
+
+    def items(self):
+        return self.properties.items()
+
+    def __iter__(self):
+        return iter(self.properties)
+
+
+class GRel:
+    """A link read over Bolt, with the attributes a Relate relationship has."""
+
+    def __init__(self, r):
+        self.element_id, self.type = r.element_id, r.type
+        self.start_node_element_id = r.start_node.element_id if r.start_node is not None else None
+        self.end_node_element_id = r.end_node.element_id if r.end_node is not None else None
+        self.properties = {k: native(x) for k, x in dict(r).items()}
+
+    def __getitem__(self, k):
+        return self.properties[k]
+
+    def get(self, k, default=None):
+        return self.properties.get(k, default)
+
+    def keys(self):
+        return self.properties.keys()
+
+    def items(self):
+        return self.properties.items()
+
+    def __iter__(self):
+        return iter(self.properties)
+
+
+class GPath:
+    """A path read over Bolt: its nodes and links, as a Relate path has them."""
+
+    def __init__(self, p):
+        self.nodes = [GNode(n) for n in p.nodes]
+        self.relationships = [GRel(r) for r in p.relationships]
+
+    def __iter__(self):
+        """Node, link, node, … as the path runs."""
+        for i, n in enumerate(self.nodes):
+            yield n
+            if i < len(self.relationships):
+                yield self.relationships[i]
+
+
+class QueryError(Exception):
+    """A query the office store refused: `kind` is "write" (a write in a read transaction), "timeout" or "syntax"."""
+
+    def __init__(self, kind, message):
+        super().__init__(message)
+        self.kind = kind
+
+
 def native(v):
-    """Bolt values -> the same Python values Relate gives: dates as datetime.date, lists and maps walked."""
+    """Bolt values -> the same Python values Relate gives: dates as datetime.date, lists and maps walked, and nodes,
+    links and paths as objects with a Relate node's, relationship's and path's attributes."""
+    from neo4j import graph as ng
+
+    if isinstance(v, ng.Node):
+        return GNode(v)
+    if isinstance(v, ng.Relationship):
+        return GRel(v)
+    if isinstance(v, ng.Path):
+        return GPath(v)
     if hasattr(v, "to_native") and not isinstance(v, (dt.date, dt.datetime)):
         return v.to_native()
     if isinstance(v, list):
@@ -60,6 +140,30 @@ class Bolt:
 
         with self.driver.session() as s:
             return s.execute_read(work) if self.read_only else s.execute_write(work)
+
+    def capped(self, query, most, timeout):
+        """The Cypher box's read: (columns, at most `most` rows as value lists), in a read transaction the server stops
+        after `timeout` seconds. Raises QueryError with the server's own first line."""
+        import neo4j
+
+        @neo4j.unit_of_work(timeout=timeout)
+        def work(tx):
+            res = tx.run(query)
+            rows = []
+            for rec in res:
+                rows.append([native(x) for x in rec.values()])
+                if len(rows) >= most:
+                    break
+            return list(res.keys()), rows
+
+        try:
+            with self.driver.session() as s:
+                return s.execute_read(work)
+        except neo4j.exceptions.Neo4jError as e:
+            code, msg = e.code or "", (e.message or str(e)).strip().splitlines()[0][:300]
+            kind = ("write" if "AccessMode" in code or "Forbidden" in code or "write" in msg.lower() and "read" in msg.lower()
+                    else "timeout" if "Timed" in code or "Terminated" in code else "syntax")
+            raise QueryError(kind, msg) from None
 
     def close(self):
         self.driver.close()

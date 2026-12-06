@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
-  DEAL_KINDS, loadCase, loadDealings, loadDrawing, loadRelationships, loadRows,
+  DEAL_KINDS, loadCase, loadDealings, loadDrawing, loadRelationships, loadRows, loadSchema,
   type CaseRelationships, type Dealings, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNode, type GraphAnswer,
   type CypherAnswer, type RelGroup, type RelQuestion,
 } from "../data";
@@ -12,6 +12,7 @@ import { CLOSED, expandNode, fromCypher, graphId, keyOfId, localNeighbours, open
 import { STARTERS, queryForExpand, queryForPath, queryForPick } from "../cypherTeach";
 import { lastingKey, outsideAt, PATH_MAX, shortestPath, timeline } from "../graphTools";
 import { nodeName } from "../relLayout";
+import { isStaticSite } from "../relate/client";
 import { graphHref } from "../caseKey";
 import { GraphSearch } from "./GraphSearch";
 import { CypherTable, GraphCypher, type CypherHow } from "./GraphCypher";
@@ -182,6 +183,22 @@ type Replay = { e: string; f?: ExpandFilter } | { p: string };
  * copy. */
 /** The graph page (#/graph): one firm's drawing to start from, with search and the Cypher box on top. Every dot, line and
  * query answer comes from the Relate store through the server's read-only connection. */
+/** Which store Search and Cypher read (4zx0): the office graph server when it runs, else the demo file plays it. */
+function StoreLine() {
+  const [store, setStore] = useState<string | null>(null);
+  useEffect(() => {
+    if (isStaticSite) return;
+    let live = true;
+    loadSchema().then((a) => { if (live && a.state === "ok" && a.data.store) setStore(a.data.store); });
+    return () => { live = false; };
+  }, []);
+  if (isStaticSite) return <p className="note-line rel-store">In your browser one Relate copy plays the office store; in an office it is a server.</p>;
+  if (!store) return null;
+  return store === "Demo file"
+    ? <p className="note-line rel-store">Reads the demo file: no office server is running, so the demo file plays the office store.</p>
+    : <p className="note-line rel-store">Reads the {store.replace(/^Office store · /, "office store (")}{store.startsWith("Office store · ") ? ")" : ""}.</p>;
+}
+
 export function GraphExplorer({ seed, finding, starter }: { seed: string | null; finding?: { caseRef: string; check: string } | null; starter?: number | null }) {
   const [d, setD] = useState<GraphAnswer<Drawing> | null>(null);
   const [caption, setCaption] = useState<string | null>(null);
@@ -613,6 +630,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
         {behind && <button type="button" className="btn ghost rel-cypher-link" onClick={showQuery}>Show the query</button>}
         {qbase && <button type="button" className="btn" onClick={backToCase}>Clear the query result</button>}
       </div>
+      <StoreLine />
       {ask === "cypher" && <GraphCypher onAnswer={onCypher} fill={fillQ} />}
     </div>
   );

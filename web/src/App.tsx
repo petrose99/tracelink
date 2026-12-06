@@ -117,7 +117,7 @@ export function App() {
             <div className="stack-sm">
               <h1 id="graph-page-h">Graph</h1>
               <p className="lede">
-                Ask the Relate store yourself: search for a firm, person or record, or type Cypher. Pick a dot to see it;
+                Ask the office store yourself: search for a firm, person or record, or type Cypher. Pick a dot to see it;
                 double-click to open its links. {isStaticSite ? "Relate runs in your browser on a copy; nothing shared can change." : "Read-only: nothing here can change the store."}
               </p>
             </div>
