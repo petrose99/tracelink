@@ -51,7 +51,7 @@ def test_the_page_offers_the_same_outcomes_in_the_same_order_and_none_is_presele
     assert re.findall(r'"([a-z-]+)": "([^"]+)",', ts) == list(R.OUTCOMES.items())
     assert list(R.OUTCOMES)[-1] == "audit"       # one option among others, last, never the default
     page = (ROOT / "web" / "src" / "pages" / "CloseCase.tsx").read_text()
-    assert "useState<OutcomeKey | null>(null)" in page
+    assert "useState<OutcomeKey | null>(preset ?? null)" in page    # only "No risk to address" (pd1) opens with one picked
     assert "Closing seals the case file for good" in page
 
 

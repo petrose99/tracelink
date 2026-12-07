@@ -173,3 +173,37 @@ def test_a_copy_made_before_parts_closes_as_before():
     assert PT.state({})["part"] is None
     st = PT.opening({"part": "decide", "why": [], "run": "r", "checks": []})
     assert PT.state(json.loads(json.dumps(PT.props(st)))) == st
+
+
+def test_a_page_asking_for_the_part_while_the_copy_opens_never_sees_a_case_without_a_part(site):
+    """The case page opens the copy and reads its part at once; the part is written just after the copy is made,
+    so a reader waits for it rather than seeing a copy with no part (which would hide the strip)."""
+    base, world, folder = site
+    ref = "NV-T-061"
+    got = []
+    t = [threading.Thread(target=lambda: got.append(call(base, f"/api/case/{ref}/copy", "POST", {})[1]["state"]))
+         for _ in range(3)]
+    t += [threading.Thread(target=lambda: got.append(call(base, f"/api/case/{ref}/part")[1].get("part", "x")))
+          for _ in range(3)]
+    for x in t:
+        x.start()
+    for x in t:
+        x.join()
+    parts = [g for g in got if g not in ("open",)]
+    assert len(got) == 6 and all(p in (None, "decide") for p in parts)
+    # a reader that came before the copy existed may see none; once the copy exists, every reader sees its part
+    assert call(base, f"/api/case/{ref}/part")[1]["part"] == "decide"
+    for _ in range(3):
+        assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
+        assert call(base, f"/api/case/{ref}/part")[1]["part"] == "decide"
+    assert sum(e["action"] == "opened" for e in world.ledger.entries() if e.get("case") == ref) == 1
+
+
+def test_the_strip_counts_what_is_left_to_judge_in_prepare_only(site):
+    base, world, folder = site
+    ref = "NV-T-043"
+    assert call(base, f"/api/case/{ref}/guesses", "POST", {})[0] == 200      # copy made, the agent asked
+    p = call(base, f"/api/case/{ref}/part")[1]
+    assert p["part"] == "prepare" and p["toJudge"] >= len(p["open"]) >= 1
+    p = call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "Invoices from other suppliers"})[1]
+    assert p["part"] == "decide" and p["toJudge"] is None

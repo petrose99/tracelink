@@ -58,9 +58,9 @@ for (const width of [1440, 390]) {
     }));
     // 4p: nothing on screen is switched off: no disabled control and no "off in the demo" wording.
     const off = await page.evaluate(() => ({
-      // 4ze: Accept/Reject wait for the officer (records opened, a reason) and say so in a visible hint: not "switched off".
+      // 4ze: Accept/Reject wait for the officer (pd1: so do Hand over and the first question) (records opened, a reason) and say so in a visible hint: not "switched off".
       disabled: [...document.querySelectorAll("button[disabled], button[aria-disabled='true'], input[disabled], select[disabled]")]
-        .filter((b) => !(b.closest("form.guess-decide") && document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent?.trim())).map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
+        .filter((b) => !(b.closest("form.guess-decide, .first-look, .hand-over") && document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent?.trim())).map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
       words: /off in the demo|not recorded on made-up|analyst workspace/i.test(document.body.innerText),
     }));
     if (off.disabled.length) errs.push(`disabled controls: ${off.disabled.join(" | ")}`);
@@ -146,6 +146,7 @@ for (const width of [1440, 390]) {
           drawing: y("section[aria-labelledby='rel-h'], section[aria-labelledby='gdraw-h']"),
           nudge: [...document.querySelectorAll(".next-step a")].some((a) => a.textContent === "Read the case brief first"),
           letterBtn: [...document.querySelectorAll(".next-step button")].some((b) => b.textContent === "Draft information request"),
+          parts: !!document.querySelector(".part-strip"),
           rows: document.querySelectorAll(".rel-table tbody tr").length,
           more: [...document.querySelectorAll(".rel-table-more button")].map((b) => b.textContent),
         };
@@ -153,7 +154,8 @@ for (const width of [1440, 390]) {
       info.order = o;
       if (o.brief != null && o.band != null && o.brief < o.band) errs.push("order: the brief is above 'Why this case'");
       if (o.brief != null && o.drawing != null && o.drawing < o.brief) errs.push("order: the drawing is above the case brief");
-      if (width < 1001 && o.brief != null && o.next != null && o.next < o.brief) errs.push("order (phone): Next step is above the case brief");
+      // pd1 §7: a case in Decide puts its first question and Next step before the brief on phones.
+      if (width < 1001 && !o.parts && o.brief != null && o.next != null && o.next < o.brief) errs.push("order (phone): Next step is above the case brief");
       if (o.letterBtn && o.brief != null && !o.nudge) errs.push("Next step: no 'Read the case brief first' before a brief exists");
       if (o.rows > 8) errs.push(`links table: ${o.rows} rows shown by default (cap 8)`);
       if (o.more.length && !/^Show all \d+ links$/.test(o.more[0] ?? "")) errs.push(`links table: odd button ${o.more[0]}`);
@@ -360,6 +362,11 @@ for (const width of [1440, 390]) {
     }
     // 4zi: test the explanations on two demo firms; each row lists records for and against, no score anywhere.
     if (name === "NV-T-047" || name === "NV-T-043") {
+      // pd1: a case in Prepare holds no explanations card; Decide's view (read-only while in Prepare) does.
+      if (await page.locator('#part-link-prepare[aria-current="step"]').count()) {
+        await page.click("#part-link-decide");
+        await page.waitForSelector("section[aria-labelledby='expl-h']", { timeout: 20000 }).catch(() => errs.push("explanations: no card in Decide's view"));
+      }
       await page.getByRole("button", { name: /Test (the explanations|them again)/ }).click();
       await page.waitForSelector("table.expl-table tbody tr.expl-row", { timeout: 120000 }).catch(() => errs.push("explanations: none shown"));
       info.explanations = await page.evaluate(() => [...document.querySelectorAll("table.expl-table .expl-title")].map((t) => t.textContent));

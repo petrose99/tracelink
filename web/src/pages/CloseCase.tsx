@@ -150,12 +150,14 @@ function DecisionsFold({ decisions, closed, after }: { decisions: SealDecision[]
 /** "Close the case" in Next step (4zv): an outcome, a one-line reason, and a note on any suggestion still open. One
  * action records it and seals the case file. "Information request sent" needs the letter marked sent (`letter`: the
  * case's letter, null when the case has none to send). */
-export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBrief }: {
+export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBrief, preset, seen, onCancel }: {
   firm: string; needsBrief: boolean; briefed: boolean; letter: LetterState | null; letterHere: boolean; toBrief: (e: React.MouseEvent) => void;
+  /** pd1 §11.4: "No risk to address" opens this form in place with its outcome picked and the reason focused. */
+  preset?: OutcomeKey; seen?: string[]; onCancel?: () => void;
 }) {
   const st = useCaseClosed();
-  const [open, setOpen] = useState(false);
-  const [outcome, setOutcome] = useState<OutcomeKey | null>(null);
+  const [open, setOpen] = useState(!!preset);
+  const [outcome, setOutcome] = useState<OutcomeKey | null>(preset ?? null);
   const [reason, setReason] = useState("");
   const [waiting, setWaiting] = useState<CaseGuess[] | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
@@ -163,7 +165,7 @@ export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBri
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  useEffect(() => { setOpen(false); setOutcome(null); setReason(""); setNotes({}); setAsking(false); setErr(null); }, [firm]);
+  useEffect(() => { setOpen(!!preset); setOutcome(preset ?? null); setReason(""); setNotes({}); setAsking(false); setErr(null); }, [firm, preset]);
   useEffect(() => {
     if (!open) return;
     let live = true;
@@ -174,7 +176,7 @@ export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBri
 
   if (!st || st.sealed || !st.copy) return null;
   const blockers: React.ReactNode[] = [];
-  if (needsBrief && !briefed) blockers.push(<a key="b" href={`#/case/${firm}`} onClick={toBrief}>Read the case brief first</a>);
+  if (needsBrief && !briefed && outcome !== "no-risk") blockers.push(<a key="b" href={`#/case/${firm}`} onClick={toBrief}>Read the case brief first</a>);
   const unnoted = (waiting ?? []).filter((g) => !(notes[g.guessId] ?? "").trim());
   if (unnoted.length) blockers.push(<span key="g">Decide {unnoted.length === 1 ? "the open suggestion" : `the ${unnoted.length} open suggestions`} in the suggestions card, or leave a note on {unnoted.length === 1 ? "it" : "each"} below</span>);
   if (!outcome) blockers.push(<span key="o">Pick how the case ended</span>);
@@ -186,7 +188,7 @@ export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBri
   const close = async () => {
     if (!outcome) return;
     setBusy(true); setErr(null);
-    const r = await closeCase(firm, { outcome, reason, notes }, !!letter);
+    const r = await closeCase(firm, { outcome, reason, notes, seen }, !!letter);
     setBusy(false); setAsking(false);
     if (!r.ok) setErr(r.message);
   };
@@ -199,8 +201,8 @@ export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBri
     );
   return (
     <form id="close-form" className="stack-sm close-form" aria-labelledby="close-h" onSubmit={(e) => { e.preventDefault(); if (ready) setAsking(true); }}>
-      <h3 id="close-h" className="h-small">Close the case</h3>
-      <fieldset className="close-outcomes">
+      <h3 id="close-h" className="h-small">{preset ? OUTCOMES[preset] : "Close the case"}</h3>
+      {preset ? null : <fieldset className="close-outcomes">
         <legend className="small"><strong>How did the case end?</strong></legend>
         {OUTCOME_KEYS.map((k) => (
           <label key={k} className="small close-outcome">
@@ -208,11 +210,12 @@ export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBri
             <span>{OUTCOMES[k]}{k === "request-sent" && !sent && <span className="muted">{letter ? " (once the letter is marked sent)" : " (no letter on this case)"}</span>}</span>
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
       <label className="small stack-sm" style={{ gap: 4 }}>
-        <strong>Reason, in one line</strong>
+        <strong>{preset === "no-risk" ? "Why is there no risk? (required)" : "Reason, in one line"}</strong>
         <input type="text" value={reason} maxLength={CLOSE_REASON_MAX} onChange={(e) => setReason(e.target.value)} disabled={asking}
-          placeholder="e.g. The firm sent the agreement behind the payments" />
+          autoFocus={!!preset}
+          placeholder={preset === "no-risk" ? "e.g. the 2025 return names the other firm as related" : "e.g. The firm sent the agreement behind the payments"} />
       </label>
       {letter && <p className="note-line">{sent ? "The information request is marked sent; the case file records it." : "The information request is not marked sent yet."}</p>}
       {waiting === null && <p className="small muted" role="status">Looking for open suggestions…</p>}
@@ -246,7 +249,7 @@ export function CloseCase({ firm, needsBrief, briefed, letter, letterHere, toBri
       ) : (
         <div className="row">
           <button type="submit" className="btn" disabled={!ready} aria-describedby={blockers.length ? "close-blockers" : undefined}>Close the case</button>
-          <button type="button" className="btn ghost" onClick={() => setOpen(false)}>Not now</button>
+          <button type="button" className="btn ghost" onClick={() => { setOpen(false); onCancel?.(); }}>{preset ? "Cancel" : "Not now"}</button>
         </div>
       )}
     </form>

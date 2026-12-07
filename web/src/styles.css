@@ -908,3 +908,25 @@ details .blind-notes { margin-top: 6px; }
 .check-again p { margin: 0; overflow-wrap: anywhere; }
 .verify-problems { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
 .see-fail summary { cursor: pointer; }
+
+/* pd1: one case, two parts (two-part-case-ux.md §2, §7). The part the case is in carries the navigation's signal wash. */
+.part-strip ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.part-link { display: grid; gap: 2px; padding: 10px 14px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); text-decoration: none; }
+.part-link:hover { color: var(--ink); border-color: var(--signal-line); }
+.part-link[aria-current="step"] { background: var(--signal-wash); box-shadow: inset 0 0 0 1px var(--signal-line); border-color: var(--signal-line); }
+.part-link[aria-current="step"] .part-name { color: var(--signal-deep); }
+.part-link.viewing:not([aria-current="step"]) { border-color: var(--muted); border-style: dashed; }
+.part-name { font-weight: 600; font-size: 15px; }
+.part-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font-size: 12px; margin-right: 4px; }
+.part-line { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.part-viewing { margin: 0; }
+.first-look { border-color: var(--signal-line); }
+.first-look-done { margin: 0; padding: 10px 14px; }
+.hand-over { border-color: var(--signal-line); }
+.rec-open { background: none; border: 0; padding: 0; font: inherit; color: var(--signal); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; cursor: pointer; text-align: left; min-height: 24px; }
+.rec-open:hover { color: var(--signal-deep); }
+.rec-detail { display: block; margin-top: 4px; color: var(--ink-2); overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .part-strip ol { grid-template-columns: 1fr; }
+  .first-look-buttons .btn { width: 100%; min-height: 44px; }
+}

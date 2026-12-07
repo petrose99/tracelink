@@ -12,6 +12,8 @@ export const OUTCOME_KEYS = Object.keys(OUTCOMES) as OutcomeKey[];
 export const CLOSE_REASON_MAX = 240;
 
 export interface CloseBody { outcome: string; reason: string; notes?: Record<string, string>; officer?: string;
+  /** Step pd1: the records of the case opened on the page ("No risk to address" needs one). */
+  seen?: string[];
   /** The static site only: the case's letter as kept in this browser (null: the case has no letter to send). The
    * server reads the letter from the case copy. */
   letter?: { state: string } | null }

@@ -289,6 +289,7 @@ class World:
         bad = self._firm(ref)
         if bad:
             return bad
+        self.copies.settled(ref)
         st = self.copies.part(ref)
         if st is None:
             return 200, {"ref": ref, "copy": "none", "part": None}
@@ -298,9 +299,20 @@ class World:
                                          "decidedBy", "decidedAt", "sentBackReason")}
                   for g in gs if g.get("status") in ("accepted", "rejected")]
         open_ = [g["guessId"] for g in gs if g.get("status") == "proposed"]
+        # The strip's "{n} left to judge" in Prepare: suggestions waiting, plus record-matching pairs not yet judged
+        # whose what-if adds or removes a finding (the same pairs that open a case in Prepare).
+        to_judge = None
+        if st.get("part") == "prepare" and not sealed:
+            try:
+                ms = self.copies.run(ref, lambda db: Guess.matches(db, None, ref)) or {}
+            except Exception:   # noqa: BLE001 - a copy without record linkage has no pairs
+                ms = {}
+            to_judge = len(open_) + sum(1 for m in ms.get("rows", []) if not m.get("guessId") and (
+                (m.get("whatIf") or {}).get("added") or (m.get("whatIf") or {}).get("gone")))
         closing = Review.closings(self.ledger.entries()).get(ref)
         moves = [e for e in self.ledger.entries() if e.get("case") == ref and e.get("decision") == "part"]
         return 200, {"ref": ref, "copy": "sealed" if sealed else "open", **st, "judged": judged, "open": open_,
+                     "toJudge": to_judge,
                      "moves": moves, "closed": {k: closing.get(k) for k in ("outcome", "outcomeLabel", "at", "officer")}
                      if closing else None, "officer": Review.DEFAULT_OFFICER,
                      "nothingToJudge": bool(st.get("route")) and st["route"]["part"] == "decide"

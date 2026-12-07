@@ -1,3 +1,4 @@
+import { usePart } from "../parts";
 import { useEffect, useState } from "react";
 import { CASE_CLOSED, caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
@@ -223,6 +224,7 @@ function Records({ refs, records, seen, onSeen, need }: { refs: string[]; record
   onSeen: (id: string) => void; need: boolean }) {
   const [shown, setShown] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const pc = usePart();
   const n = refs.filter((r) => seen.includes(r)).length;
   const count = !need ? "" : n === 0 ? (refs.length === 2 ? " · open both to accept" : ` · open all ${refs.length} to accept`)
     : n === refs.length ? (refs.length === 2 ? " · both opened" : " · all opened") : ` · ${n} of ${refs.length} opened`;
@@ -236,7 +238,7 @@ function Records({ refs, records, seen, onSeen, need }: { refs: string[]; record
           {refs.map((r) => (
             <li key={r}>
               <button type="button" className={`brief-ref sugg-ref${open === r ? " on" : ""}`} aria-expanded={open === r}
-                onClick={() => { setOpen(open === r ? null : r); onSeen(r); }}>
+                onClick={() => { setOpen(open === r ? null : r); onSeen(r); pc?.markSeen(r); }}>
                 <span>{recWords(records[r])}</span><span className="mono brief-ref-id">{r}</span>
               </button>
               {open === r && <RecordValues rec={records[r]} />}
@@ -440,7 +442,9 @@ function Matches({ firm, m, gs, records, queries, open, onData }: { firm: string
 
 /** Links the register may be missing: record matching's pairs and the agent's suggested links, each a question the
  * officer decides. Suggestions are never records; Tracelink, not the agent, works out what each would change. */
-export function GuessesCard({ firm }: { firm: string }) {
+export function GuessesCard({ firm, judging = true }: { firm: string;
+  /** pd1: false outside Prepare — the suggestions are shown read-only and the agent is not asked from here. */
+  judging?: boolean }) {
   const [d, setD] = useState<CaseGuesses | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -517,12 +521,13 @@ export function GuessesCard({ firm }: { firm: string }) {
           again. Every decision is added to the review ledger{d?.ledger?.file === "cases/ledger.jsonl" ? <> (<span className="mono">cases/ledger.jsonl</span>)</> : d?.ledger ? ` (${d.ledger.file})` : ""}; nothing in it is changed or removed.
         </p>
       </details>
-      {d?.matches && <Matches firm={firm} m={d.matches} gs={gs} records={records} queries={queries} open={d.copy === "open"} onData={keepRun} />}
+      {!judging && d?.copy === "open" && <p className="small muted">Links are judged in Prepare; here they are shown as they stand.</p>}
+      {d?.matches && <Matches firm={firm} m={d.matches} gs={gs} records={records} queries={queries} open={d.copy === "open" && judging} onData={keepRun} />}
 
       <div className="stack-sm sugg-agent">
         <h3 className="sugg-h3">Links the agent suggests</h3>
         {err && <AgentError message={err} busy={busy} onRetry={askAgent} />}
-        {d && d.copy !== "sealed" && (
+        {d && d.copy !== "sealed" && judging && (
           <div className="row">
             <button type="button" className="btn" onClick={askAgent} disabled={busy}>
               {agentGs.length || run ? "Ask the AI agent again" : "Ask the AI agent for missing links"}
@@ -534,7 +539,7 @@ export function GuessesCard({ firm }: { firm: string }) {
         {d && !busy && <p className="sugg-status" role="status">{status}{run && usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</p>}
         {agentGs.map((g) => (
           <Suggestion key={g.guessId} firm={firm} it={fromGuess(g)} line={d?.matches?.default ?? 0} records={records} queries={queries}
-            open={d?.copy === "open"} busy={busy} onData={keepRun} />
+            open={d?.copy === "open" && judging} busy={busy} onData={keepRun} />
         ))}
         {blocked.length > 0 && (
           <div role="note" className="small guess-blocked">

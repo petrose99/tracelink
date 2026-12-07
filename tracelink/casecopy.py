@@ -465,6 +465,7 @@ class Desk:
     def __init__(self, folder, read, hits, cli=None, amended=None, opened=None):
         self.folder, self.read, self.hits, self.cli = pathlib.Path(folder), read, hits, cli or (lambda: None)
         self.opened = opened     # opened(ref) once a new copy is made (the server gives it its part, step pd1)
+        self._settling = {}      # ref -> Event while a new copy is given its part: readers wait for it
         self.amended = amended or (lambda keys: [])
         self.lock = threading.Lock()
         self.desks = {}      # ref -> (pool, CaseCopy, lock)
@@ -510,13 +511,36 @@ class Desk:
         pool, cc, busy = self._desk(ref)
         with busy:
             if cc.exists() and cc.info() is not None:
-                return self.status(ref)
-            self._make(ref, pool, cc)
-            chk = pool.submit(cc.check, self.hits).result()
-            pool.submit(cc.note, check=chk).result()
+                made = False
+            else:
+                if self.opened:     # before the copy exists, so no reader can see the copy without its part
+                    self._settling[ref] = threading.Event()
+                try:
+                    self._make(ref, pool, cc)
+                    chk = pool.submit(cc.check, self.hits).result()
+                    pool.submit(cc.note, check=chk).result()
+                except BaseException:
+                    ev = self._settling.pop(ref, None)
+                    if ev:
+                        ev.set()
+                    raise
+                made = True
+        if not made:
+            self.settled(ref)
+            return self.status(ref)
         if self.opened:
-            self.opened(ref)
+            try:
+                self.opened(ref)
+            finally:
+                self._settling.pop(ref).set()
         return self.status(ref)
+
+    def settled(self, ref, timeout=120):
+        """Wait while a copy made by another request is still being given its part (a page asks for the copy and
+        its part at once; without this the second answer could say the case has no part)."""
+        ev = self._settling.get(ref)
+        if ev is not None:
+            ev.wait(timeout)
 
     def note(self, ref, **extra):
         """Add to an existing copy's note (e.g. the demo setup's `madeBy`), on the case's thread and under its lock."""
