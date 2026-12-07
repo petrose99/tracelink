@@ -14,8 +14,8 @@ exact records the officer saw and run the checks again:
 
 It checks, in order: the seal's own fingerprint (and the one you were given, with --expect); the Relate file's and
 the export's fingerprints; which version of the checks to run (checks/ here if its fingerprint matches, else the
-sealed commit from git); then it opens a copy of the Relate file with Relate and rebuilds the graph from the export
-in memory, runs the same nine checks on each and compares with the officer's result (checks/recheck.cypher,
+sealed commit from git); then it opens a copy of the Relate file with Relate, checks that the model Relate keeps in
+it (db.ontology, tracelink/ontology.py) is the sealed one, rebuilds the graph from the export in memory, runs the same nine checks on each and compares with the officer's result (checks/recheck.cypher,
 run on Relate); and that each decision in
 the seal is on the file's guess too. It prints "same result as the officer's" or exactly what differs. Nothing is
 written to the case file; exit code 0 = same, 1 = something differs.
@@ -35,6 +35,7 @@ from checks import findings as F
 from checks import run as checks
 from tracelink import casecopy as C
 from tracelink import letter as L
+from tracelink import ontology as MODEL
 
 ROOT = C.ROOT
 DEMO = ROOT / "examples" / "case-file"
@@ -217,6 +218,21 @@ def verify(seal_path, expect=None):
                     on_file = L.read(db)
                 finally:
                     db.close()
+                if "model" in seal:     # tm1: the model the file carries in Relate's db.ontology, as sealed
+                    try:
+                        doc = MODEL.stored(work)
+                        got = doc["version"] if doc else None
+                    except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as e:
+                        got = f"unreadable ({e})"
+                    want = seal["model"]
+                    line(got == want, "the model in the Relate file",
+                         (f"Tracelink model {got}, kept in the file by Relate (db.ontology), as sealed" if got
+                          else "no model in the file, as sealed") if got == want
+                         else f"the seal says {want or 'none'}, the Relate file holds {got or 'none'}")
+                    if want and want != MODEL.written()["version"]:
+                        lines.append(f"note: sealed under model {want}; this code's model is {MODEL.written()['version']}")
+                else:
+                    lines.append("note: this seal records no model (sealed before the model was kept in the file)")
                 for e in seal.get("decisions", []):
                     if e.get("decision") not in ("accept", "reject"):
                         continue     # the letter's steps are checked below, with the letter

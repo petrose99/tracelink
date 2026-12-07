@@ -58,9 +58,13 @@ def test_a_sealed_case_file_fits_the_shapes():
 
 
 def test_bad_rows_are_caught(tmp_path):
-    store = tmp_path / "bad.rl"
-    shutil.copy(ROOT / "data" / "demo.rl", store)
-    db = relate.connect(str(store))
+    # In memory, from the demo's plain export: data/demo.rl carries the model in Relate's db.ontology, which would
+    # refuse most of these rows itself (tests/test_ontology.py); here SHACL has to find them.
+    from tracelink import casecopy, dump
+    src = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)
+    db = relate.connect(":memory:")
+    casecopy.load(db, dump.dump(src))
+    src.close()
     # a firm with a status no register writes, and a return filed by a person instead of a firm
     db.execute("CREATE (:Taxpayer {id: 'NV-T-990', label: 'Odd Trading', regDate: date('2020-01-01'), "
                "sector: 'retail', status: 'bankrupt'})")

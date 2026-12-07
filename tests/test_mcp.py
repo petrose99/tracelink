@@ -37,7 +37,8 @@ def session(tmp_path_factory):
             {"jsonrpc": "2.0", "method": "notifications/initialized"},
             req(2, "tools/list"), tool(3, "worklist"), tool(4, "case", ref="NV-T-047+NV-T-048"),
             tool(5, "connection_path", a="NV-T-047", b="NV-T-048"),
-            tool(6, "cypher", query="CREATE (n:Taxpayer {id: 'X'}) RETURN n"),
+            tool(6, "cypher", query="CREATE (n:Taxpayer {id: 'X', label: 'X', regDate: date('2020-01-01'), "
+                                    "sector: 'food', status: 'active'}) RETURN n"),   # fits the model, so read-only refuses it
             tool(7, "verify_refs", ids=["PAY-00077", "company-register:NV-T-047:NV-P-047", "NOT-A-RECORD"]),
             req(8, "no/such"), "{not json", tool(9, "checks"), tool(10, "checks", check="R4"),
             tool(11, "case", ref="NV-T-999"), tool(12, "case"), tool(13, "nope"),

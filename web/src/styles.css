@@ -103,6 +103,7 @@ footer div { max-width: 1280px; margin: 0 auto; padding: 18px 24px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-2 > .stack-sm, .grid-3 > .stack-sm { align-content: start; }   /* side-by-side panels: text from the top, not spread to the tallest */
 
 /* Metric strip */
 .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; padding: 0; overflow: hidden; }

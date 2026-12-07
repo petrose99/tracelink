@@ -1,0 +1,1776 @@
+{
+ "schema": "https://neo4j.com/docs/ontology-graph-spec/1.1.0/schema.json",
+ "version": "1.dcad737a5e55",
+ "id": "tracelink",
+ "name": "Tracelink model",
+ "description": "Tracelink's own model: the records a revenue office's case files hold and the links between them. Generated from the code by python -m tracelink.model --write. The SHACL shapes in model/ are the full check; this document carries what Relate can enforce.",
+ "nodes": {
+  "Address": {
+   "label": "Address",
+   "description": "A street address as written in a register; several firms or people can share one.",
+   "properties": {
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "knownShared": {
+     "type": "STRING",
+     "description": "Why the address is known to be shared by many (an office park, an agent's office).",
+     "one_of": [
+      "agent_office",
+      "office_park"
+     ]
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The name as written in the source.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    }
+   }
+  },
+  "Amendment": {
+   "label": "Amendment",
+   "description": "A dated correction from a source system that replaces an earlier record with a new one.",
+   "properties": {
+    "change": {
+     "type": "STRING",
+     "description": "The changed values, as JSON text.",
+     "must_exist": true
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "kind": {
+     "type": "STRING",
+     "description": "The kind of correction.",
+     "must_exist": true,
+     "one_of": [
+      "amended-return",
+      "changed-account",
+      "corrected-director",
+      "reversed-invoice"
+     ]
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The type of the record or link it replaces.",
+     "must_exist": true,
+     "one_of": [
+      "BankAccount",
+      "DIRECTS",
+      "Invoice",
+      "VatReturn"
+     ]
+    },
+    "on": {
+     "type": "STRING",
+     "description": "The date the amendment took effect.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "record": {
+     "type": "STRING",
+     "description": "Whether the amendment replaces a record or a link.",
+     "must_exist": true,
+     "one_of": [
+      "link",
+      "node"
+     ]
+    },
+    "replacement": {
+     "type": "STRING",
+     "description": "The key of the new record or link.",
+     "must_exist": true
+    },
+    "source": {
+     "type": "STRING",
+     "description": "The source system the amendment came from.",
+     "must_exist": true,
+     "one_of": [
+      "bank-registry",
+      "company-register",
+      "e-invoice",
+      "tax-returns"
+     ]
+    },
+    "supersedes": {
+     "type": "STRING",
+     "description": "The key of the record or link it replaces.",
+     "must_exist": true
+    },
+    "what": {
+     "type": "STRING",
+     "description": "The change in one plain sentence.",
+     "must_exist": true
+    }
+   }
+  },
+  "BankAccount": {
+   "label": "BankAccount",
+   "description": "An account at a bank, local or abroad, as the bank's registry lists it.",
+   "properties": {
+    "accountKind": {
+     "type": "STRING",
+     "description": "The kind of account.",
+     "must_exist": true,
+     "one_of": [
+      "current"
+     ]
+    },
+    "bankBic": {
+     "type": "STRING",
+     "description": "The bank's identifier code.",
+     "must_exist": true
+    },
+    "country": {
+     "type": "STRING",
+     "description": "The country code.",
+     "must_exist": true,
+     "one_of": [
+      "XA",
+      "XB",
+      "XC",
+      "XN"
+     ]
+    },
+    "holderName": {
+     "type": "STRING",
+     "description": "The holder's name as the bank keeps it."
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    }
+   }
+  },
+  "CitReturn": {
+   "labels": {
+    "identifier": "CitReturn",
+    "implied": [
+     "Return"
+    ]
+   },
+   "description": "A corporate income tax return; it can disclose related parties."
+  },
+  "ClearingAgent": {
+   "label": "ClearingAgent",
+   "description": "A customs broker who lodges import entries for importers.",
+   "properties": {
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The name as written in the source.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    }
+   }
+  },
+  "Declaration": {
+   "label": "Declaration",
+   "description": "A customs import entry: goods, value and units, lodged for an importer by an agent.",
+   "properties": {
+    "customsValue": {
+     "type": "FLOAT",
+     "description": "The value declared to customs.",
+     "must_exist": true
+    },
+    "dateRegistered": {
+     "type": "DATE",
+     "description": "The date customs registered the entry.",
+     "must_exist": true
+    },
+    "hsCode": {
+     "type": "STRING",
+     "description": "The goods' tariff heading.",
+     "must_exist": true
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "importerName": {
+     "type": "STRING",
+     "description": "The importer's name as customs wrote it.",
+     "must_exist": true
+    },
+    "invoiceNumber": {
+     "type": "STRING",
+     "description": "The supplier's invoice number."
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "unitValue": {
+     "type": "FLOAT",
+     "description": "The declared value of one unit.",
+     "must_exist": true
+    },
+    "units": {
+     "type": "INTEGER",
+     "description": "The number of units imported.",
+     "must_exist": true
+    }
+   }
+  },
+  "Entity": {
+   "label": "Entity",
+   "description": "A reading of several register entries as one real party, made by record linkage. The entries stay as they are; an officer can overrule the reading.",
+   "properties": {
+    "cutoff": {
+     "type": "FLOAT",
+     "description": "The weight at or above which a pair counts as a match.",
+     "must_exist": true
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "kind": {
+     "type": "STRING",
+     "description": "The kind of register entry the entity reads: Person, Taxpayer or ForeignParty.",
+     "must_exist": true,
+     "one_of": [
+      "ForeignParty",
+      "Person",
+      "Taxpayer"
+     ]
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The name the entity goes by.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "recordIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the register entries the entity reads as one.",
+     "must_exist": true
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "size": {
+     "type": "INTEGER",
+     "description": "How many register entries the entity reads as one.",
+     "must_exist": true
+    }
+   }
+  },
+  "ForeignParty": {
+   "label": "ForeignParty",
+   "description": "A firm or person abroad that deals with a local firm: a supplier, an owner or a payee.",
+   "properties": {
+    "country": {
+     "type": "STRING",
+     "description": "The country code.",
+     "must_exist": true,
+     "one_of": [
+      "XA",
+      "XB",
+      "XC"
+     ]
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The name as written in the source.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    }
+   }
+  },
+  "GraphMeta": {
+   "label": "GraphMeta",
+   "description": "Facts about the store itself: that it is made up, the window it covers, its money floor.",
+   "properties": {
+    "country": {
+     "type": "STRING",
+     "description": "The made-up country the world is in.",
+     "must_exist": true
+    },
+    "currency": {
+     "type": "STRING",
+     "description": "The currency code.",
+     "must_exist": true,
+     "one_of": [
+      "XTS"
+     ]
+    },
+    "firms": {
+     "type": "INTEGER",
+     "description": "The number of firms the world was built with.",
+     "must_exist": true
+    },
+    "floor": {
+     "type": "INTEGER",
+     "description": "The money floor below which the checks do not look.",
+     "must_exist": true
+    },
+    "registers": {
+     "type": "BOOLEAN",
+     "description": "Whether the world has the register mess (spelling slips, reregistered firms).",
+     "must_exist": true
+    },
+    "seed": {
+     "type": "INTEGER",
+     "description": "The seed the made-up world was built from.",
+     "must_exist": true
+    },
+    "synthetic": {
+     "type": "BOOLEAN",
+     "description": "True: every record in the store is made up.",
+     "must_exist": true
+    },
+    "windowFrom": {
+     "type": "DATE",
+     "description": "The first day the store covers.",
+     "must_exist": true
+    },
+    "windowTo": {
+     "type": "DATE",
+     "description": "The last day the store covers.",
+     "must_exist": true
+    }
+   }
+  },
+  "Invoice": {
+   "label": "Invoice",
+   "description": "A tax invoice a supplier abroad issued to a local firm.",
+   "properties": {
+    "amount": {
+     "type": "FLOAT",
+     "description": "The amount in the store's currency.",
+     "must_exist": true
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "invoiceNumber": {
+     "type": "STRING",
+     "description": "The supplier's invoice number.",
+     "must_exist": true
+    },
+    "issueDate": {
+     "type": "DATE",
+     "description": "The date the invoice was issued.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    }
+   }
+  },
+  "LedgerEntry": {
+   "label": "LedgerEntry",
+   "description": "The office's account for one firm, tax and period: what was assessed and what was paid.",
+   "properties": {
+    "assessed": {
+     "type": "FLOAT",
+     "description": "The tax assessed for the period.",
+     "must_exist": true
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "paid": {
+     "type": "FLOAT",
+     "description": "The tax paid for the period.",
+     "must_exist": true
+    },
+    "period": {
+     "type": "INTEGER",
+     "description": "The tax period as year and month (202501) or year (2025).",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "tax": {
+     "type": "STRING",
+     "description": "The tax: VAT, CIT or WHT.",
+     "must_exist": true,
+     "one_of": [
+      "CIT",
+      "VAT"
+     ]
+    }
+   }
+  },
+  "LinkageRun": {
+   "label": "LinkageRun",
+   "description": "One record-linkage run: its frozen settings, cutoff and counts.",
+   "properties": {
+    "abroadRecords": {
+     "type": "INTEGER",
+     "description": "The number of entries abroad compared.",
+     "must_exist": true
+    },
+    "cutoff": {
+     "type": "FLOAT",
+     "description": "The weight at or above which a pair counts as a match.",
+     "must_exist": true
+    },
+    "entities": {
+     "type": "INTEGER",
+     "description": "The number of entities made.",
+     "must_exist": true
+    },
+    "entitiesOfMany": {
+     "type": "INTEGER",
+     "description": "The number of entities that read more than one entry as one.",
+     "must_exist": true
+    },
+    "floor": {
+     "type": "FLOAT",
+     "description": "The weight below which a pair is not stored.",
+     "must_exist": true
+    },
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "Splink 5 (EM, no labels)"
+     ]
+    },
+    "pairs": {
+     "type": "INTEGER",
+     "description": "The number of scored pairs.",
+     "must_exist": true
+    },
+    "personRecords": {
+     "type": "INTEGER",
+     "description": "The number of person entries compared.",
+     "must_exist": true
+    },
+    "seed": {
+     "type": "INTEGER",
+     "description": "The seed the made-up world was built from.",
+     "must_exist": true
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "taxpayerRecords": {
+     "type": "INTEGER",
+     "description": "The number of firm entries compared.",
+     "must_exist": true
+    }
+   }
+  },
+  "Payment": {
+   "label": "Payment",
+   "description": "One bank transfer from one account to another on a value date.",
+   "properties": {
+    "amount": {
+     "type": "FLOAT",
+     "description": "The amount in the store's currency.",
+     "must_exist": true
+    },
+    "currency": {
+     "type": "STRING",
+     "description": "The currency code.",
+     "must_exist": true,
+     "one_of": [
+      "XTS"
+     ]
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "remittanceInfo": {
+     "type": "STRING",
+     "description": "The free text the payer wrote on the payment.",
+     "must_exist": true
+    },
+    "valueDate": {
+     "type": "DATE",
+     "description": "The date the money moved.",
+     "must_exist": true
+    }
+   }
+  },
+  "Person": {
+   "label": "Person",
+   "description": "A natural person as one register wrote them down: a director, an owner or a payee.",
+   "properties": {
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The name as written in the source.",
+     "must_exist": true
+    },
+    "nameKeys": {
+     "type": "LIST<STRING>",
+     "description": "Keys that let two names one slip of the pen apart find each other.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    }
+   }
+  },
+  "Return": {
+   "label": "Return",
+   "description": "A tax return a firm filed for one tax and one period.",
+   "properties": {
+    "filedAt": {
+     "type": "DATE",
+     "description": "The date the return was filed.",
+     "must_exist": true
+    },
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "kind": {
+     "type": "STRING",
+     "description": "The kind of return: VatReturn, CitReturn or WhtReturn.",
+     "must_exist": true,
+     "one_of": [
+      "CitReturn",
+      "VatReturn",
+      "WhtReturn"
+     ]
+    },
+    "period": {
+     "type": "INTEGER",
+     "description": "The tax period as year and month (202501) or year (2025).",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "tax": {
+     "type": "STRING",
+     "description": "The tax: VAT, CIT or WHT.",
+     "must_exist": true,
+     "one_of": [
+      "CIT",
+      "VAT",
+      "WHT"
+     ]
+    }
+   }
+  },
+  "Taxpayer": {
+   "label": "Taxpayer",
+   "description": "A firm registered with the revenue office, known by its tax number.",
+   "properties": {
+    "id": {
+     "type": "STRING",
+     "description": "The record's key in its source system.",
+     "key": true
+    },
+    "label": {
+     "type": "STRING",
+     "description": "The name as written in the source.",
+     "must_exist": true
+    },
+    "pulledAt": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: when it was read, in UTC."
+    },
+    "pulledFrom": {
+     "type": "STRING",
+     "description": "Set in a case copy on a record pulled in from outside the case: the store it came from."
+    },
+    "pulledSha256": {
+     "type": "STRING",
+     "description": "Set in a case copy on a pulled record: the fingerprint of its values as read."
+    },
+    "regDate": {
+     "type": "DATE",
+     "description": "The date the firm registered.",
+     "must_exist": true
+    },
+    "sector": {
+     "type": "STRING",
+     "description": "The firm's line of business.",
+     "must_exist": true,
+     "one_of": [
+      "agriculture",
+      "construction",
+      "food",
+      "health",
+      "manufacturing",
+      "mining",
+      "retail",
+      "transport"
+     ]
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "active",
+      "dormant"
+     ]
+    }
+   }
+  },
+  "VatReturn": {
+   "labels": {
+    "identifier": "VatReturn",
+    "implied": [
+     "Return"
+    ]
+   },
+   "description": "A value-added tax return."
+  },
+  "WhtReturn": {
+   "labels": {
+    "identifier": "WhtReturn",
+    "implied": [
+     "Return"
+    ]
+   },
+   "description": "A withholding tax return; it reports the payees tax was withheld from."
+  }
+ },
+ "relationships": {
+  "BILLED_TO": {
+   "type": "BILLED_TO",
+   "from": {
+    "node": "Invoice"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "The invoice was issued to this firm.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "CHARGED_TO": {
+   "type": "CHARGED_TO",
+   "from": {
+    "node": "LedgerEntry"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "This ledger entry is the firm's account for one tax and period.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "DECLARED_BY": {
+   "type": "DECLARED_BY",
+   "from": {
+    "node": "Declaration"
+   },
+   "to": {
+    "node": "ClearingAgent"
+   },
+   "description": "This agent lodged the customs entry.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "DIRECTS": {
+   "type": "DIRECTS",
+   "from": {
+    "node": "Person"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "The company register lists this person as a director of the firm, from a date.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    },
+    "validFrom": {
+     "type": "DATE",
+     "description": "The date the link starts to hold.",
+     "must_exist": true
+    }
+   }
+  },
+  "DISCLOSES_RELATED_Return_ForeignParty": {
+   "type": "DISCLOSES_RELATED",
+   "from": {
+    "node": "Return"
+   },
+   "to": {
+    "node": "ForeignParty"
+   },
+   "description": "The return names this party as related to the firm that filed it.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "DISCLOSES_RELATED_Return_Taxpayer": {
+   "type": "DISCLOSES_RELATED",
+   "from": {
+    "node": "Return"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "The return names this party as related to the firm that filed it.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "FILED": {
+   "type": "FILED",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "Return"
+   },
+   "description": "The firm filed this return.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "HOLDS_ForeignParty_BankAccount": {
+   "type": "HOLDS",
+   "from": {
+    "node": "ForeignParty"
+   },
+   "to": {
+    "node": "BankAccount"
+   },
+   "description": "The party holds this bank account, by the bank's registry.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "HOLDS_Taxpayer_BankAccount": {
+   "type": "HOLDS",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "BankAccount"
+   },
+   "description": "The party holds this bank account, by the bank's registry.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "IMPORTED_BY": {
+   "type": "IMPORTED_BY",
+   "from": {
+    "node": "Declaration"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "The firm is the importer on this customs entry.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "LIVES_AT": {
+   "type": "LIVES_AT",
+   "from": {
+    "node": "Person"
+   },
+   "to": {
+    "node": "Address"
+   },
+   "description": "The register gives this address for the person.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "LOCATED_AT": {
+   "type": "LOCATED_AT",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "Address"
+   },
+   "description": "The register gives this address for the firm.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "MAY_BE_SAME_BankAccount_ForeignParty": {
+   "type": "MAY_BE_SAME",
+   "from": {
+    "node": "BankAccount"
+   },
+   "to": {
+    "node": "ForeignParty"
+   },
+   "description": "Record linkage suggests the two entries are the same party, with its weight and how each field scored. A suggestion, not a decision.",
+   "properties": {
+    "aWritten": {
+     "type": "STRING",
+     "description": "The first entry's name as written.",
+     "must_exist": true
+    },
+    "aboveCutoff": {
+     "type": "BOOLEAN",
+     "description": "Whether the weight reaches the run's cutoff.",
+     "must_exist": true
+    },
+    "bWritten": {
+     "type": "STRING",
+     "description": "The second entry's name as written.",
+     "must_exist": true
+    },
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "fieldWeights": {
+     "type": "LIST<FLOAT>",
+     "description": "What each field added to or took from the weight, in the same order.",
+     "must_exist": true
+    },
+    "fields": {
+     "type": "LIST<STRING>",
+     "description": "The fields compared, in order.",
+     "must_exist": true
+    },
+    "levels": {
+     "type": "LIST<STRING>",
+     "description": "How closely each field agreed, in the same order.",
+     "must_exist": true
+    },
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "record linkage"
+     ]
+    },
+    "prior": {
+     "type": "FLOAT",
+     "description": "The chance two entries match before any field is compared.",
+     "must_exist": true
+    },
+    "probability": {
+     "type": "FLOAT",
+     "description": "The chance the pair is a match, from the weight and the prior.",
+     "must_exist": true
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "suggested"
+     ]
+    },
+    "weight": {
+     "type": "FLOAT",
+     "description": "The match weight: how much more likely the pair is a match than not.",
+     "must_exist": true
+    }
+   }
+  },
+  "MAY_BE_SAME_Person_Person": {
+   "type": "MAY_BE_SAME",
+   "from": {
+    "node": "Person"
+   },
+   "to": {
+    "node": "Person"
+   },
+   "description": "Record linkage suggests the two entries are the same party, with its weight and how each field scored. A suggestion, not a decision.",
+   "properties": {
+    "aWritten": {
+     "type": "STRING",
+     "description": "The first entry's name as written.",
+     "must_exist": true
+    },
+    "aboveCutoff": {
+     "type": "BOOLEAN",
+     "description": "Whether the weight reaches the run's cutoff.",
+     "must_exist": true
+    },
+    "bWritten": {
+     "type": "STRING",
+     "description": "The second entry's name as written.",
+     "must_exist": true
+    },
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "fieldWeights": {
+     "type": "LIST<FLOAT>",
+     "description": "What each field added to or took from the weight, in the same order.",
+     "must_exist": true
+    },
+    "fields": {
+     "type": "LIST<STRING>",
+     "description": "The fields compared, in order.",
+     "must_exist": true
+    },
+    "levels": {
+     "type": "LIST<STRING>",
+     "description": "How closely each field agreed, in the same order.",
+     "must_exist": true
+    },
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "record linkage"
+     ]
+    },
+    "prior": {
+     "type": "FLOAT",
+     "description": "The chance two entries match before any field is compared.",
+     "must_exist": true
+    },
+    "probability": {
+     "type": "FLOAT",
+     "description": "The chance the pair is a match, from the weight and the prior.",
+     "must_exist": true
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "suggested"
+     ]
+    },
+    "weight": {
+     "type": "FLOAT",
+     "description": "The match weight: how much more likely the pair is a match than not.",
+     "must_exist": true
+    }
+   }
+  },
+  "OWNS": {
+   "type": "OWNS",
+   "from": {
+    "node": "ForeignParty"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "The party owns a share of the firm, from a date.",
+   "properties": {
+    "sharePct": {
+     "type": "INTEGER",
+     "description": "The share owned, in per cent.",
+     "must_exist": true
+    },
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    },
+    "validFrom": {
+     "type": "DATE",
+     "description": "The date the link starts to hold.",
+     "must_exist": true
+    }
+   }
+  },
+  "PAID_FROM": {
+   "type": "PAID_FROM",
+   "from": {
+    "node": "Payment"
+   },
+   "to": {
+    "node": "BankAccount"
+   },
+   "description": "The payment left this account.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "PAID_TO": {
+   "type": "PAID_TO",
+   "from": {
+    "node": "Payment"
+   },
+   "to": {
+    "node": "BankAccount"
+   },
+   "description": "The payment reached this account.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "REPORTS_PAYEE": {
+   "type": "REPORTS_PAYEE",
+   "from": {
+    "node": "Return"
+   },
+   "to": {
+    "node": "ForeignParty"
+   },
+   "description": "The withholding return reports tax withheld on a payment to this payee.",
+   "properties": {
+    "amount": {
+     "type": "FLOAT",
+     "description": "The amount paid to the payee.",
+     "must_exist": true
+    },
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "RESOLVES_Entity_BankAccount": {
+   "type": "RESOLVES",
+   "from": {
+    "node": "Entity"
+   },
+   "to": {
+    "node": "BankAccount"
+   },
+   "description": "The entity is a reading of this register entry.",
+   "properties": {
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "record linkage"
+     ]
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "resolved"
+     ]
+    },
+    "weight": {
+     "type": "FLOAT",
+     "description": "The match weight: how much more likely the pair is a match than not."
+    }
+   }
+  },
+  "RESOLVES_Entity_ForeignParty": {
+   "type": "RESOLVES",
+   "from": {
+    "node": "Entity"
+   },
+   "to": {
+    "node": "ForeignParty"
+   },
+   "description": "The entity is a reading of this register entry.",
+   "properties": {
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "record linkage"
+     ]
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "resolved"
+     ]
+    },
+    "weight": {
+     "type": "FLOAT",
+     "description": "The match weight: how much more likely the pair is a match than not."
+    }
+   }
+  },
+  "RESOLVES_Entity_Person": {
+   "type": "RESOLVES",
+   "from": {
+    "node": "Entity"
+   },
+   "to": {
+    "node": "Person"
+   },
+   "description": "The entity is a reading of this register entry.",
+   "properties": {
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "record linkage"
+     ]
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "resolved"
+     ]
+    },
+    "weight": {
+     "type": "FLOAT",
+     "description": "The match weight: how much more likely the pair is a match than not."
+    }
+   }
+  },
+  "RESOLVES_Entity_Taxpayer": {
+   "type": "RESOLVES",
+   "from": {
+    "node": "Entity"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "The entity is a reading of this register entry.",
+   "properties": {
+    "method": {
+     "type": "STRING",
+     "description": "How the link or reading was made.",
+     "must_exist": true,
+     "one_of": [
+      "record linkage"
+     ]
+    },
+    "settings": {
+     "type": "STRING",
+     "description": "The linkage settings, frozen as text.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "resolved"
+     ]
+    },
+    "weight": {
+     "type": "FLOAT",
+     "description": "The match weight: how much more likely the pair is a match than not."
+    }
+   }
+  },
+  "SAME_NAME": {
+   "type": "SAME_NAME",
+   "from": {
+    "node": "Person"
+   },
+   "to": {
+    "node": "Person"
+   },
+   "description": "Worked out: two register entries for people whose names are one slip of the pen apart.",
+   "properties": {
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "derived"
+     ]
+    }
+   }
+  },
+  "SHARES_ACCOUNT": {
+   "type": "SHARES_ACCOUNT",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "Worked out: the two firms hold the same bank account.",
+   "properties": {
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "derived"
+     ]
+    },
+    "via": {
+     "type": "STRING",
+     "description": "The key of the record the two firms share.",
+     "must_exist": true
+    }
+   }
+  },
+  "SHARES_ADDRESS": {
+   "type": "SHARES_ADDRESS",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "Worked out: the two firms give the same address.",
+   "properties": {
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "knownShared": {
+     "type": "STRING",
+     "description": "Why the shared address is known to be shared by many.",
+     "one_of": [
+      "agent_office",
+      "office_park"
+     ]
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "derived"
+     ]
+    },
+    "via": {
+     "type": "STRING",
+     "description": "The key of the record the two firms share.",
+     "must_exist": true
+    }
+   }
+  },
+  "SHARES_AGENT": {
+   "type": "SHARES_AGENT",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "Worked out: the same agent lodged customs entries for both firms.",
+   "properties": {
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "derived"
+     ]
+    },
+    "via": {
+     "type": "STRING",
+     "description": "The key of the record the two firms share.",
+     "must_exist": true
+    }
+   }
+  },
+  "SHARES_DIRECTOR": {
+   "type": "SHARES_DIRECTOR",
+   "from": {
+    "node": "Taxpayer"
+   },
+   "to": {
+    "node": "Taxpayer"
+   },
+   "description": "Worked out: the two firms have a director in common.",
+   "properties": {
+    "evidenceIds": {
+     "type": "LIST<STRING>",
+     "description": "The keys of the records the link rests on.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "derived"
+     ]
+    },
+    "via": {
+     "type": "STRING",
+     "description": "The key of the record the two firms share.",
+     "must_exist": true
+    }
+   }
+  },
+  "SUPERSEDES_Amendment_BankAccount": {
+   "type": "SUPERSEDES",
+   "from": {
+    "node": "Amendment"
+   },
+   "to": {
+    "node": "BankAccount"
+   },
+   "description": "The amendment replaces this record.",
+   "properties": {
+    "on": {
+     "type": "STRING",
+     "description": "The date the amendment took effect.",
+     "must_exist": true
+    }
+   }
+  },
+  "SUPERSEDES_Amendment_Invoice": {
+   "type": "SUPERSEDES",
+   "from": {
+    "node": "Amendment"
+   },
+   "to": {
+    "node": "Invoice"
+   },
+   "description": "The amendment replaces this record.",
+   "properties": {
+    "on": {
+     "type": "STRING",
+     "description": "The date the amendment took effect.",
+     "must_exist": true
+    }
+   }
+  },
+  "SUPERSEDES_Amendment_Return": {
+   "type": "SUPERSEDES",
+   "from": {
+    "node": "Amendment"
+   },
+   "to": {
+    "node": "Return"
+   },
+   "description": "The amendment replaces this record.",
+   "properties": {
+    "on": {
+     "type": "STRING",
+     "description": "The date the amendment took effect.",
+     "must_exist": true
+    }
+   }
+  },
+  "SUPPLIED_BY_Declaration_ForeignParty": {
+   "type": "SUPPLIED_BY",
+   "from": {
+    "node": "Declaration"
+   },
+   "to": {
+    "node": "ForeignParty"
+   },
+   "description": "The party abroad supplied the goods on this entry or invoice.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  },
+  "SUPPLIED_BY_Invoice_ForeignParty": {
+   "type": "SUPPLIED_BY",
+   "from": {
+    "node": "Invoice"
+   },
+   "to": {
+    "node": "ForeignParty"
+   },
+   "description": "The party abroad supplied the goods on this entry or invoice.",
+   "properties": {
+    "sourcePk": {
+     "type": "STRING",
+     "description": "The key of the source row the link was read from.",
+     "must_exist": true
+    },
+    "status": {
+     "type": "STRING",
+     "description": "Where the link comes from: observed in a source, derived by a rule, suggested or resolved by record linkage.",
+     "must_exist": true,
+     "one_of": [
+      "observed"
+     ]
+    }
+   }
+  }
+ }
+}

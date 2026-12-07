@@ -66,6 +66,7 @@ from tracelink import dump as D
 from tracelink import office as O
 from tracelink import letter as L
 from tracelink import pull as P
+from tracelink import ontology as MODEL
 from agent import trace as T
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -331,7 +332,7 @@ class CaseCopy:
         self.db = relate.connect(str(self.path))
         load(self.db, script)
         self.db.flush()
-        info = {**info, "writeMs": round((time.perf_counter() - t1) * 1000)}
+        info = {**info, **self.store_model(), "writeMs": round((time.perf_counter() - t1) * 1000)}
         self.info_path.write_text(json.dumps(info, indent=1))
         return info
 
@@ -355,14 +356,28 @@ class CaseCopy:
                               "RETURN count(n) AS n")[0]["n"]
             m = O.totals(self.db)["relationships"]
             finish_pull(self.db, plan_)
+            model = self.store_model()
         except Exception as e:          # the pulled file is not usable: drop it, and the Bolt copy is made instead
             self.close()
             self.path.unlink(missing_ok=True)
             raise RuntimeError(f"relate pull failed: the pulled file could not be finished ({e})") from None
-        info = {**plan_["info"], "records": n, "links": m, "pulled": said.splitlines()[-1] if said else "",
+        info = {**plan_["info"], **model, "records": n, "links": m, "pulled": said.splitlines()[-1] if said else "",
                 "writeMs": round((time.perf_counter() - t1) * 1000)}
         self.info_path.write_text(json.dumps(info, indent=1))
         return info
+
+    def store_model(self):
+        """Store Tracelink's model in the file with Relate's db.ontology and apply it (tracelink/ontology.py), so Relate
+        refuses a later write that breaks a type. On this thread: the connection is closed around it and reopened.
+        Returns what the info file keeps: the model version, or why the file's records did not fit."""
+        self.close()
+        try:
+            row = MODEL.apply(self.path)
+            out = {"model": MODEL.written()["version"], "modelRules": row.get("constraintsCreated")}
+        except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as e:
+            out = {"model": None, "modelProblem": str(e)[:400]}
+        self.db = relate.connect(str(self.path))
+        return out
 
     def note(self, **extra):
         """Add to the copy's info file (e.g. the checks' result)."""
@@ -402,12 +417,17 @@ class CaseCopy:
         script = D.dump(db)
         n = O.totals(db)
         self.close()
+        try:        # the model the file carries (Relate's db.ontology), read back from the file itself
+            doc = MODEL.stored(self.path)
+        except (RuntimeError, OSError, subprocess.SubprocessError, ValueError):
+            doc = None
         text = json.dumps(script, separators=(",", ":"), sort_keys=True)
         self.export.write_text(text)
         seal = {"case": self.ref, "file": self.path.name, "sha256": sha256(self.path),
                 "export": self.export.name, "exportSha256": hashlib.sha256(text.encode()).hexdigest(),
                 "nodes": n["nodes"], "relationships": n["relationships"],
                 "checks": checks_version(), "relate": relate.__version__,
+                "model": doc["version"] if doc else None,
                 "result": [{k: h[k] for k in ("check", "title", "members", "value", "why", "refs")} for h in result],
                 "decisions": [e for e in decisions if e.get("case") == self.ref and e.get("decision") != "close"],
                 **({"outcome": outcome} if outcome else {}),

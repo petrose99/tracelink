@@ -109,6 +109,11 @@ export function AboutPage() {
               The casework reads a single Relate store, <span className="mono">data/demo.rl</span>. The server opens it read-only, so nothing
               in the app can change the evidence. You can open the same file with the <span className="mono">relate</span> command line or from Python.
             </p>
+            <p className="small">
+              The file also holds Tracelink's model, stored with Relate's ontology feature. Relate then refuses a record without its key, a
+              value of the wrong type or a link with the wrong ends, and every case file gets the same rules. Relate in the browser cannot
+              load the model, so this demo leaves those rules to the case files of the installed app.
+            </p>
           </div>
           <div className="panel stack-sm">
             <h3>Nine checks in Cypher</h3>

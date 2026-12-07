@@ -582,14 +582,20 @@ value type and code value the code wrote, and writes `model/tracelink.ttl` (OWL)
 (SHACL) and [docs/MODEL.md](docs/MODEL.md), which lists them in plain words. The files are never edited by hand,
 and a test fails when the code writes or names a type they lack.
 
+The same model goes into `data/demo.rl` and every case file as Relate's own ontology document, so Relate itself
+refuses a write that breaks a type, and the seal records the model version
+([what Relate enforces](docs/MODEL.md#what-relate-enforces)).
+
 ```bash
 python -m tracelink.model --validate examples/case-file/NV-T-047/NV-T-047.rl   # check a case file against it
+python -m tracelink.ontology --get examples/case-file/NV-T-047/NV-T-047.rl     # the model version Relate keeps in it
 ```
 
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
 - A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint.
+- Relate's ontology feature (`db.ontology.set` and `apply`): the model is stored in `data/demo.rl` and each case file, and Relate refuses writes that break it.
 - A closed case anyone can check again: `python -m tracelink.verify_case` reruns the same checks on the sealed file.
 - Sealed cases that re-check themselves: one Cypher over the office store (`review/amended.cypher`) finds the amendments touching any sealed case; each touched case reruns its checks on an in-memory copy with the change applied.
 - Throwaway in-memory Relate graphs (`:memory:`, and `new RelateDb()` in the browser) to test what an agent's guess would change.

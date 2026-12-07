@@ -117,8 +117,10 @@ def test_office_changes_since_the_copy_are_seen_and_pulled_in(tmp_path):
     assert desk.changes(ref)["count"] == 0
     with lock:
         office.execute("MATCH (t:Taxpayer {id: $ref}) SET t.label = t.label + ' (renamed)'", {"ref": ref})
-        office.execute("MATCH (t:Taxpayer {id: $ref}) CREATE (t)-[:HOLDS {sourcePk: 'bank:new'}]->"
-                       "(:BankAccount {id: 'ACC-NEW-1', bank: 'Test Bank'})", {"ref": ref})
+        # A record that fits the model: data/demo.rl carries it in Relate's db.ontology, which refuses one that doesn't.
+        office.execute("MATCH (t:Taxpayer {id: $ref}) CREATE (t)-[:HOLDS {sourcePk: 'bank:new', status: 'observed'}]->"
+                       "(:BankAccount {id: 'ACC-NEW-1', accountKind: 'current', bankBic: 'TESTXA00', country: 'XA'})",
+                       {"ref": ref})
         office.flush()
     ch = desk.changes(ref)
     assert ch["new"] == ["ACC-NEW-1"] and ref in ch["changed"] and ch["count"] == len(ch["new"]) + len(ch["changed"])

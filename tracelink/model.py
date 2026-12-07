@@ -546,6 +546,27 @@ def render_doc(m):
         for f in owner["fields"] or []:
             if f["values"]:
                 out.append(f"| {owner['name']}.{f['name']} | {', '.join(f['values'])} |")
+    from tracelink import ontology
+    strict, loose = ontology.enforced(ontology.document(m))
+    out += ["", "## What Relate enforces", "",
+            "`model/tracelink.relate.json` is the same model as Relate's own ontology document (Ontology Graph Spec "
+            "1.1.0). `data/demo.rl` and every case file store it with `db.ontology.set` and `db.ontology.apply` "
+            "(`python -m tracelink.ontology --apply FILE`), and the case seal records its version. Relate then refuses, "
+            "in that file:", "",
+            "- a record without its key (`id`), or a second record with the same key;",
+            "- a record missing a required field (bold above), or a field holding the wrong type of value;",
+            "- a CIT, VAT or WHT return without the Return label;",
+            "- a link whose ends are the wrong types, for the link types that join one pair: " + ", ".join(strict) + ".",
+            "",
+            "Relate keeps the rest for reading only: the definitions, the code lists, and the link types that join "
+            "several pairs (" + ", ".join(loose) + "), which keep their names. Fields and types the model does not "
+            "name are still accepted, so the app's case work can be written. The SHACL shapes check all of it "
+            "(`python -m tracelink.model --validate FILE`).", "",
+            "The ontology procedures are a Relate preview. Only `tracelink/ontology.py` turns the preview on, in its "
+            "own process; the server, the MCP server and the agent open stores without it, so no client can change "
+            "the model, and the rules still hold in the file. Relate in the browser cannot load the model, so the "
+            "no-install demo leaves the rules to the case files of the installed app. A file holding the model needs "
+            "Relate 1.5 or later to open."]
     out += ["", "## Case work", "",
             "What the app and the agent write while a case is worked. These types are named in the model but have "
             "no shapes: the code that writes them checks them (the seal and `verify_case`).", "",
@@ -555,7 +576,8 @@ def render_doc(m):
 
 
 def render(m):
-    return {TTL: render_ttl(m), SHAPES: render_shapes(m), DOC: render_doc(m)}
+    from tracelink import ontology
+    return {TTL: render_ttl(m), SHAPES: render_shapes(m), DOC: render_doc(m), ontology.DOC: ontology.render(m)}
 
 
 def write(m=None):

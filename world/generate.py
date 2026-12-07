@@ -878,6 +878,9 @@ def main(argv=None):
                     help="with --registers: score every register entry with Splink (world/linkage.py; pip install -r requirements-build.txt)")
     ap.add_argument("--out", default="data/demo.rl")
     ap.add_argument("--planted", default=None, help="where to write planted.json (default: next to --out)")
+    ap.add_argument("--no-model", action="store_true",
+                    help="do not store Tracelink's model in the file (by default Relate's db.ontology carries it, "
+                         "tracelink/ontology.py)")
     a = ap.parse_args(argv)
     w = build(a.seed, a.firms, registers=a.registers or a.linkage, linkage=a.linkage)
     tm = {}
@@ -890,6 +893,13 @@ def main(argv=None):
     m = list(db.execute("MATCH ()-[r]->() RETURN count(r) AS n"))[0]["n"]
     print(f"Norvale world, seed {a.seed}: {len(w.nodes['Taxpayer'])} firms, {n} nodes, {m} links, "
           f"{len(w.planted)} planted -> {a.out}  (load {tm['load']:.1f} s, derive {tm['derive']:.1f} s)")
+    db.close()
+    if not a.no_model:     # the model in the file: Relate refuses a write that breaks a type (a store that doesn't fit fails)
+        import sys
+        sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+        from tracelink import ontology
+        row = ontology.apply(a.out)
+        print(f"model {ontology.written()['version']} applied: {row.get('constraintsCreated')} constraints")
 
 
 if __name__ == "__main__":
