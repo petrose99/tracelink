@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { verifyCase, type VerifyResult } from "../data";
+import { isStaticSite } from "../relate/client";
 
 type Run = { state: "idle" } | { state: "running" } | { state: "done"; r: VerifyResult } | { state: "error"; message: string };
 
@@ -34,6 +35,13 @@ function Result({ run, firm, altered }: { run: Run; firm: string; altered: boole
       <p className="small">The check could not run: {r.error}. The command below runs it in a terminal.</p>
       <Command cmd={r.command} />
     </>);
+  if (r.ok && r.inBrowser)
+    return (
+      <p className="small verify-same"><span aria-hidden="true">✓ </span><strong>Checked in your browser:</strong> the sealed file is
+        as the officer left it. Its plain export matches its fingerprint and the nine checks on it give the officer&rsquo;s
+        result: {foundWords(r, firm)}. The Relate file
+        itself is checked by the installed app (<span className="mono">python -m tracelink.verify_case</span>).</p>
+    );
   if (r.ok)
     return (<>
       <p className="small verify-same"><span aria-hidden="true">✓ </span><strong>Same result as the officer&rsquo;s.</strong> The seal
@@ -45,12 +53,13 @@ function Result({ run, firm, altered }: { run: Run; firm: string; altered: boole
   return (<>
     <p className="small"><strong>{altered ? "Not the officer's case file as sealed:" : "Not the same result as the officer's:"}</strong></p>
     <ul className="small verify-problems">{r.problems.map((p, i) => <li key={i}>{plain(p)}</li>)}</ul>
-    <Command cmd={r.command} />
+    {!r.inBrowser && <Command cmd={r.command} />}
   </>);
 }
 
 /** "Check this case again" in the closed line (sh1 part 5): runs verify_case on the server; "See a check fail" checks the
- * shipped altered copy. Server only: the static site keeps its fingerprints link until it checks in the browser. */
+ * shipped altered copy. On the static site (sh1 part 9) a case the build sealed is checked in the browser, and "See a
+ * check fail" is left out (it needs the server's altered case file). */
 export function CheckAgain({ firm }: { firm: string }) {
   const [run, setRun] = useState<Run>({ state: "idle" });
   const [bad, setBad] = useState<Run>({ state: "idle" });
@@ -69,7 +78,7 @@ export function CheckAgain({ firm }: { firm: string }) {
           aria-describedby="check-again-out">{run.state === "running" ? "Checking…" : "Check this case again"}</button>
       </div>
       <div id="check-again-out" className="stack-sm" aria-live="polite"><Result run={run} firm={firm} altered={false} /></div>
-      <details className="see-fail">
+      {!isStaticSite && <details className="see-fail">
         <summary className="small">See a check fail</summary>
         <div className="stack-sm" style={{ marginTop: 6 }}>
           <p className="small">A copy of a sealed demo case with one register row taken out.</p>
@@ -79,7 +88,7 @@ export function CheckAgain({ firm }: { firm: string }) {
           </div>
           <div className="stack-sm" aria-live="polite"><Result run={bad} firm="NV-T-047" altered /></div>
         </div>
-      </details>
+      </details>}
     </div>
   );
 }

@@ -843,6 +843,8 @@ export interface CaseCopy {
   state: "none" | "open" | "sealed";
   file: string | null;
   inBrowser?: boolean;
+  /** sh1 part 9: on the static site, a case the site build closed and sealed (data/demo-state.json), read-only. */
+  shipped?: boolean;
   source?: string;
   copiedAt?: string;
   firms?: string[];
@@ -875,9 +877,30 @@ export interface SealDecision {
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };
 
+// ---------- the demo's starting state on the static site (sh1 part 9, showcase-ux.md §6) ----------
+
+/** What the site build's run of the demo setup left (tracelink/site.py `demo_state`): the closed cases' copy status,
+ * letter and closed row, and for each sealed case where its plain export and seal are shipped. Read-only. */
+export interface ShippedDemo {
+  madeBy: string; at: string; commit: string | null; batchDated: string; steps: string[];
+  closed: Record<string, ClosedRow>; copies: Record<string, CaseCopy>; letters: Record<string, LetterState>;
+  sealed: Record<string, { export: string; seal: string; exportSha256: string; sameChecks: boolean;
+    found: { check: string; title: string; members: string[]; value: number }[]; names: Record<string, string> }>;
+}
+let shippedP: Promise<ShippedDemo | null> | null = null;
+/** data/demo-state.json on the static site (null on the server, or a site built without it). */
+export function shippedDemo(): Promise<ShippedDemo | null> {
+  if (!isStaticSite) return Promise.resolve(null);
+  shippedP ??= fetch("data/demo-state.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? (r.json() as Promise<ShippedDemo>) : null)).catch(() => null);
+  return shippedP;
+}
+
 export async function caseCopy(ref: string, action: CopyAction): Promise<CopyResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Case copies are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
+    const shipped = (await shippedDemo())?.copies[ref];
+    if (shipped) return { ok: true, data: shipped };     // closed and sealed when the site was built: nothing to open
     const r = await relateCall({ status: "copy", open: "copyOpen", seal: "copySeal" }[action], [ref]);
     return r.status === 200 ? { ok: true, data: r.body as unknown as CaseCopy } : { ok: false, message: String(r.body.error ?? r.status) };
   }
@@ -934,6 +957,8 @@ export type LetterResult = { ok: true; data: LetterState & { entry?: LetterEntry
 /** `GET /api/case/<ref>/letter`: the letter on the case (draft, signed off, sent). */
 export async function caseLetter(ref: string): Promise<LetterResult> {
   if (isStaticSite) {
+    const shipped = (await shippedDemo())?.letters[ref];
+    if (shipped) return { ok: true, data: { ...shipped, sealed: true } };
     const cur = localLetters()[ref] ?? { state: "draft" };
     return { ok: true, data: { ...cur, sealed: !!localClosed()[ref], inBrowser: true } };
   }
@@ -946,7 +971,7 @@ export async function caseLetter(ref: string): Promise<LetterResult> {
  * the second look (ask a colleague, their look, "No second look"). */
 export async function letterStep(ref: string, body: LetterBody): Promise<LetterResult> {
   if (isStaticSite) {
-    if (localClosed()[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
+    if (localClosed()[ref] || (await shippedDemo())?.copies[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
     try {
       // The second-look rule reads the case's suggestions (one the signer accepted themselves asks for a look).
       const g = body.action === "signoff" ? await caseGuesses(ref) : null;
@@ -986,7 +1011,7 @@ export interface Recheck {
 }
 export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; madeBy?: string | null; sealSha256?: string | null; recheck?: Recheck | null }
 export async function closedCases(): Promise<Record<string, ClosedRow>> {
-  if (isStaticSite) return localClosed();
+  if (isStaticSite) return { ...((await shippedDemo())?.closed ?? {}), ...localClosed() };
   const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);
   const b = res?.ok ? ((await res.json().catch(() => null)) as { closed: Record<string, ClosedRow> } | null) : null;
   return b?.closed ?? {};
@@ -1245,8 +1270,47 @@ export async function caseRoutes(ref: string, from: string, to?: string): Promis
 
 export interface VerifyResult {
   ok: boolean; case: string; seal?: string; lines: string[]; problems: string[]; error?: string; command: string; altered?: boolean;
+  /** Checked in this browser (static site): the plain export and the nine checks, not the Relate file. */
+  inBrowser?: boolean;
   found?: { check: string; title: string; members: string[] }[]; names?: Record<string, string>;
 }
-/** `POST /api/case/<ref>/verify` ({altered: true}: the shipped altered demo copy). Server only. */
-export const verifyCase = (ref: string, altered = false) =>
-  send<VerifyResult>("POST", `case/${encodeURIComponent(ref)}/verify`, altered ? { altered: true } : {});
+/** `POST /api/case/<ref>/verify` ({altered: true}: the shipped altered demo copy). On the static site a case the build
+ * sealed is checked in the browser (verifyShipped); "See a check fail" is server only. */
+export const verifyCase = async (ref: string, altered = false): Promise<Written<VerifyResult>> => {
+  if (isStaticSite && !altered) return verifyShipped(ref);
+  return send<VerifyResult>("POST", `case/${encodeURIComponent(ref)}/verify`, altered ? { altered: true } : {});
+};
+
+/** "Check this case again" on the static site (showcase-ux.md §4.3, no-install row): the shipped plain export's
+ * fingerprint against the seal's, then the nine checks on it in this browser's Relate against the officer's result.
+ * The Relate file itself is not shipped; the installed app checks it (python -m tracelink.verify_case). */
+export async function verifyShipped(ref: string): Promise<Written<VerifyResult>> {
+  const demo = await shippedDemo();
+  const s = demo?.sealed[ref];
+  const command = `python -m tracelink.verify_case cases/${ref}.seal.json`;
+  if (!s) return { ok: false, status: 404, message: "this case was not sealed when the site was built" };
+  const base: VerifyResult = { ok: false, case: ref, lines: [], problems: [], command, found: s.found, names: s.names, inBrowser: true };
+  let text: string;
+  try {
+    const res = await fetch(`data/${s.export}`, { cache: "no-cache" });
+    if (!res.ok) return { ok: true, data: { ...base, error: `the plain export did not load (${res.status})` } };
+    text = await res.text();
+  } catch { return { ok: true, data: { ...base, error: "the plain export did not load" } }; }
+  const sha = await sha256Hex(text);
+  const problems: string[] = [];
+  if (sha !== s.exportSha256) problems.push(`plain export: fingerprint ${sha.slice(0, 12)}…, the seal says ${s.exportSha256.slice(0, 12)}…`);
+  if (!s.sameChecks) return { ok: true, data: { ...base, problems, error: "the checks in this site are not the version the officer ran" } };
+  const r = await relateCall("verifyExport", [ref, text]);
+  if (r.status !== 200 || r.body.error) return { ok: true, data: { ...base, problems, error: String(r.body.error ?? r.status) } };
+  const now = (r.body.hits ?? []) as { check: string; members: string[]; value: number }[];
+  const key = (h: { check: string; members: string[]; value: number }) => `${h.check} (${[...h.members].sort().join(", ")}) ${Number(h.value).toFixed(2)}`;
+  const was = new Set(s.found.map(key)), is = new Set(now.map(key));
+  for (const k of was) if (!is.has(k)) problems.push(`in the officer's result, not found now: ${k}`);
+  for (const k of is) if (!was.has(k)) problems.push(`found now, not in the officer's result: ${k}`);
+  return { ok: true, data: { ...base, ok: problems.length === 0, problems } };
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}

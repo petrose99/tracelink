@@ -49,7 +49,7 @@ export function ClosedLine() {
       <p className="small">
         Closed {day(c.at)} by {c.officer}: <strong>{c.outcomeLabel}</strong>. {c.reason.replace(/\.?$/, ".")}
       </p>
-      {st.copy?.madeBy === "demo setup" && <p className="note-line">Made by the demo setup when this server first started.</p>}
+      {st.copy?.madeBy === "demo setup" && <p className="note-line">{st.copy.shipped ? "Made when this site was built." : "Made by the demo setup when this server first started."}</p>}
       {st.copy?.seal?.letter?.line && <p className="small">{st.copy.seal.letter.line.replace(/^Letter: /, "The letter: ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d))}.</p>}
       {again && (<>
         <p className="small recheck-line">

@@ -641,6 +641,12 @@ reads "Relate in your browser · 1,745 nodes · 1,993 links · 9 checks in N ms"
 Cypher box run on that copy. It is writable, so the box keeps the word filter, and a query that changes anything is
 refused and the graph is loaded again. The case brief there is the offline one; the live agent needs `python server.py`.
 
+The builder also runs the demo setup on a throwaway folder and ships its result read-only: NV-T-047 + NV-T-048
+closed and back ("No longer holds") and NV-T-067 closed ("Still holds"), each with its sealed plain export and seal in
+`data/demo/`. There "Check this case again" checks that export in the browser: its fingerprint against the seal's, then
+the nine checks on it against the officer's result. The Relate file itself is checked by `python -m tracelink.verify_case`.
+The open case with a change waiting needs the server.
+
 ```sh
 (cd web && npm ci && npm run build)
 python -m tracelink.site                        # -> site/

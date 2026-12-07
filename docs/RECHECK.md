@@ -63,6 +63,7 @@ declare the other firm as related, which is the answer an information request ho
   re-check applies amendments only on the case's throwaway copy.
 - A case that no longer holds goes back to the officer as a line, not as open work: the sealed case refuses new
   steps, and the app has no way yet to start a second review of the same firm.
-- The no-install demo in the browser does not run re-checks.
+- The no-install demo in the browser does not run re-checks. Its builder runs the demo setup once and ships the
+  result, so a closed case that came back is there to read.
 - A real office needs its source systems to report changes with a date. If a system keeps only the latest
   version, the office has to keep its own dated copies of each extract.

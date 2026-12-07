@@ -184,6 +184,25 @@ def test_site_builder_writes_everything_the_page_reads(tmp_path):
     assert json.loads((data / "graph.json").read_text())["nodes"] > 1000
     assert meta and not list(out.rglob("planted*"))
     assert not any("LLM_API_KEY=" in p.read_text(errors="ignore") for p in data.rglob("*.json"))
+    # sh1 part 9: the demo's starting state, shipped read-only (showcase-ux.md §6)
+    demo = json.loads((data / "demo-state.json").read_text())
+    assert demo["madeBy"] == "demo setup" and set(demo["copies"]) == {"NV-T-048", "NV-T-067"}
+    assert demo["closed"]["NV-T-048"]["recheck"]["holds"] is False
+    assert demo["closed"]["NV-T-067"]["recheck"]["holds"] is True
+    assert "NV-T-044" not in demo["copies"]               # the open copy with a change waiting stays on the server
+    assert all(c["state"] == "sealed" and c["shipped"] and c["file"] is None for c in demo["copies"].values())
+    assert str(tmp_path) not in (data / "demo-state.json").read_text() and "/tmp" not in (data / "demo-state.json").read_text()
+    for ref, s in demo["sealed"].items():
+        export, seal = data / s["export"], json.loads((data / s["seal"]).read_text())
+        assert CC.sha256(export) == s["exportSha256"] == seal["exportSha256"] and s["sameChecks"]
+        mem = relate.connect(":memory:")    # what the browser does with the shipped export: same as the officer's
+        try:
+            CC.load(mem, json.loads(export.read_text()))
+            now = CC.case_hits(checks.run(mem), ref)
+        finally:
+            mem.close()
+        key = lambda h: (h["check"], tuple(sorted(h["members"])), round(h["value"], 2))  # noqa: E731
+        assert sorted(map(key, now)) == sorted(map(key, seal["result"])) == sorted(map(key, s["found"]))
     with pytest.raises(SystemExit):        # never deletes a folder it did not make
         (tmp_path / "other").mkdir()
         S.build(tmp_path / "other", log=lambda *_: None)

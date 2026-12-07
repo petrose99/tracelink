@@ -51,7 +51,9 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
   const nRec = (since?.new.length ?? 0) + (since?.changed.length ?? 0);
   const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-  const where = c?.inBrowser ? "" : <>, <span className="mono">{c?.file?.split("/").slice(-2).join("/")}</span></>;
+  // sh1 part 9: a case the static site's build closed and sealed; its plain export and seal are shipped with the site.
+  const shipped = !!c?.shipped;
+  const where = c?.inBrowser || shipped ? "" : <>, <span className="mono">{c?.file?.split("/").slice(-2).join("/")}</span></>;
   const nFirms = c?.firms?.length ?? 0;
   // The file's own folder and name only (cases/NV-T-061.rl), never the machine's full path.
   const short = c?.file ? c.file.split("/").slice(-2).join("/") : "";
@@ -86,7 +88,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
       {c && c.state !== "none" && (
         <details id="copy-details">
           <summary>
-            <span>{c.state === "sealed" ? "Sealed" : "Worked in"} <span className="mono">{place}</span>{match && <> · {match}</>}{c.state === "sealed" && !c.inBrowser && c.seal?.sealSha256 && <> · anyone can check it again</>}</span>
+            <span>{shipped ? "Sealed when this site was built" : <>{c.state === "sealed" ? "Sealed" : "Worked in"} <span className="mono">{place}</span></>}{match && <> · {match}</>}{c.state === "sealed" && !c.inBrowser && c.seal?.sealSha256 && <> · anyone can check it again</>}</span>
           </summary>
           <div className="stack-sm copy-body">
           <p className="small">
@@ -138,7 +140,13 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
                 <strong>Sealed copy</strong>, {c.seal.sealedAt.replace("T", " ").replace("Z", " UTC")}. Nothing can be added to it, and its
                 fingerprint lets anyone check later that it has not changed.
               </p>
-              {!c.inBrowser && c.seal.sealSha256 && (<>
+              {shipped && (
+                <p className="small">
+                  Its plain export and seal are part of this site: <a href={`data/demo/${c.ref}.json`} download>{c.ref}.json</a> and{" "}
+                  <a href={`data/demo/${c.ref}.seal.json`} download>{c.ref}.seal.json</a>. &ldquo;Check this case again&rdquo;, in the closed line, checks them in your browser.
+                </p>
+              )}
+              {!c.inBrowser && !shipped && c.seal.sealSha256 && (<>
                 <p className="small">
                   Anyone reviewing the decision can open the exact records the officer saw and run the checks again, with one command
                   (the fingerprint after <span className="mono">--expect</span> makes sure it is the office's seal).
@@ -148,7 +156,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
                 </code>
               </>)}
               <details id="copy-fingerprints">
-                <summary className="small">Fingerprints{c.inBrowser ? "" : " and how to open it"}</summary>
+                <summary className="small">Fingerprints{c.inBrowser || shipped ? "" : " and how to open it"}</summary>
                 <div className="stack-sm" style={{ marginTop: 6 }}>
                   {c.seal.sealSha256 && (
                     <p className="small">Seal, covering everything below, the checks' result and the decisions (sha256):{" "}
@@ -158,15 +166,16 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
                     <p className="small">File (sha256): <span className="mono fingerprint">{c.seal.sha256}</span></p>
                   )}
                   <p className="small">
-                    {c.inBrowser ? "Export" : <>Plain export <span className="mono">{c.file?.replace(/\.rl$/, ".json")}</span></>} (sha256):{" "}
+                    {c.inBrowser ? "Export" : shipped ? "Plain export" : <>Plain export <span className="mono">{c.file?.replace(/\.rl$/, ".json")}</span></>} (sha256):{" "}
                     <span className="mono fingerprint">{c.seal.exportSha256}</span>
                   </p>
-                  {!c.inBrowser && <p className="note-line">Open it: <span className="mono">relate --read-only -d {c.file}</span></p>}
+                  {!c.inBrowser && !shipped && <p className="note-line">Open it: <span className="mono">relate --read-only -d {c.file}</span></p>}
                 </div>
               </details>
             </div>
           )}
           {since?.fixed && <p className="note-line">On this demo the office store is a fixed file, so nothing new can arrive in it after the copy.</p>}
+          {shipped && <p className="note-line">This copy was made, closed and sealed by the demo setup when this site was built; here it is read-only.</p>}
           {c.inBrowser && <p className="note-line">On this demo the copy is an in-memory Relate graph in your browser and goes when you close the page; the server keeps a file per case.</p>}
           </div>
         </details>

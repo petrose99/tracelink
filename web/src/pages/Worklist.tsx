@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { REL_ORDER, REL_READS, isRel, type RelId } from "../checks";
 import { Arrows, CheckChips, Term } from "../components";
 import { closedCases, loadRows, waitingCases, type ClosedRow, type Meta, type Row } from "../data";
+import { isStaticSite } from "../relate/client";
 
 const SIZE = 25;
 
@@ -167,7 +168,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
               <option value="">Any status</option>
               <option value="slot">{REL_STATUS.slot}</option>
               <option value="queued">{REL_STATUS.queued}</option>
-              {Object.entries(CASE_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(CASE_STATUS).filter(([k]) => !(isStaticSite && k === "changes")).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           {(check || status) && (
