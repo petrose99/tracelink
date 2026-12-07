@@ -74,7 +74,7 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         {isGroup ? (
           <h1>
             Group case <span className="muted" style={{ fontWeight: 400 }}>·</span> {nMembers === 1 ? "1 firm" : `${nMembers} firms`}
-            <span className="sr-only"> {c.ref}</span>
+            <span className="sr-only"> {c.ref.split("+").join(" + ")}</span>
           </h1>
         ) : (
           <h1>

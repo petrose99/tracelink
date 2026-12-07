@@ -61,7 +61,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const t = route.page === "case" && route.arg ? `${route.arg} · Tracelink` : `${TITLES[route.page]} · Tracelink`;
+    const t = route.page === "case" && route.arg ? `${route.arg.split("+").join(" + ")} · Tracelink` : `${TITLES[route.page]} · Tracelink`;
     document.title = t;
     if (!route.arg || route.page === "case") window.scrollTo(0, 0);
   }, [route.page, route.arg, meta]);

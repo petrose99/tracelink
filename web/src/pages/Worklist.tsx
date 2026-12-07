@@ -259,7 +259,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
 /** The case link; a group case names its members under it. */
 function RefCell({ r }: { r: Row }) {
   if (r.kind !== "group") return <a className="wl-ref" href={`#/case/${r.ref}`}>{r.ref}</a>;
-  const m = r.members ?? [];
+  const m = [...(r.members ?? [])].sort(); // same order as the case page title and breadcrumb
   return (
     <span className="stack-sm" style={{ gap: 2 }}>
       <a className="wl-ref" href={`#/case/${r.ref}`}>
@@ -276,7 +276,7 @@ function DemoCard({ refId, title, text, ids }: { refId?: string; title: string; 
     <a className="demo-card" href={`#/case/${refId}`}>
       <h3>{title}</h3>
       <span className="small muted">{text}</span>
-      <span className="go">Open {(ids ?? refId.split("+")).join(" + ")}</span>
+      <span className="go">Open {[...(ids ?? refId.split("+"))].sort().join(" + ")}</span>
     </a>
   );
 }
