@@ -70,7 +70,11 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
   else if (st.t === "ok" && (st.r.capped || st.r.total > st.r.shown)) words = `Showing ${st.r.shown} of ${st.r.total}${st.r.capped ? "+" : ""}: type more to narrow.`;
   else if (st.t === "ok") words = st.r.shown === 1 ? "1 match." : `${st.r.shown} matches.`;
   const expanded = open && shownText.length > 0;
-  const hint = accepts ?? "a name or an id (NV-T-047)";   // short enough to show whole on a phone
+  // sh1 §4.6: the placeholder says the search forgives a misspelling (the full-text index), with one to try.
+  // On a phone the drawing's search box is too narrow for it, so the example keeps its place in a shorter line.
+  const hint = window.matchMedia("(max-width: 760px)").matches
+    ? "Name, id or misspelling: Elm Minrals"
+    : "A firm, person or record, or a misspelling: Elm Minrals";
 
   return (
     <div className="rel-search" onBlur={onBlur}>
@@ -83,7 +87,7 @@ export function GraphSearch({ onPick }: { mode?: GraphMode; onPick: (g: GNode) =
         autoComplete="off"
         spellCheck={false}
         maxLength={80}
-        placeholder={`Search: ${hint}`}
+        placeholder={hint}
         title={accepts ? undefined : "A firm, person, account or record id, or a name as any record writes it"}
         aria-expanded={expanded && results.length > 0}
         aria-controls={`${id}-list`}

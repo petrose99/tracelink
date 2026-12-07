@@ -482,7 +482,8 @@ class Desk:
             return {"ref": ref, "state": "none", "file": self.shown(ref)}
         out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": self.shown(ref),
                **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
-                                           "writeMs", "check", "matchedIn", "copiedWith", "pullFailed")}}
+                                           "writeMs", "check", "matchedIn", "copiedWith", "pullFailed",
+                                           "model", "modelProblem")}}
         if cc.sealed:
             out["seal"] = cc.seal_info()
         return out

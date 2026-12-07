@@ -1,6 +1,6 @@
 import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { REL_ORDER, isRel, type RelId } from "../checks";
+import { REL_ORDER, REL_READS, isRel, type RelId } from "../checks";
 import { Arrows, CheckChips, Term } from "../components";
 import { closedCases, loadRows, type ClosedRow, type Meta, type Row } from "../data";
 
@@ -128,6 +128,12 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
             <button className="btn ghost" type="button" onClick={() => (window.location.hash = "#/")}>Clear filters</button>
           )}
         </div>
+        {isRel(check) && meta.relChecks?.[check] && (
+          <p className="small check-line">
+            <span className="mono">{check}</span> <strong>{relNames[check]}</strong>
+            {meta.relChecks[check]!.asks ? <>: {meta.relChecks[check]!.asks}</> : null} Reads: {REL_READS[check]}
+          </p>
+        )}
         <p className="count-line" role="status">
           {err ? "The worklist could not be loaded." : !rows ? "Loading cases…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "case" : "cases"}${filtered.length > SIZE ? `, showing ${(p - 1) * SIZE + 1}–${Math.min(p * SIZE, filtered.length)}` : ""}`}
         </p>

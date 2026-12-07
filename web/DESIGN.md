@@ -267,7 +267,7 @@ A cool grey public-service desk with white working surfaces, graphite ink, one o
 
 This is an **Operate** surface. Scanability, consistency and the real usage scene outrank expression. The visual language: a 4px orange utility rule, a white civic header, Roboto and Roboto Slab, graphite body text, cool grey grounds, square working controls and one soft shadow. The product supplies every fact and every safeguard.
 
-The app is a Vite + React 18 front-end with hash routes, served with its data and a read-only API by `server.py` from one Relate store. It has four pages: **Worklist**, **Case**, **Checks** and **About**. Every firm, person and amount is made up (Norvale, XTS). With no server behind the page it shows one plain "No data is loaded" message that says how to start it. The tokens live in `src/styles.css`; this file records them as shipped.
+The app is a Vite + React 18 front-end with hash routes, served with its data and a read-only API by `server.py` from one Relate store. It has three pages: **Worklist**, **Case** and **Graph**. Old links to the Checks and About pages (removed in sh1) open the worklist, filtered to the check when one is named. Every firm, person and amount is made up (Norvale, XTS). With no server behind the page it shows one plain "No data is loaded" message that says how to start it. The tokens live in `src/styles.css`; this file records them as shipped.
 
 **Key characteristics:**
 - Cool paper page (`#f5f6f7`), white working cards, graphite ink (`#232733`), one signal orange (`#c2410c`).
@@ -401,12 +401,11 @@ Roboto Slab 500 carries the institution's voice in headings. Roboto 400/500/600 
 
 ## Layout
 
-- A 4px brand rule, the made-up data banner, then a sticky white header (58px minimum) with the brand, a quiet Relate status line (green dot, 12px muted: "Relate · N nodes · N links · 9 checks in N ms", real figures from `/api/health`, hidden when health does not answer) and the navigation (the case page sits under Worklist), then `main`, then a light footer that says an officer decides.
+- A 4px brand rule, the made-up data banner, then a sticky white header (58px minimum) with the brand, a quiet Relate status line (green dot, 12px muted: "Relate · N nodes · N links · 9 checks in N ms", real figures from `/api/health`, hidden when health does not answer) and the navigation (the case page sits under Worklist), then `main`, then a light footer: the made-up data, that an officer decides, the blind result (read from `results/blind-2.json`) and links to how it was tested, what a flag does not tell you and the third-party notices (into the repository; the file's path while `VITE_REPO_URL` is unset).
 - Content is capped at 1280px, with 24px gutters (16px on phones) and 28px top padding (20px on phones).
-- **Worklist:** page head (h1; the hook as the lede, "Which firms to ask this month, and the records to ask with."; one headline line in 15px with the case, firm and this-month counts from the data; one or two muted sentences ending "A flag is a question, not a finding."), two "Start here" cards (the first case, an ordinary firm), filters (check and status selects), a count line, the table (cards on phones), a pager.
+- **Worklist:** page head (h1; the hook as the lede, "Which firms to ask this month, and the records to ask with."; one headline line in 15px with the case, firm and this-month counts from the data; one or two muted sentences ending "A flag is a question, not a finding."), two "Start here" cards (the first case, an ordinary firm), filters (check and status selects), with a chosen check, one line saying what it asks and reads, a count line, the table (cards on phones), a pager.
 - **Case:** breadcrumb, title, then a two-column grid: the case (left) and a 340px sticky rail (right) holding "Next step" with the draft information request, and "Officer's decision". The rail stops being sticky on short screens (≤ 820px tall) and stacks under the case below 1000px wide.
-- **Checks:** one card per relationship check (R1–R9): what it asks, what it reads, what to rule out first, its Cypher file and where it fired.
-- **About:** the problem, who it is for, how it works, the made-up data, and a glossary.
+- **How a check works** sits on each fired check's card, as a fold under "Rule out first": what it reads, where it fired in this world (with a link that lists those cases), its Cypher file, and a link to what a flag does not tell you.
 - Breakpoints: 1000px (two columns to one), 760px (phone: tables become cards, the proof table becomes labelled rows, the header stops being sticky).
 
 ## Elevation & Depth
@@ -422,7 +421,7 @@ One shadow, `0 1px 2px rgba(35, 39, 51, 0.07)`, on cards and demo cards. Groupin
 ## Components
 
 ### Shell and navigation
-The brand (a mark with a white T, "Tracelink" in Slab 17px, a small subtitle) on the left; three navigation links on the right (Worklist, Checks, About; 13.5px, 36px tall, 6px radius). The current page has the signal wash, signal text and an inset signal-line ring, and `aria-current="page"`. On phones the navigation becomes a full-width row that scrolls sideways. A skip link is the first focusable element.
+The brand (a mark with a white T, "Tracelink" in Slab 17px, a small subtitle) on the left; two navigation links on the right (Worklist, Graph; 13.5px, 36px tall, 6px radius). The current page has the signal wash, signal text and an inset signal-line ring, and `aria-current="page"`. On phones the navigation becomes a full-width row that scrolls sideways. A skip link is the first focusable element.
 
 ### Buttons and fields
 - **Primary:** signal fill, white text, 36px tall, 6px radius; signal deep on hover. One per view at most.
@@ -448,7 +447,7 @@ Heading with the mono id and the check name, an amber "Open question" badge, wha
 "Proof records in the graph": source, record (its kind and a readable name: a node id, or what a register entry joins), date, and each value. It scrolls inside its own region with a label; on phones each row becomes a block with labelled lines. A line under it says how many records are shown of how many.
 
 ### Checks with no flag
-A plain section after the hits: the relationship checks that ran on the firm and asked nothing, each linked to its card on the Checks page.
+A plain section after the hits: the relationship checks that ran on the firm and asked nothing, one per line with its name and what it asks.
 
 ### Relationships panel
 A card under the checks, above "In the graph". It holds one plain sentence and, when a possible link names the firm, one folded line ("2 questions to ask"): each opens as a dashed box, "Possible link with X", with the question and its record reasons only. The drawing (#155) goes here. A link on network reasons alone never appears (report 82 own-evidence rule). Nothing else is in the panel: a fired R-check is a card in "Checks that fired" (same card and proof table, "Relationship check · no money counted", no lever of its own), name matches are the analyst's (#196), and rules the app enforces are not repeated per case; terms are dotted-underline pop-ups (Relationship check, Group case, Possible link).

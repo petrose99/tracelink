@@ -94,6 +94,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 56px; }
 .lede { font-size: 15px; color: var(--ink-2); max-width: 72ch; }
 footer { background: var(--footer); border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
 footer div { max-width: 1280px; margin: 0 auto; padding: 18px 24px; }
+.footer-lines p { margin: 0; }
+.footer-lines p + p { margin-top: 4px; }
 
 /* Cards and panels */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 20px 22px; }
@@ -885,3 +887,9 @@ details .blind-notes { margin-top: 6px; }
 
 /* fin1: a case id stays whole when a group ref wraps. */
 .id-nw { white-space: nowrap; }
+
+/* sh1 §4.4: the chosen check's question under the worklist filters; the case's checks with no flag, one per line */
+.check-line { margin: 0; color: var(--ink-2); max-width: 90ch; }
+.no-flag-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ask-needs { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ask-needs p { margin: 0; }

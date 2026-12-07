@@ -1,4 +1,4 @@
-"""world/sweep.py (the seed sweep), the Kaggle packer, and the committed results/sweep.json the About page shows."""
+"""world/sweep.py (the seed sweep), the Kaggle packer, and the committed results/sweep.json the README reports."""
 
 import base64
 import io
@@ -71,10 +71,10 @@ def test_committed_sweep_result():
     assert "members" not in json.dumps(res)
 
 
-def test_committed_sweep_after_fixes_the_about_page_reads():
+def test_committed_sweep_after_fixes_the_readme_reports():
     res = json.loads((ROOT / "results/sweep-after-fixes.json").read_text())
     s = res["summary"]
     assert res["config"]["firms"] == 2000 and s["worlds"] == len(res["rows"]) == 40
     assert s["caught"] == s["planted"] == 360 and s["lookalikesFlagged"] == 0 and s["otherFlags"] == 2
-    assert "sweep-after-fixes.json" in (ROOT / "web/src/pages/AboutPage.tsx").read_text()
+    assert "sweep-after-fixes.json" in (ROOT / "README.md").read_text()
     assert "ordinary firms flagged | 2 " in (ROOT / "README.md").read_text()

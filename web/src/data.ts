@@ -858,6 +858,9 @@ export interface CaseCopy {
   copiedWith?: string;
   /** Why `relate pull` was tried and did not work, so our Bolt code made the copy. */
   pullFailed?: string;
+  /** The version of Tracelink's model Relate holds this file to (tm1); null with modelProblem when it could not be stored. */
+  model?: string | null;
+  modelProblem?: string | null;
   seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string } };
   /** Just closed (POST close): the ledger's close line. */
   closed?: Closed;

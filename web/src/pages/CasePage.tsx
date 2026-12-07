@@ -1,7 +1,8 @@
 import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useState } from "react";
-import { LANES, LEVERS, REL_ORDER, type RelId } from "../checks";
-import { Arrows, LeverBadge, Term } from "../components";
+import { LANES, LEVERS, REL_ORDER, REL_READS, type RelId } from "../checks";
+import { RepoLink } from "../footer";
+import { Arrows, LeverBadge, Term, jumpToCard } from "../components";
 import { FIRM_REF, loadCase, type CaseFile, type Hit, type HitCypher, type Meta, type ProofRef, type RelCheck } from "../data";
 import { REL_STATUS, relNamesOf } from "./Worklist";
 import { cell, moneyShort } from "../format";
@@ -131,11 +132,11 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
               <h2 id="nf-h">Checks with no flag</h2>
               <details className="fold">
                 <summary>{noFlag.length === 1 ? "1 check ran on this firm's records and asked nothing" : `${noFlag.length} checks ran on this firm's records and asked nothing`}</summary>
-                <p className="small">
-                  {noFlag.map((id, i) => (
-                    <span key={id}>{i > 0 && " · "}<a href={`#/checks/${id}`}><span className="mono">{id}</span> {nameOf(id, relNames)}</a></span>
+                <ul className="small no-flag-list">
+                  {noFlag.map((id) => (
+                    <li key={id}><span className="mono">{id}</span> <strong>{nameOf(id, relNames)}</strong>{meta.relChecks?.[id]?.asks ? <>: {meta.relChecks[id]!.asks}</> : null}</li>
                   ))}
-                </p>
+                </ul>
               </details>
             </section>
           )}
@@ -155,7 +156,7 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
       <div className="hit-head">
         <div className="stack-sm" style={{ gap: 4 }}>
           <span className="small muted">
-            <Term t="Relationship check">Relationship check</Term> · no money counted as tax · <a href={`#/checks/${h.id}`}>how {h.id} works</a>
+            <Term t="Relationship check">Relationship check</Term> · no money counted as tax
           </span>
           <h3 id={`hit-${h.id}`}><span className="mono">{h.id}</span> {name}</h3>
         </div>
@@ -167,9 +168,33 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
         <dd><Arrows text={h.calc ?? h.detail ?? ""} /></dd>
         {rc?.ruleOut?.length ? (<><dt>Rule out first</dt><dd>{rc.ruleOut.join("; ")}</dd></>) : null}
       </dl>
+      <HowCheckWorks id={h.id} rc={rc} />
       <ProofTable h={h} />
       {h.cypher && <ShowCypher id={h.id} cy={h.cypher} caseRef={caseRef} />}
     </article>
+  );
+}
+
+/** "How this check works" (sh1 §4.4, in place of the Checks page): what the check reads, how often it fired in this
+ * world, its query file, and where to read what a flag does not tell you. */
+function HowCheckWorks({ id, rc }: { id: RelId; rc?: RelCheck }) {
+  return (
+    <details className="hit-more">
+      <summary>How this check works</summary>
+      <dl className="kv">
+        <dt>Reads</dt>
+        <dd>{REL_READS[id]}</dd>
+        <dt>In this world</dt>
+        <dd>
+          {rc?.groups
+            ? <>Fired on {rc.filers} {rc.filers === 1 ? "firm" : "firms"} in {rc.groups} {rc.groups === 1 ? "case" : "cases"}. <a href={`#/?check=${id}`}>List them</a></>
+            : "Ran and found no link."}
+        </dd>
+        <dt>The query</dt>
+        <dd><span className="mono">checks/{id}.cypher</span></dd>
+      </dl>
+      <p className="small">A flag is a question, not a finding: <RepoLink path="docs/LIMITS.md">what a flag does not tell you</RepoLink></p>
+    </details>
   );
 }
 
@@ -335,12 +360,7 @@ function WhyLinked({ h, me, names = {} }: { h: Hit; me: string; names?: Record<s
 function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNames: Names }) {
   const lead = ordered.find((h) => h.id === c.top) ?? ordered[0];
   const lines = lead ? ordered.filter((h) => h !== lead).slice(0, 2) : [];
-  const go = (e: React.MouseEvent, id: RelId) => {
-    e.preventDefault();
-    const el = document.getElementById(`card-${id}`);
-    el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
-    el?.focus({ preventScroll: true });
-  };
+  const go = jumpToCard;
   const jump = (h: Hit) => (
     <a href={`#/case/${c.ref}`} onClick={(e) => go(e, h.id)}>
       <span className="mono">{h.id}</span> {nameOf(h.id, relNames)}

@@ -6,7 +6,7 @@ export function LeverBadge({ lever }: { lever: Lever; lane?: Lane | null }) {
   return <span className={`badge lever-badge ${tone}`} title={LEVERS[lever].what}>{LEVERS[lever].label}</span>;
 }
 
-/** A word that shows its glossary definition when pressed (keyboard and touch too; see the glossary on the About page). */
+/** A word that shows its glossary definition when pressed (keyboard and touch too). */
 export function Term({ t, children }: { t: string; children?: ReactNode }) {
   return <Toggle label={children ?? t} def={TERM_TITLE[t] ?? t} />;
 }
@@ -40,4 +40,12 @@ export function Arrows({ text }: { text: string }) {
   const parts = text.split(" -> ");
   if (parts.length === 1) return <>{text}</>;
   return <>{parts.map((x, i) => <span key={i}>{i > 0 && <><span aria-hidden="true"> → </span><span className="sr-only"> to </span></>}{x}</span>)}</>;
+}
+
+/** Scroll to a fired check's card on the case page (#card-R4) and focus it, without changing the hash route. */
+export function jumpToCard(e: React.MouseEvent, id: string) {
+  e.preventDefault();
+  const el = document.getElementById(`card-${id}`);
+  el?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  el?.focus({ preventScroll: true });
 }

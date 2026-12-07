@@ -72,6 +72,16 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
   };
 
   if (agent === null) return null;
+  // sh1 §4.6: with no model key (and on the no-install demo) the Ask heading stays, with one line saying what it needs.
+  const askNeeds = !closed && agent !== "off" && (isStaticSite || !agent.live) && (
+    <div className="ask-needs" id="ask-needs">
+      <h3 className="h-small">Ask the agent about this firm</h3>
+      <p className="small muted">
+        {isStaticSite
+          ? "Asking the agent needs the installed app with a model key."
+          : <>Asking the agent needs a model key. Set <span className="mono">LLM_API_KEY</span> and restart the server; the README says how.</>}
+      </p>
+    </div>);
   const askForm = !closed && agent !== "off" && !isStaticSite && agent.live && (<form className="brief-ask" onSubmit={(e) => { e.preventDefault(); run(q.trim() || EXAMPLE_Q); }}>
             <p className="small muted" id="ask-scope">
               The agent answers only through {agent.questions?.length ?? "a few"} fixed questions on the records
@@ -133,12 +143,12 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               the graph, or stating an amount, date, payer or register link its records do not show, is removed.
             </p>
           </details>
-          {!b && askForm}
+          {!b && (askForm || askNeeds)}
           {err && <AgentError message={err} busy={busy} onRetry={() => run(last.current.question, last.current.again)} />}
           {b && (b.question != null
             ? <AskOut b={b} at={out} onAsk={(x) => { setQ(x); run(x); }} />
             : <BriefOut b={b} at={out} live={agent.live} />)}
-          {b && askForm}
+          {b && (askForm || askNeeds)}
         </>
       )}
     </section>

@@ -4,36 +4,43 @@ import { useEffect, useState } from "react";
 import { loadGraphHealth, loadMeta, NoData, type GraphHealth, type Meta } from "./data";
 import { Worklist } from "./pages/Worklist";
 import { CasePage } from "./pages/CasePage";
-import { ChecksPage } from "./pages/ChecksPage";
-import { AboutPage } from "./pages/AboutPage";
+import { Footer } from "./footer";
 import { GraphExplorer } from "./pages/Relationships";
 import { CASE_KEY, caseQ } from "./caseKey";
 
-export type Route = { page: "worklist" | "case" | "checks" | "graph" | "about"; arg?: string; query: URLSearchParams };
+export type Route = { page: "worklist" | "case" | "graph"; arg?: string; query: URLSearchParams };
+
+/** Where an old link goes now that the Checks and About pages are gone (sh1): #/checks/R4 lists R4's cases on the
+ * worklist, #/checks and #/about open the worklist. null = the hash is current. */
+export function oldHashTarget(hash: string): string | null {
+  const [path] = hash.replace(/^#\/?/, "").split("?");
+  const [page, arg] = path.split("/");
+  if (page === "checks") return /^R[1-9]$/.test(arg ?? "") ? `#/?check=${arg}` : "#/";
+  if (page === "about") return "#/";
+  return null;
+}
 
 function parse(): Route {
+  const old = oldHashTarget(window.location.hash);
+  if (old) window.history.replaceState(null, "", old);
   const h = window.location.hash.replace(/^#\/?/, "");
   const [path, qs] = h.split("?");
   const [page, arg] = path.split("/");
   const query = new URLSearchParams(qs || "");
   if (page === "case" && arg) return { page: "case", arg, query };
-  if (page === "checks" || page === "about" || page === "graph") return { page, arg, query };
+  if (page === "graph") return { page, arg, query };
   return { page: "worklist", query };
 }
 
 const NAV: [Route["page"], string, string][] = [
   ["worklist", "#/", "Worklist"],
-  ["checks", "#/checks", "Checks"],
   ["graph", "#/graph", "Graph"],
-  ["about", "#/about", "About"],
 ];
 
 const TITLES: Record<Route["page"], string> = {
   worklist: "Worklist",
   case: "Case",
-  checks: "Checks",
   graph: "Graph",
-  about: "About",
 };
 
 export function App() {
@@ -57,8 +64,6 @@ export function App() {
     const t = route.page === "case" && route.arg ? `${route.arg} · Tracelink` : `${TITLES[route.page]} · Tracelink`;
     document.title = t;
     if (!route.arg || route.page === "case") window.scrollTo(0, 0);
-    const target = route.arg && route.page === "checks" ? document.getElementById(route.arg) : null;
-    if (target) target.scrollIntoView();
   }, [route.page, route.arg, meta]);
 
   const active = route.page === "case" ? "worklist" : route.page;
@@ -110,8 +115,6 @@ export function App() {
           <p className="muted" role="status">Loading…</p>
         ) : route.page === "case" ? (
           <CasePage refId={route.arg!} meta={meta} />
-        ) : route.page === "checks" ? (
-          <ChecksPage meta={meta} />
         ) : route.page === "graph" ? (
           <section className="stack" aria-labelledby="graph-page-h">
             <div className="stack-sm">
@@ -128,17 +131,11 @@ export function App() {
                 ? { caseRef: caseQ(route.query, "case"), check: route.query.get("check")! } : null}
               starter={route.query.get("q") ? starterOf(route.query.get("q")) : null} />
           </section>
-        ) : route.page === "about" ? (
-          <AboutPage />
         ) : (
           <Worklist meta={meta} query={route.query} />
         )}
       </main>
-      <footer>
-        <div>
-          Tracelink runs on Relate, on Norvale, a made-up country: every firm, person and amount (XTS) is invented. A check raises a question; an officer decides.
-        </div>
-      </footer>
+      <Footer />
     </>
   );
 }

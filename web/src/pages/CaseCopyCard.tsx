@@ -82,6 +82,16 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
               : <>copied from the {c.source === "demo file" ? "demo file (playing the office store)" : `office store (${c.source})`}.</>}{" "}
             The office store is only read.
           </p>
+          <p className="small">The office store finds cases for the whole economy; this case is worked in its own Relate {c.inBrowser ? "graph" : "file"}; you decide.</p>
+          {!c.inBrowser && c.model && (
+            <p className="small">
+              Relate holds this file to Tracelink&rsquo;s model (version <span className="mono">{c.model}</span>): a record without its key, a value
+              of the wrong type or a link with the wrong ends is refused.
+            </p>
+          )}
+          {!c.inBrowser && !c.model && c.modelProblem && (
+            <p className="small muted">Tracelink&rsquo;s model could not be stored in this file, so Relate does not hold it to the model: {c.modelProblem}</p>
+          )}
           {c.pullFailed && (
             <p className="small muted">Relate&rsquo;s own <span className="mono">relate pull</span> did not work ({c.pullFailed.replace(/^relate pull (failed|did not run): /, "")}), so Tracelink&rsquo;s own copier made the copy over Bolt.</p>
           )}

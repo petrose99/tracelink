@@ -165,7 +165,7 @@ seasonal trade, misspelt names, directors who share a name, declared groups and 
 addresses, firms gone quiet), hides the same nine patterns and nine lawful lookalikes in each, loads each into
 Relate and runs the nine checks. This run uses the checks as changed after blind run 1, on this project's own
 2-core server (`python -m world.sweep --seeds 1-40 --firms 2000 --workers 2`); its output is
-`results/sweep-after-fixes.json` and the About page reads its numbers from there. The same sweep with the run-1
+`results/sweep-after-fixes.json`. The same sweep with the run-1
 checks went on a private Kaggle CPU kernel (`python -m world.kaggle_sweep push`, then `wait`): `results/sweep.json`,
 360 of 360, no lookalikes and no ordinary firms flagged.
 
