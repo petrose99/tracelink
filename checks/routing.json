@@ -1,0 +1,82 @@
+{
+ "settings": {
+  "decide.minSchemes": 5,
+  "decide.maxLawfulShare": 0.1,
+  "run": "results/blind-2.json",
+  "runName": "blind run 2"
+ },
+ "routes": [
+  {
+   "check": "R1",
+   "part": "decide",
+   "run": "blind run 2",
+   "schemes": 9,
+   "lawful": 0,
+   "why": "ok"
+  },
+  {
+   "check": "R2",
+   "part": "decide",
+   "run": "blind run 2",
+   "schemes": 8,
+   "lawful": 0,
+   "why": "ok"
+  },
+  {
+   "check": "R3",
+   "part": "prepare",
+   "run": "blind run 2",
+   "schemes": 4,
+   "lawful": 0,
+   "why": "few"
+  },
+  {
+   "check": "R4",
+   "part": "decide",
+   "run": "blind run 2",
+   "schemes": 9,
+   "lawful": 1,
+   "why": "ok"
+  },
+  {
+   "check": "R5",
+   "part": "prepare",
+   "run": "blind run 2",
+   "schemes": 3,
+   "lawful": 0,
+   "why": "few"
+  },
+  {
+   "check": "R6",
+   "part": "prepare",
+   "run": "blind run 2",
+   "schemes": 4,
+   "lawful": 0,
+   "why": "few"
+  },
+  {
+   "check": "R7",
+   "part": "decide",
+   "run": "blind run 2",
+   "schemes": 6,
+   "lawful": 0,
+   "why": "ok"
+  },
+  {
+   "check": "R8",
+   "part": "decide",
+   "run": "blind run 2",
+   "schemes": 10,
+   "lawful": 0,
+   "why": "ok"
+  },
+  {
+   "check": "R9",
+   "part": "prepare",
+   "run": "blind run 2",
+   "schemes": 6,
+   "lawful": 3,
+   "why": "lawful"
+  }
+ ]
+}

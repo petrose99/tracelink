@@ -1,0 +1,175 @@
+"""One case, two parts: Prepare, then Decide (step pd1, two-part-case-ux.md). Where a check's hits open is a rule
+on its latest blind run (tracelink/routing.py), read by checks/worklist.cypher from the findings graph; a case also
+opens in Prepare when record matching lists a pair on its copy that changes a finding. Hand over needs one line;
+Send back needs a reason; the first look in Decide waits until a record was opened; the case closes only in Decide,
+after the first look or with "No risk to address"; every move is one ledger line; the seal says who did what."""
+
+import json
+import pathlib
+import sys
+import threading
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import server  # noqa: E402
+from agent import brief as B  # noqa: E402
+from tracelink import parts as PT  # noqa: E402
+from tracelink import routing as RT  # noqa: E402
+from tracelink import verify_case as V  # noqa: E402
+from world.generate import build, write  # noqa: E402
+from tests.test_casecopy import call  # noqa: E402
+
+
+def to_prepare(base, ref):
+    """Return a Decide case to Prepare the way the page does before asking the agent."""
+    if call(base, f"/api/case/{ref}/part")[1]["part"] == "decide":
+        st, out = call(base, f"/api/case/{ref}/part", "POST", {"action": "agent"})
+        assert st == 200 and out["part"] == "prepare", out
+
+
+def ready(base, world, ref, wrong="The firm's contracts would show the price"):
+    """Bring an open case to where it can close: handed over if in Prepare, first question answered."""
+    if call(base, f"/api/case/{ref}/part")[1]["part"] == "prepare":
+        st, out = call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": wrong})
+        assert st == 200, out
+    seen = world._refs(ref)[:1] or ["any record"]
+    st, out = call(base, f"/api/case/{ref}/part", "POST", {"action": "firstlook", "seen": seen})
+    assert st == 200, out
+
+
+def test_the_routing_file_is_what_the_rule_gives_and_matches_the_spec():
+    assert RT.main(["--check"]) == 0
+    r = {x["check"]: x for x in RT.load()["routes"]}
+    assert sorted(c for c, x in r.items() if x["part"] == "decide") == ["R1", "R2", "R4", "R7", "R8"]
+    assert {c: x["why"] for c, x in r.items() if x["part"] == "prepare"} == \
+        {"R3": "few", "R5": "few", "R6": "few", "R9": "lawful"}
+    assert (r["R4"]["schemes"], r["R4"]["lawful"]) == (9, 1)        # exactly on the 1-in-10 line: stays in Decide
+    assert RT.strip_line(r["R9"]) == "Prepare first: in blind run 2, 3 of the 9 firms R9 raised were lawful"
+    assert RT.worklist_line(r["R3"]) == "R3 has too few blind results"
+
+
+def test_the_rule_reads_its_numbers_from_the_settings():
+    blind = {"summary": {"perCheck": {"R1": {"schemes": 5, "lookalikes": 0}, "R2": {"schemes": 9, "lookalikes": 1}}},
+             "worlds": [{"ordinary": [{"check": "R2"}]}]}
+    st = {"decide.minSchemes": 5, "decide.maxLawfulShare": 0.1, "run": "x", "runName": "run x"}
+    got = {x["check"]: (x["part"], x["why"]) for x in RT.routes(st, blind, ["R1", "R2", "R10"])["routes"]}
+    assert got == {"R1": ("decide", "ok"), "R2": ("prepare", "lawful"), "R10": ("prepare", "noblind")}
+    looser = {**st, "decide.maxLawfulShare": 0.2}
+    assert RT.routes(looser, blind, ["R2"])["routes"][0]["part"] == "decide"
+    assert RT.strip_line(RT.route("R10", None, st)) == "Prepare first: R10 is new and has not had a blind run"
+
+
+def test_the_worklist_query_sets_each_cases_part(site):
+    _, world, _ = site
+    rows = {r["ref"]: r for r in world.cases.rows}
+    for r in rows.values():
+        want = "prepare" if set(r["rel"]) & {"R3", "R5", "R6", "R9"} else "decide"
+        assert r["relPart"] == want and (r["relPrepare"] != []) == (want == "prepare"), r["ref"]
+    from checks import findings as F
+    bare = F.worklist(F.graph(world.cases.hits, world.cases.rec, routing=None), 5)
+    assert {r["part"] for r in bare} == {"prepare"}           # no routing file: every check counts as unproven
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "config", lambda: None)          # offline: no model calls
+    write(build(7), tmp_path / "w.rl").close()
+    srv, world = server.serve(tmp_path / "w.rl", 0, quiet=True, office_uri="off", cases_dir=tmp_path / "cases")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}", world, tmp_path / "cases"
+    srv.shutdown()
+    world.copies.close()
+
+
+def test_a_decide_case_waits_for_the_first_look_and_judging_needs_prepare(site):
+    base, world, folder = site
+    ref = "NV-T-047"
+    assert call(base, f"/api/case/{ref}/part")[1]["copy"] == "none"
+    assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
+    st, p = call(base, f"/api/case/{ref}/part")
+    assert st == 200 and p["part"] == "decide" and p["nothingToJudge"] is True and p["route"]["why"] == []
+    st, e = call(base, f"/api/case/{ref}/close", "POST", {"outcome": "explained", "reason": "x"})
+    assert st == 409 and "is there a risk to address" in e["error"]
+    assert call(base, f"/api/case/{ref}/guesses", "POST", {})[0] == 409          # the agent: Prepare only
+    st, e = call(base, f"/api/case/{ref}/part", "POST", {"action": "firstlook", "seen": ["not-a-record"]})
+    assert st == 409 and e["error"] == "open at least one record first"
+    st, p = call(base, f"/api/case/{ref}/part", "POST", {"action": "firstlook", "seen": world._refs(ref)[:1]})
+    assert st == 200 and p["firstLook"]["answer"] == "yes"
+    assert call(base, f"/api/case/{ref}/part", "POST", {"action": "firstlook", "seen": world._refs(ref)})[0] == 409
+    lines = [e for e in world.ledger.entries() if e["decision"] == "part"]
+    assert [(e["action"], e.get("to")) for e in lines] == [("opened", "decide"), ("firstlook", None)]
+
+
+def test_prepare_hands_over_with_one_line_and_decide_sends_it_back(site):
+    base, world, folder = site
+    ref = "NV-T-043"                    # R3: too few planted schemes in the blind run, so Prepare first
+    assert call(base, f"/api/case/{ref}/guesses", "POST", {})[0] == 200      # copy made, the agent asked
+    st, p = call(base, f"/api/case/{ref}/part")
+    assert p["part"] == "prepare" and p["route"]["why"][0]["check"] == "R3" and p["open"]
+    assert call(base, f"/api/case/{ref}/part", "POST", {"action": "firstlook", "seen": world._refs(ref)})[0] == 409
+    st, e = call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "  "})
+    assert st == 409 and e["error"] == "write what would show this is wrong"
+    st, p = call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "Different suppliers' invoices"})
+    assert st == 200 and p["part"] == "decide" and p["prepared"]["wrong"] == "Different suppliers' invoices"
+    assert p["prepared"]["leftOpen"]                     # the agent's suggestion was left open, and it says so
+    g = p["open"][0]
+    assert call(base, f"/api/case/{ref}/decide", "POST", {"guessId": g, "decision": "reject", "reason": "x",
+                                                          "seen": []})[0] == 409    # judged in Prepare only
+    st, e = call(base, f"/api/case/{ref}/part", "POST", {"action": "sendback", "reason": ""})
+    assert st == 409 and "why the case goes back" in e["error"]
+    st, p = call(base, f"/api/case/{ref}/part", "POST", {"action": "sendback", "reason": "Check the second supplier"})
+    assert st == 200 and p["part"] == "prepare" and p["sentBack"]["reason"] == "Check the second supplier"
+    # Get changes keeps the part
+    assert call(base, f"/api/case/{ref}/refresh", "POST", {})[0] == 200
+    assert call(base, f"/api/case/{ref}/part")[1]["sentBack"]["reason"] == "Check the second supplier"
+    moves = [(e["action"], e.get("from"), e.get("to")) for e in world.ledger.entries() if e["decision"] == "part"]
+    assert moves == [("opened", None, "prepare"), ("handover", "prepare", "decide"),
+                     ("sendback", "decide", "prepare")]
+
+
+def test_a_possible_link_that_changes_a_finding_opens_the_case_in_prepare(tmp_path):
+    srv, world = server.serve(ROOT / "data" / "demo.rl", 0, quiet=True, office_uri="off", cases_dir=tmp_path / "c")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        _linkage_case_opens_in_prepare(base, world)
+    finally:
+        srv.shutdown()
+        world.copies.close()
+
+
+def _linkage_case_opens_in_prepare(base, world):
+    lk = world.cases.linkage_demo()
+    assert lk, "the demo world has a record-linkage case"
+    assert call(base, f"/api/case/{lk['firm']}/copy", "POST", {})[0] == 200
+    p = call(base, f"/api/case/{lk['firm']}/part")[1]
+    assert p["part"] == "prepare" and [w["kind"] for w in p["route"]["why"]] == ["guess"]
+
+
+def test_no_risk_to_address_closes_without_a_brief_and_the_seal_says_who(site):
+    base, world, folder = site
+    ref = "NV-T-067"                    # R9: often lawful, so Prepare first
+    assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
+    body = {"outcome": "no-risk", "reason": "The return declares the owner", "seen": world._refs(ref)[:1]}
+    st, e = call(base, f"/api/case/{ref}/close", "POST", body)
+    assert st == 409 and "hand it over" in e["error"]
+    call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "A price list to unrelated buyers"})
+    assert call(base, f"/api/case/{ref}/close", "POST", {**body, "seen": []})[0] == 409
+    st, s = call(base, f"/api/case/{ref}/close", "POST", body)       # no brief needed for a first-look close
+    assert st == 200 and s["seal"]["outcome"]["outcomeLabel"] == "No risk to address"
+    sp = s["seal"]["parts"]
+    assert sp["opened"] == "prepare" and sp["firstLook"] == "no" and sp["wrong"] == "A price list to unrelated buyers"
+    assert PT.who_line(sp) == f"Prepared and decided by {sp['decidedBy']}"
+    r = V.verify(folder / f"{ref}.seal.json")
+    assert r["ok"], r["problems"]
+    assert any("who prepared and who decided: Prepared and decided by" in x for x in r["lines"])
+    assert call(base, f"/api/case/{ref}/part", "POST", {"action": "sendback", "reason": "x"})[0] == 409
+
+
+def test_a_copy_made_before_parts_closes_as_before():
+    assert PT.close_ready(PT.state({}), "explained", [], []) is None
+    assert PT.state({})["part"] is None
+    st = PT.opening({"part": "decide", "why": [], "run": "r", "checks": []})
+    assert PT.state(json.loads(json.dumps(PT.props(st)))) == st

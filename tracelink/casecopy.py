@@ -65,6 +65,7 @@ from checks import run as checks
 from tracelink import dump as D
 from tracelink import office as O
 from tracelink import letter as L
+from tracelink import parts as PT
 from tracelink import pull as P
 from tracelink import ontology as MODEL
 from agent import trace as T
@@ -405,11 +406,12 @@ class CaseCopy:
     def counts(self):
         return O.totals(self.open())
 
-    def seal(self, decisions=(), outcome=None, letter=None):
+    def seal(self, decisions=(), outcome=None, letter=None, parts=None):
         """Close the file, fingerprint it and write the plain JSON export beside it. Returns the seal.
         `decisions`: the review ledger's lines; those on this case go into the seal. `outcome`: how the officer closed
         the case (review.close_entry, step 4zv), kept in the seal so its fingerprint covers it. `letter`: the information
-        request as signed off and sent (tracelink/letter.py seal_part), also inside the fingerprint."""
+        request as signed off and sent (tracelink/letter.py seal_part), also inside the fingerprint. `parts`: the part the
+        case opened in, who prepared it with their line and who decided it (tracelink/parts.py seal_part, step pd1)."""
         if self.sealed:
             return json.loads(self.seal_path.read_text())
         db = self.open()
@@ -432,6 +434,7 @@ class CaseCopy:
                 "decisions": [e for e in decisions if e.get("case") == self.ref and e.get("decision") != "close"],
                 **({"outcome": outcome} if outcome else {}),
                 **({"letter": letter} if letter else {}),
+                **({"parts": parts} if parts else {}),
                 "sealedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         seal["sealSha256"] = seal_sha256(seal)
         self.seal_path.write_text(json.dumps(seal, indent=1))
@@ -459,8 +462,9 @@ class Desk:
     `amended(keys)` gives the office's amendments that supersede any of `keys` (review/amended.cypher on wherever the
     later batch is kept); none by default."""
 
-    def __init__(self, folder, read, hits, cli=None, amended=None):
+    def __init__(self, folder, read, hits, cli=None, amended=None, opened=None):
         self.folder, self.read, self.hits, self.cli = pathlib.Path(folder), read, hits, cli or (lambda: None)
+        self.opened = opened     # opened(ref) once a new copy is made (the server gives it its part, step pd1)
         self.amended = amended or (lambda keys: [])
         self.lock = threading.Lock()
         self.desks = {}      # ref -> (pool, CaseCopy, lock)
@@ -510,6 +514,8 @@ class Desk:
             self._make(ref, pool, cc)
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
+        if self.opened:
+            self.opened(ref)
         return self.status(ref)
 
     def note(self, ref, **extra):
@@ -558,7 +564,9 @@ class Desk:
                 raise ValueError("this case is already closed and sealed")
             pool.submit(lambda: mark(cc.open())).result()
             letter = L.seal_part(pool.submit(lambda: L.read(cc.open())).result())
-            pool.submit(cc.seal, list(decisions), outcome, letter).result()
+            parts = PT.seal_part(pool.submit(lambda: PT.read(cc.open())).result(), outcome.get("officer"),
+                                  outcome.get("outcome"))
+            pool.submit(cc.seal, list(decisions), outcome, letter, parts).result()
         return self.status(ref)
 
     def refresh(self, ref):
@@ -577,6 +585,7 @@ class Desk:
             runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
             pulled = pool.submit(lambda: P.pulled_ids(cc.open())).result()  # and the records they pulled in (4zr)
             letter = pool.submit(lambda: L.read(cc.open())).result()        # the letter as signed or sent (4zv)
+            part = pool.submit(lambda: PT.read(cc.open())).result()         # the case's part and its moves (pd1)
             amds = pool.submit(lambda: kept_amendments(cc.open())).result()  # and the amendments pulled in (sh1)
             self._make(ref, pool, cc)
             if pulled:      # read again from the office store as it is now, before the runs' READ links are made
@@ -597,6 +606,8 @@ class Desk:
             pool.submit(put_back).result()
             if letter["state"] != "draft":
                 pool.submit(lambda: L.write(cc.open(), letter)).result()
+            if part["part"] is not None:
+                pool.submit(lambda: PT.write(cc.open(), part)).result()
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
@@ -752,6 +763,22 @@ class Desk:
             new = step(cur)
             pool.submit(lambda: L.write(cc.open(), new)).result()
             return new
+
+    def part(self, ref, step=None):
+        """The case's part (step pd1): its state, or with `step(state) -> (new state, result)` one move, written on the
+        copy under the case's lock; returns (new state, result). None if there is no copy; Refused if it is sealed."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            cur = pool.submit(lambda: PT.read(cc.open())).result()
+            if step is None:
+                return cur
+            if cc.sealed:
+                raise PT.Refused("this case is closed and sealed; its part cannot change")
+            new, out = step(cur)
+            pool.submit(lambda: PT.write(cc.open(), new)).result()
+            return new, out
 
     def run(self, ref, fn, timeout=None):
         """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd). With a timeout in seconds,

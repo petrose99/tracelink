@@ -3,6 +3,7 @@
 export const OUTCOMES = {
   "request-sent": "Information request sent",
   "explained": "Explained by records, no further action",
+  "no-risk": "No risk to address",
   "review": "Passed on for review",
   "audit": "Passed on for an audit",
 } as const;

@@ -70,9 +70,13 @@ def write(db, hits, rec):
     return db
 
 
-def graph(hits, rec):
-    """A fresh in-memory Relate graph holding the findings (use it on the thread that made it)."""
-    return write(relate.connect(":memory:"), hits, rec)
+def graph(hits, rec, routing="file"):
+    """A fresh in-memory Relate graph holding the findings (use it on the thread that made it), with the routing
+    settings and each check's route (tracelink/routing.py, step pd1) that checks/worklist.cypher reads. `routing`:
+    "file" reads checks/routing.json; None leaves them out (every case then opens in Prepare)."""
+    from tracelink import routing as RT
+    db = write(relate.connect(":memory:"), hits, rec)
+    return RT.write(db, RT.load() if routing == "file" else routing)
 
 
 def worklist(db, slots):

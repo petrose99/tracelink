@@ -16,6 +16,7 @@ from agent import brief as B  # noqa: E402
 from tracelink import letter as L  # noqa: E402
 from tracelink import verify_case as V  # noqa: E402
 from tests.test_casecopy import call  # noqa: E402
+from tests.test_parts import ready  # noqa: E402
 from tests.test_review import site  # noqa: E402,F401
 
 REF = "NV-T-047"
@@ -80,8 +81,9 @@ def test_the_letter_route_keeps_the_steps_on_the_copy_and_in_the_ledger(site, mo
     assert call(base, url, "POST", {"action": "signoff", "text": V.DEMO_LETTER})[0] == 200
     st, s = call(base, url, "POST", {"action": "sent"})
     assert st == 200 and s["state"] == "sent" and s["due"] == L.due(s["sentAt"])
-    lines = [json.loads(x) for x in (folder / "ledger.jsonl").read_text().splitlines()]
+    lines = [x for x in map(json.loads, (folder / "ledger.jsonl").read_text().splitlines()) if x["decision"] != "part"]
     assert [x["step"] for x in lines] == ["signoff", "change", "signoff", "sent"]
+    ready(base, world, REF)
     st, c = call(base, f"/api/case/{REF}/close", "POST", {"outcome": "request-sent", "reason": "Asked for the contracts"})
     assert st == 200 and c["seal"]["letter"]["text"] == V.DEMO_LETTER and c["closed"]["letterSent"] is True
     assert call(base, url, "POST", {"action": "change"})[0] == 409                                   # sealed
@@ -97,6 +99,7 @@ def test_a_firm_no_check_fired_on_has_no_letter_and_cannot_close_as_request_sent
     quiet = next(t for t in sorted(world.cases.taxpayers) if not any(t in h["members"] for h in world.cases.hits))
     assert call(base, f"/api/case/{quiet}/copy", "POST", {})[0] == 200
     assert call(base, f"/api/case/{quiet}/letter", "POST", {"action": "signoff", "text": V.DEMO_LETTER})[0] == 409
+    ready(base, world, quiet)
     st, e = call(base, f"/api/case/{quiet}/close", "POST", {"outcome": "request-sent", "reason": "x"})
     assert st == 400 and "no information request" in e["error"]
 
@@ -224,8 +227,9 @@ def test_the_second_look_on_the_server_reaches_the_ledger_the_seal_and_verify_ca
     st, s = call(base, url, "POST", {"action": "look", "reviewer": "Lindiwe P.", "result": "agree"})
     assert st == 200 and s["look"] == "agreed" and call(base, url)[1]["lookBy"] == "Lindiwe P."
     assert call(base, url, "POST", {"action": "sent"})[0] == 200
-    lines = [json.loads(x) for x in (folder / "ledger.jsonl").read_text().splitlines()]
+    lines = [x for x in map(json.loads, (folder / "ledger.jsonl").read_text().splitlines()) if x["decision"] != "part"]
     assert [x["step"] for x in lines] == ["signoff", "ask", "look", "sent"]
+    ready(base, world, REF)
     st, c = call(base, f"/api/case/{REF}/close", "POST", {"outcome": "request-sent", "reason": "Asked for the contracts"})
     assert st == 200 and c["seal"]["letter"]["look"]["lookBy"] == "Lindiwe P."
     r = V.verify(folder / f"{REF}.seal.json")

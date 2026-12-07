@@ -44,6 +44,8 @@ OFFICER = "Demo officer"
 STATE_FILE = "demo-state.json"
 SEED = 7
 COPY = ("NV-T-048", "NV-T-067", "NV-T-044")
+# The line the demo officer writes when handing a Prepare case over (step pd1).
+HANDOVER_LINE = "A contract or price list showing the dealings were at arm's length"
 CLOSE = (
     ("NV-T-048", {"outcome": "request-sent", "reason": "Asked the firm to explain the payments to Elm Minerals"}),
     ("NV-T-067", {"outcome": "explained", "reason": "The records explain the trade"}),
@@ -132,7 +134,14 @@ def run(world, seed=SEED, say=print):
         for b in bodies:
             _ok(f"letter {b['action']} on {ref}", world.letter_step(ref, {**b, "officer": OFFICER}))
             steps.append(f"letter {b['action']} on {ref}")
-        for ref, body in CLOSE:
+        for ref, body in CLOSE:     # step pd1: a case closes in Decide, after its first look
+            if (world.copies.part(ref) or {}).get("part") == "prepare":
+                _ok(f"hand over {ref}", world.part_move(ref, {"action": "handover", "wrong": HANDOVER_LINE,
+                                                               "officer": OFFICER}))
+                steps.append(f"handed over {ref} to Decide")
+            _ok(f"first look on {ref}", world.part_move(ref, {"action": "firstlook", "seen": world._refs(ref)[:1],
+                                                               "officer": OFFICER}))
+            steps.append(f"first look on {ref}: a risk to address")
             _ok(f"close {ref}", world.close_case(ref, {**body, "officer": OFFICER}))
             steps.append(f"closed and sealed {ref}: {body['outcome']}")
         day = dt.date.today().isoformat()

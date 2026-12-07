@@ -51,7 +51,7 @@ def test_fresh_start_has_the_closed_the_returned_and_the_waiting_case(tmp_path, 
 
         # Every ledger line is marked; the briefs were written offline; the batch is dated the day it ran.
         lines = [json.loads(x) for x in (cases / "ledger.jsonl").read_text().splitlines()]
-        assert {e["decision"] for e in lines} == {"letter", "close", "recheck"}
+        assert {e["decision"] for e in lines} == {"letter", "close", "recheck", "part"}
         assert all(e["madeBy"] == "demo setup" for e in lines)
         for ref in ("NV-T-048", "NV-T-067"):
             assert json.loads((cases / f"{ref}.brief.json").read_text())["brief"]["mode"] == "offline"
