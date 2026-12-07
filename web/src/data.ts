@@ -498,6 +498,8 @@ export interface DrawEdge {
   records: string[];
   question: DrawQuestion | null;
   step: number;
+  /** false: the link has no direction (a check drawn between two firms); the line gets no arrowhead (4zx2). */
+  directed?: boolean;
   /** Time on the line (graph API contract, docs/wayfinder-reports/147/graph-api-neo4j.md): `event` (date or dates),
    * `period`, `state` (validFrom..validTo, null = still open) or `none`. Optional: older servers send none. */
   dateKind?: DateKind | null;

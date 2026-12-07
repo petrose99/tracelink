@@ -4,7 +4,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
  * are Neo4j Browser's published design values; the code is ours. Coordinates are layout units with y pointing down. */
 
 export const CHARGE = -400;
-export const LINK_GAP = 90;               // link length = r1 + r2 + 90
+export const LINK_GAP = 120;              // link length = r1 + r2 + 120: room for the names under the dots (4zx2)
 export const COLLIDE_PAD = 25;            // collision radius = r + 25: circles never overlap
 export const CENTRE_PULL = 0.03;
 export const VELOCITY_DECAY = 0.4;

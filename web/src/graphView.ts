@@ -3,18 +3,22 @@ import Sigma from "sigma";
 import type { MouseCoords } from "sigma/types";
 import { ForceLayout, DRAG_ALPHA, DRAG_TARGET, treeLayout } from "./graphLayout";
 import {
-  FADED_ALPHA, FOCUS, HOVER, MIN_CAPTION_PX, NODE_FONT, PHONE_NODE_CAPTION_MIN_PX, PHONE_REL_CAPTION_MIN_PX, READABLE_FIT, REL_FONT, SELECTED, ZOOM_FIT_PAD, ZOOM_MAX, ZOOM_MIN,
-  HEAD, NODE_BORDER, REL_COLOR, REL_WIDTH, REL_TEXT,
-  distToPath, fanOut, fitCaption, nodeFont, paintCallout, paintNode, paintRel, relGeometry, traceHead, traceRel, widestGap,
+  FADED_ALPHA, FOCUS, HOVER, MIN_CAPTION_PX, NODE_FONT, PHONE_NODE_CAPTION_MIN_PX, PHONE_REL_CAPTION_MIN_PX, READABLE_FIT, REL_CAPTION_MIN_PX, REL_FONT, SELECTED, ZOOM_FIT_PAD, ZOOM_MAX, ZOOM_MIN,
+  HEAD, NAME_LINES, NAME_WIDTH, NODE_BORDER, REL_COLOR, REL_WIDTH, REL_TEXT,
+  distToPath, fanOut, nameDepth, nameLines, nodeFont, paintCallout, paintName, paintNode, paintRel, relGeometry, showsIcon, traceHead, traceRel, widestGap,
   type CaptionLine, type Pt, type RelGeom, type Swatch,
 } from "./graphStyle";
+import { ICON_SHARE, iconPath, type IconName } from "./graphIcons";
 
 /* The Neo4j-style graph view (research 85). Sigma.js 4 owns the camera, the pointer, touch and wheel handling and the
  * render loop; our canvas layer, drawn after each sigma render, paints the Neo4j look (graphStyle.ts) from the
  * layout (graphLayout.ts). Principles: P7 rings, P8 captions by zoom, P9–P12 layout, P13–P18 interaction, P21 scale. */
 
-export interface ViewNode { key: string; caption: string; r: number; swatch: Swatch; title: string }
-export interface ViewLink { key: string; from: string; to: string; caption: string }
+/** A dot: `icon` is its kind's outline icon (null: a plain dot), `kind` the kind in words for the hover callout
+ * ("Rosa Lima · person"), `isCase` the case dot (its name gets the "This case" line). */
+export interface ViewNode { key: string; caption: string; r: number; swatch: Swatch; title: string; icon?: IconName | null; kind?: string; isCase?: boolean }
+/** A line: `arrow` false for a link with no direction ("Same director", a check between two firms). */
+export interface ViewLink { key: string; from: string; to: string; caption: string; arrow?: boolean }
 export type LayoutMode = "force" | "tree";
 
 export interface ViewEvents {
@@ -63,7 +67,7 @@ export class NeoGraphView {
   private links: ViewLink[] = [];
   private byKey = new Map<string, ViewNode>();
   private neighbours = new Map<string, Set<string>>();
-  private captions = new Map<string, { text: string; r: number; lines: CaptionLine[] }>();
+  private captions = new Map<string, { text: string; lines: CaptionLine[] }>();
   private geoms = new Map<string, RelGeom>();
   private measureCtx: CanvasRenderingContext2D;
   private k1 = 1;                         // screen px per layout unit at camera ratio 1
@@ -391,9 +395,10 @@ export class NeoGraphView {
     const box = (list: typeof ns) => {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const n of list) {
-        const m = n.r + 14;
-        x0 = Math.min(x0, (n.x ?? 0) - m); x1 = Math.max(x1, (n.x ?? 0) + m);
-        y0 = Math.min(y0, (n.y ?? 0) - m); y1 = Math.max(y1, (n.y ?? 0) + m);
+        // Names sit under the dots (4zx2): the box reaches half a name's width to the sides and two lines below.
+        const m = n.r + 14, side = Math.max(m, NAME_WIDTH / 2 + 4), below = Math.max(m, nameDepth(n.r, NAME_LINES + 1));
+        x0 = Math.min(x0, (n.x ?? 0) - side); x1 = Math.max(x1, (n.x ?? 0) + side);
+        y0 = Math.min(y0, (n.y ?? 0) - m); y1 = Math.max(y1, (n.y ?? 0) + below);
       }
       return { x0, x1, y0, y1 };
     };
@@ -577,11 +582,15 @@ export class NeoGraphView {
 
   private captionOf(n: ViewNode): CaptionLine[] {
     const c = this.captions.get(n.key);
-    if (c && c.text === n.caption && c.r === n.r) return c.lines;
+    if (c && c.text === n.caption) return c.lines;
     this.measureCtx.font = nodeFont();
-    const lines = fitCaption(n.caption, n.r, NODE_FONT, (s) => this.measureCtx.measureText(s).width);
-    this.captions.set(n.key, { text: n.caption, r: n.r, lines });
+    const lines = nameLines(n.caption, (s) => this.measureCtx.measureText(s).width);
+    this.captions.set(n.key, { text: n.caption, lines });
     return lines;
+  }
+
+  private nodePaint(n: ViewNode, x: number, y: number, caps: boolean, ring: string | null, alpha: number, iconScale: number) {
+    return { x, y, r: n.r, caption: caps ? this.captionOf(n) : [], swatch: n.swatch, ring, alpha, icon: n.icon ?? null, iconScale, isCase: !!n.isCase };
   }
 
   /** The pre-87 grouping, rebuilt every paint (kept so PERF.cache = false measures the old cost). */
@@ -618,7 +627,7 @@ export class NeoGraphView {
         if (onlyIf && !loop && !onlyIf((a.x + b.x) / 2, (a.y + b.y) / 2, Math.hypot(a.x - b.x, a.y - b.y) / 2 + 40)) return;
         const bend = loop ? 0 : (l.from === first ? bends[i] : -bends[i]);
         const at = loop ? loopAt + ((i - (group.length - 1) / 2) * Math.PI) / 6 : 0;
-        this.geoms.set(l.key, relGeometry(a, loop ? null : b, ra, rb, bend, at, l.caption, measure));
+        this.geoms.set(l.key, relGeometry(a, loop ? null : b, ra, rb, bend, at, l.caption, measure, l.arrow !== false));
       });
     }
   }
@@ -636,7 +645,7 @@ export class NeoGraphView {
     const { width, height } = this.sigma.getDimensions();
     const v0 = this.toLayout({ x: 0, y: 0 }), v1 = this.toLayout({ x: width, y: height });
     const visible = (x: number, y: number, m: number) => x + m >= v0.x && x - m <= v1.x && y + m >= v0.y && y - m <= v1.y;
-    const nodeMin = this.narrow ? PHONE_NODE_CAPTION_MIN_PX : MIN_CAPTION_PX, relMin = this.narrow ? PHONE_REL_CAPTION_MIN_PX : MIN_CAPTION_PX;
+    const nodeMin = this.narrow ? PHONE_NODE_CAPTION_MIN_PX : MIN_CAPTION_PX, relMin = this.narrow ? PHONE_REL_CAPTION_MIN_PX : REL_CAPTION_MIN_PX;
     const nodeCaps = s * NODE_FONT >= nodeMin, relCaps = s * REL_FONT >= relMin;
     // Hover lights the neighbourhood and fades the rest (P17).
     const hn = this.hover?.t === "node" ? this.hover.key : null;
@@ -686,7 +695,7 @@ export class NeoGraphView {
       if (!light && s * HEAD >= 1.5) {                       // heads smaller than 1.5 px are not drawn
         ctx.fillStyle = REL_COLOR;
         ctx.beginPath();
-        for (const g of plain) traceHead(ctx, g);
+        for (const g of plain) if (g.arrow) traceHead(ctx, g);
         ctx.fill();
       }
       if (showRelCaps) {
@@ -720,13 +729,31 @@ export class NeoGraphView {
         for (const n of ns) { const { x, y } = pos(n.key); ctx.moveTo(x + n.r, y); ctx.arc(x, y, n.r, 0, Math.PI * 2); }
         ctx.fillStyle = sw.fill; ctx.fill();
         ctx.lineWidth = sw.width ?? NODE_BORDER; ctx.strokeStyle = sw.border; ctx.stroke();
-        if (showNodeCaps) {
-          ctx.font = nodeFont(); ctx.fillStyle = sw.text; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-          for (const n of ns) { const { x, y } = pos(n.key); for (const l of this.captionOf(n)) ctx.fillText(l.text, x, y + l.y); }
+        // Icons (4zx2): one path and one stroke per icon colour and dot size, while an icon is 8px or more on screen.
+        if (!light) {
+          const icons = new Map<number, Path2D>();
+          for (const n of ns) {
+            if (!n.icon || !showsIcon(n.r, s)) continue;
+            const { x, y } = pos(n.key), size = 2 * n.r * ICON_SHARE, k = size / 24;
+            const path = icons.get(n.r) ?? icons.set(n.r, new Path2D()).get(n.r)!;
+            path.addPath(iconPath(n.icon), new DOMMatrix([k, 0, 0, k, x - size / 2, y - size / 2]));
+          }
+          if (icons.size) {
+            ctx.strokeStyle = sw.text; ctx.lineCap = "round"; ctx.lineJoin = "round";
+            for (const [r, path] of icons) { ctx.lineWidth = (2 * 2 * r * ICON_SHARE) / 24; ctx.stroke(path); }
+            ctx.lineCap = "butt";
+          }
+        }
+      }
+      // Names under the dots, after every dot, so a neighbour's circle never covers one.
+      if (showNodeCaps) {
+        for (const { alpha, ns } of groups.values()) {
+          ctx.globalAlpha = alpha;
+          for (const n of ns) { const { x, y } = pos(n.key); paintName(ctx, x, y + n.r, this.captionOf(n), !!n.isCase); }
         }
       }
       ctx.globalAlpha = 1;
-      for (const n of ringed) { const { x, y } = pos(n.key); paintNode(ctx, { x, y, r: n.r, caption: showNodeCaps ? this.captionOf(n) : [], swatch: n.swatch, ring: ringOf(n.key), alpha: nodeAlpha(n.key) }, showNodeCaps); }
+      for (const n of ringed) { const { x, y } = pos(n.key); paintNode(ctx, this.nodePaint(n, x, y, showNodeCaps, ringOf(n.key), nodeAlpha(n.key), light ? 0 : s), showNodeCaps); }
       if (this.mode === "force" && this.pinned.size) {
         // A pinned node carries a small pin mark at its top right.
         ctx.fillStyle = "#2A2C34";
@@ -743,7 +770,7 @@ export class NeoGraphView {
       for (const n of order) {
         const { x, y } = pos(n.key);
         if (!visible(x, y, n.r + 12)) continue;
-        paintNode(ctx, { x, y, r: n.r, caption: showNodeCaps ? this.captionOf(n) : [], swatch: n.swatch, ring: ringOf(n.key), alpha: nodeAlpha(n.key) }, showNodeCaps);
+        paintNode(ctx, this.nodePaint(n, x, y, showNodeCaps, ringOf(n.key), nodeAlpha(n.key), light ? 0 : s), showNodeCaps);
         if (this.pinned.has(n.key) && this.mode === "force") {
           // A pinned node carries a small pin mark at its top right.
           ctx.beginPath();
@@ -761,10 +788,16 @@ export class NeoGraphView {
       ctx.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
       ctx.strokeRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y));
     }
-    if (callouts.length) {
+    const hovered = hn ? this.byKey.get(hn) : null;
+    if (callouts.length || hovered?.kind) {
       // In screen px, over everything, kept inside the frame.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       for (const g of callouts) paintCallout(ctx, g.full, o.x + s * g.mid.x, o.y + s * g.mid.y, width, height, FIT_TOP);
+      // A hovered dot names its kind in words (never meaning by colour or icon alone): "Rosa Lima · person", above it.
+      if (hovered?.kind) {
+        const { x, y } = pos(hovered.key);
+        paintCallout(ctx, `${hovered.title} · ${hovered.kind}`, o.x + s * x, o.y + s * (y - hovered.r) - 16, width, height, FIT_TOP);
+      }
     }
   }
 }

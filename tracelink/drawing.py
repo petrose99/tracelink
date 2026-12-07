@@ -349,7 +349,8 @@ def drawing(db, tin, rel, fired_of):
                 srcs = (c.get("proof") or {}).get("sources") or []
                 fam = next((SYSTEM_FAMILY[s["system"]] for s in srcs if s.get("system") in SYSTEM_FAMILY), "register")
                 o["family"] = o["family"] or fam
-                edge(seed, o["key"], c["name"], fam, n=len(srcs) or 1, pks=[s["recordId"] for s in srcs])
+                # a check between two firms has no direction: the line gets no arrowhead (4zx2)
+                edge(seed, o["key"], c["name"], fam, n=len(srcs) or 1, pks=[s["recordId"] for s in srcs])["directed"] = False
             unit(0, 0, o["family"] or "register", [o["key"]])
 
     return release(seed, nodes, edges, units)

@@ -4,10 +4,11 @@ import { loadNodeInfo, loadSchema, type Dealings, type DrawEdge, type DrawNode, 
 import { CLOSED, graphId, kindKeyOfLabel, opens } from "../graphSource";
 import { hubCount, kindWord, nodeName, ringLayout, tableOrder } from "../relLayout";
 import {
-  KIND_ORDER, PALETTE, kindName as kindWordOf, noteLabel, SIZE_STEPS, radiusOf, styleOf, swatchOf,
+  KIND_ORDER, PALETTE, hasDirection, kindName as kindWordOf, noteLabel, SIZE_STEPS, radiusOf, styleOf, swatchOf,
   type CaptionKey, type KindKey, type KindStyle, type StyleRules, type Swatch,
 } from "../graphStyle";
 import { NeoGraphView, PERF, type LayoutMode } from "../graphView";
+import { ICONS, iconOf, type IconName } from "../graphIcons";
 import { lineSpan } from "../graphTools";
 import { TABLE_CAP, caseTableOrder } from "../tableOrder";
 
@@ -49,6 +50,11 @@ export function nodeText(n: DrawNode): string {
 export const kindKey = (n: DrawNode): KindKey => (n.seed ? "seed" : n.glabel ? `l:${n.glabel}` : n.kind);
 /** A dot's kind in words: the graph label's word for a record ("VAT return"), else the drawing kind's. */
 const kindOfNode = (n: DrawNode) => (n.glabel ? kindWordOf(kindKey(n)) : kindWord(n.kind));
+
+/** A line's caption on the drawing: a summed line (payments or invoices, one line per direction) carries its count,
+ * "Pays · 4", as Bloom's grouped relationship does (4zx2). */
+export const lineCaption = (e: DrawEdge): string =>
+  e.n > 1 && (e.total != null || (e.byMonth?.length ?? 0) > 0) ? `${e.label} · ${e.n}` : e.label;
 
 function captionFor(n: DrawNode, by: CaptionKey): string {
   if (by === "kind") return n.seed ? "This case" : kindOfNode(n);
@@ -139,9 +145,10 @@ export function RelDrawing({ d, part, sel, onSelect, onExpand, label, narrow, st
     v.setData(
       nodes.map((n) => {
         const k = kindKey(n), st = styleOf(styles, k);
-        return { key: n.key, caption: captionFor(n, st.caption), r: radiusOf(st, n.count, maxCount), swatch: swatchOf(styles, k), title: nodeText(n) };
+        return { key: n.key, caption: captionFor(n, st.caption), r: radiusOf(st, n.count, maxCount), swatch: swatchOf(styles, k), title: nodeText(n),
+          icon: iconOf(k), kind: kindOfNode(n).replace(/\s*\(.*\)$/, "").toLowerCase(), isCase: n.seed };
       }),
-      edges.map((e) => ({ key: e.key, from: e.from, to: e.to, caption: e.label })),
+      edges.map((e) => ({ key: e.key, from: e.from, to: e.to, caption: lineCaption(e), arrow: hasDirection(e) })),
       grewFrom,
     );
     if (place && placed.current !== place.n) { placed.current = place.n; v.place(place.positions, place.pinned); }
@@ -260,11 +267,22 @@ function collapse(nodes: string[], edges: string[]): Sel {
 
 /* ---------- The inspector: legend (overview) or what is selected (P13, P20) ---------- */
 
-export function Chip({ sw, children, onClick, pressed, label }: { sw?: Swatch; children: ReactNode; onClick?: () => void; pressed?: boolean; label?: string }) {
+/** A kind's outline icon as inline SVG (the same Lucide paths the drawing strokes), for the legend chips. */
+export function KindIcon({ name }: { name: IconName }) {
+  return (
+    <svg className="chip-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {ICONS[name].map((d) => <path key={d} d={d} />)}
+    </svg>
+  );
+}
+
+export function Chip({ sw, children, onClick, pressed, label, icon }: { sw?: Swatch; children: ReactNode; onClick?: () => void; pressed?: boolean; label?: string; icon?: IconName | null }) {
   const style = sw ? { background: sw.fill, borderColor: sw.border, color: sw.text } : undefined;
+  const body = <>{icon && <KindIcon name={icon} />}{children}</>;
   return onClick
-    ? <button type="button" className={`chip${sw ? "" : " rel"}`} style={style} onClick={onClick} aria-pressed={pressed} aria-label={label}>{children}</button>
-    : <span className={`chip${sw ? "" : " rel"}`} style={style}>{children}</span>;
+    ? <button type="button" className={`chip${sw ? "" : " rel"}`} style={style} onClick={onClick} aria-pressed={pressed} aria-label={label}>{body}</button>
+    : <span className={`chip${sw ? "" : " rel"}`} style={style}>{body}</span>;
 }
 
 /** The link-type switches' state (step 15): every type in the drawing with its line count (counted before the filter),
@@ -298,7 +316,7 @@ export function Overview({ part, styles, editing, onEdit, onSelect, sw }: {
       <div className="chips">
         <Chip>All ({part.nodes.length})</Chip>
         {kinds.map(({ k, n }) => (
-          <Chip key={k} sw={swatchOf(styles, k)} pressed={editing === k} onClick={() => onEdit(editing === k ? null : k)} label={`${kindWordOf(k)}, ${n}: change how it is drawn`}>
+          <Chip key={k} sw={swatchOf(styles, k)} icon={iconOf(k)} pressed={editing === k} onClick={() => onEdit(editing === k ? null : k)} label={`${kindWordOf(k)}, ${n}: change how it is drawn`}>
             {kindWordOf(k)} ({n})
           </Chip>
         ))}
@@ -472,7 +490,7 @@ function WholeGraph({ schema: g, styles }: { schema: GSchema; styles: StyleRules
           )}
           {kinds.length > 0 && (
             <ul className="chips plain" aria-label="Kinds in the whole graph">
-              {kinds.map((l) => <li key={l.label}><Chip sw={swatchOf(styles, kindKeyOfLabel(l.label))}>{kindName(l)} ({fmt(l.count)})</Chip></li>)}
+              {kinds.map((l) => <li key={l.label}><Chip sw={swatchOf(styles, kindKeyOfLabel(l.label))} icon={iconOf(kindKeyOfLabel(l.label))}>{kindName(l)} ({fmt(l.count)})</Chip></li>)}
             </ul>
           )}
           {types.length > 0 && (
@@ -628,7 +646,7 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
     return (
       <section className="rel-detail stack-sm" aria-labelledby="rd-h" aria-live="polite">
         <h3 id="rd-h" className="h-small">{[ns.length && (ns.length === 1 ? "1 dot" : `${ns.length} dots`), es.length && (es.length === 1 ? "1 line" : `${es.length} lines`)].filter(Boolean).join(" and ")} selected</h3>
-        {ns.length > 0 && <div className="chips">{ns.map((n) => <Chip key={n.key} sw={swatchOf(styles, kindKey(n))} onClick={() => onSelect({ t: "node", key: n.key })}>{nodeText(n)}</Chip>)}</div>}
+        {ns.length > 0 && <div className="chips">{ns.map((n) => <Chip key={n.key} sw={swatchOf(styles, kindKey(n))} icon={iconOf(kindKey(n))} onClick={() => onSelect({ t: "node", key: n.key })}>{nodeText(n)}</Chip>)}</div>}
         {es.length > 0 && (
           <ul className="plain small">{es.map((e) => <li key={e.key}><button type="button" className="linkish" onClick={() => onSelect({ t: "edge", key: e.key })}>{edgeWords(e, byKey)}</button></li>)}</ul>
         )}
@@ -644,7 +662,7 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
     const more = actions.canExpand(n.key);
     return (
       <section className="rel-detail stack-sm" aria-labelledby="rd-h" aria-live="polite">
-        <Chip sw={swatchOf(styles, kindKey(n))}>{kindWordOf(kindKey(n))}</Chip>
+        <Chip sw={swatchOf(styles, kindKey(n))} icon={iconOf(kindKey(n))}>{kindWordOf(kindKey(n))}</Chip>
         <h3 id="rd-h" className="h-small">
           {n.seed ? <>{nodeName(n)} ({n.asked ? "this case, the one asked" : "this case"})</> : n.kind === "firm" && isFirmRef(n.ref) && n.ref !== me
             ? <><a href={`#/case/${n.ref}`}>{nodeName(n)}</a>{n.label && <> · <span className="mono">{n.ref}</span></>}</>

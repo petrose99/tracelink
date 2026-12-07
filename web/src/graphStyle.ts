@@ -1,20 +1,26 @@
-import type { DrawKind } from "./data";
+import type { DrawEdge, DrawKind } from "./data";
+import { ICON_MIN_PX, ICON_SHARE, iconPath, type IconName } from "./graphIcons";
 
 /* The drawing style (research 85, principles P1–P8; DESIGN.md The Drawing Rule): a property-graph look (round dots,
  * captions inside, arrowed lines) drawn by our own code with Tracelink's own colours. No Neo4j code or palette is used
  * and nothing here implies Neo4j's endorsement. Everything is drawn in layout units (pixels at zoom 1): one canvas
- * transform scales the whole picture. */
+ * transform scales the whole picture. The drawing look (4zx2, drawing-look-ux.md): an outline icon inside each dot,
+ * the name under it, the case larger with a "This case" line, arrows only on lines with a direction, 1.5px grey
+ * shafts with 10px captions. */
 
 export const NODE_R = 25;                 // diameter 50px
 export const NODE_BORDER = 2;
 export const CASE_BORDER = 4;            // the case dot's thicker ring
-export const NODE_FONT = 10;
-export const REL_WIDTH = 1;
+export const NODE_FONT = 11;            // the name, under the dot
+export const NAME_WIDTH = 96, NAME_LINES = 2, NAME_GAP = 4, NAME_LINE = 13, NAME_HALO = 2;
+export const NAME_TEXT = "#232733";     // 14.9:1 on white
+export const CASE_LINE = "This case";   // the case dot's second caption line, weight 500
+export const REL_WIDTH = 1.5;
 export const REL_COLOR = "#8A909C";       // 3.2:1 on white
-export const REL_FONT = 8;
+export const REL_FONT = 10;
 export const REL_PAD = 3;
 export const REL_TEXT = "#232733";        // 14.9:1 on white
-export const HEAD = REL_WIDTH + 6;        // arrowhead width = length = shaft + 6
+export const HEAD = 9;                    // arrowhead width = length, for a 1.5px shaft
 export const DEFLECTION_STEP = 30;        // degrees between parallel lines
 export const DEFLECTION_MAX = 150;
 export const RING_GAP = 4, RING_WIDTH = 8;  // ring at r + 4, 8px stroke → covers r..r+8
@@ -31,6 +37,8 @@ export const ZOOM_MIN = 0.1, ZOOM_MAX = 2, ZOOM_FIT_PAD = 0.05;
 /** The phone breakpoint the graph page uses (drawing, time strip, Cypher cheat sheet); matches styles.css 760 px. */
 export const PHONE_MEDIA = "(max-width: 760px)";
 export const MIN_CAPTION_PX = 5;
+/** Line captions are drawn while they are 6px or more on screen (4zx2). */
+export const REL_CAPTION_MIN_PX = 6;
 export const PHONE_NODE_CAPTION_MIN_PX = 7;
 export const PHONE_REL_CAPTION_MIN_PX = 6;
 /** On a phone, a fit after an expand stops here (dot captions 8 px, line captions 6.4 px) and pans to the new dots
@@ -130,10 +138,12 @@ export const labelWord = (label: string): string => {
 /** The everyday name of a kind ("Firm", "This case", "VAT return"). */
 export const kindName = (k: KindKey): string => (isLabelKey(k) ? labelWord(k.slice(2)) : FIXED_NAME[k]);
 const defaultColor = (k: KindKey): number => (isLabelKey(k) ? labelColor(k.slice(2)) : DEFAULT_COLOR[k]);
-/** Every kind starts the same size (Neo4j draws all nodes alike until a rule says otherwise). We use Neo4j's 65px step
- * rather than its 50px default, so a firm's name fits inside on two or three lines at 100%. */
-export const DEFAULT_DIAMETER = 65;
-export const defaultStyle = (k: KindKey): KindStyle => ({ color: defaultColor(k), diameter: DEFAULT_DIAMETER, caption: "name", sizeByCount: false });
+/** Every kind starts at 50px (Neo4j's default); the name sits under the dot, so the dot no longer has to hold it. */
+export const DEFAULT_DIAMETER = 50;
+/** The case dot is 1.3 times the others (4zx2): one of the four things that set it apart, with the orange fill, the
+ * 4px border and the "This case" line. */
+export const CASE_DIAMETER = 65;
+export const defaultStyle = (k: KindKey): KindStyle => ({ color: defaultColor(k), diameter: k === "seed" ? CASE_DIAMETER : DEFAULT_DIAMETER, caption: "name", sizeByCount: false });
 export type StyleRules = Partial<Record<string, KindStyle>>;
 export const styleOf = (rules: StyleRules, k: KindKey): KindStyle => rules[k] ?? defaultStyle(k);
 export const swatchOf = (rules: StyleRules, k: KindKey): Swatch => PALETTE[styleOf(rules, k).color] ?? PALETTE[0];
@@ -200,6 +210,34 @@ export function fitCaption(text: string, r: number, font: number, measure: (s: s
   return out.map(({ text, y }) => ({ text, y }));
 }
 
+/** Whether a line has a direction worth an arrowhead (4zx2): not a "Same …" line, a possible match, or a check drawn
+ * between two firms (the server marks those `directed: false`). */
+export const hasDirection = (e: Pick<DrawEdge, "label" | "directed">): boolean =>
+  e.directed !== false && !/^(same |may be the same)/i.test(e.label);
+
+/* ---------- Names under the dots (4zx2) ---------- */
+
+/** A dot's name laid out under it: at most NAME_LINES lines no wider than NAME_WIDTH, words kept whole where they fit,
+ * the last line ending in "…" when the name is longer. `y` is the baseline below the dot's rim. */
+export function nameLines(text: string, measure: (s: string) => number): CaptionLine[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let i = 0;
+  const cutTo = (t: string) => { while (t.length > 1 && measure(`${t}…`) > NAME_WIDTH) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
+  while (i < words.length && lines.length < NAME_LINES) {
+    let line = words[i];
+    if (measure(line) > NAME_WIDTH) { lines.push(cutTo(line)); i++; continue; }
+    i++;
+    while (i < words.length && measure(`${line} ${words[i]}`) <= NAME_WIDTH) line = `${line} ${words[i++]}`;
+    if (i < words.length && lines.length + 1 === NAME_LINES) line = measure(`${line}…`) <= NAME_WIDTH ? `${line}…` : cutTo(line);
+    lines.push(line);
+  }
+  return lines.map((t, k) => ({ text: t, y: NAME_GAP + NODE_FONT * 0.8 + k * NAME_LINE }));
+}
+
+/** How far below its centre a dot's caption reaches (layout units): the fit keeps names inside the frame. */
+export const nameDepth = (r: number, lines: number) => r + NAME_GAP + lines * NAME_LINE + 2;
+
 /* ---------- Relationship geometry (P3–P6) ---------- */
 
 export interface Pt { x: number; y: number }
@@ -213,6 +251,8 @@ export interface RelGeom {
   /** The whole caption, before any cut: shown on hover, focus or selection when `caption` is shorter (step 15). */
   full: string;
   loop: boolean;
+  /** An arrowhead at the end: only where the link has a direction (no head on "Same …" lines). */
+  arrow: boolean;
 }
 
 const sub = (a: Pt, b: Pt) => ({ x: a.x - b.x, y: a.y - b.y });
@@ -271,7 +311,7 @@ const bezier3 = (p0: Pt, c1: Pt, c2: Pt, p3: Pt, n: number) => Array.from({ leng
 
 /** One relationship's geometry: straight, bent (bend ≠ 0, leaving each rim at that angle) or a loop on the rim. */
 export function relGeometry(a: Pt, b: Pt | null, ra: number, rb: number, bendDeg: number, loopAt: number,
-  caption: string, measure: (s: string) => number): RelGeom {
+  caption: string, measure: (s: string) => number, arrow = true): RelGeom {
   let pts: Pt[];
   const loop = !b;
   if (!b) {
@@ -298,14 +338,14 @@ export function relGeometry(a: Pt, b: Pt | null, ra: number, rb: number, bendDeg
   if (angle > Math.PI / 2 || angle < -Math.PI / 2) angle += Math.PI;   // never upside down
   if (loop) {
     // The caption sits outside the loop's far end, level, with no gap.
-    return { pts, len, mid: add(p, mul(norm(sub(p, a)), REL_FONT)), angle: 0, caption, gap: 0, full: caption, loop };
+    return { pts, len, mid: add(p, mul(norm(sub(p, a)), REL_FONT)), angle: 0, caption, gap: 0, full: caption, loop, arrow };
   }
   // The caption is cut to the shaft (the line less its head) and dropped when even "x…" does not fit.
-  const shaft = total - HEAD - 4;
+  const shaft = total - (arrow ? HEAD : 0) - 4;
   let text = caption, w = measure(text) + 2 * REL_PAD;
   while (w > shaft && text.length > 2) { text = `${text.slice(0, -2).trimEnd()}…`; w = measure(text) + 2 * REL_PAD; }
   if (w > shaft) { text = ""; w = 0; }
-  return { pts, len, mid: p, angle, caption: text, gap: w, full: caption, loop };
+  return { pts, len, mid: p, angle, caption: text, gap: w, full: caption, loop, arrow };
 }
 
 /** Distance from a point to a sampled path. */
@@ -323,7 +363,13 @@ export function distToPath(q: Pt, pts: Pt[]): number {
 
 /* ---------- Painting ---------- */
 
-export interface NodePaint { x: number; y: number; r: number; caption: CaptionLine[]; swatch: Swatch; ring: string | null; alpha: number }
+export interface NodePaint {
+  x: number; y: number; r: number; caption: CaptionLine[]; swatch: Swatch; ring: string | null; alpha: number;
+  /** The kind's icon, drawn when `iconScale` (screen px per layout unit) makes it ICON_MIN_PX or more; 0 = no icon. */
+  icon?: IconName | null; iconScale?: number;
+  /** The case dot: its caption gets the "This case" line. */
+  isCase?: boolean;
+}
 export interface RelPaint { geom: RelGeom; band: string | null; alpha: number }
 
 function strokePath(ctx: CanvasRenderingContext2D, pts: Pt[], len: number[], from: number, to: number) {
@@ -353,22 +399,17 @@ export function paintRel(ctx: CanvasRenderingContext2D, r: RelPaint, showCaption
   ctx.strokeStyle = REL_COLOR;
   ctx.fillStyle = REL_COLOR;
   ctx.lineWidth = REL_WIDTH;
-  const end = total - HEAD + 0.5;
+  const end = r.geom.arrow ? total - HEAD + 0.5 : total;
   const cut = showCaption && caption && !loop ? gap / 2 : 0;
   if (cut) {
     strokePath(ctx, pts, len, 0, total / 2 - cut);
     strokePath(ctx, pts, len, total / 2 + cut, end);
   } else strokePath(ctx, pts, len, 0, end);
-  const tip = pts[pts.length - 1];
-  const { dir } = along(pts, len, total - 0.01);
-  const base = sub(tip, mul(dir, HEAD));
-  const n = { x: -dir.y, y: dir.x };
-  ctx.beginPath();
-  ctx.moveTo(tip.x, tip.y);
-  ctx.lineTo(base.x + (n.x * HEAD) / 2, base.y + (n.y * HEAD) / 2);
-  ctx.lineTo(base.x - (n.x * HEAD) / 2, base.y - (n.y * HEAD) / 2);
-  ctx.closePath();
-  ctx.fill();
+  if (r.geom.arrow) {
+    ctx.beginPath();
+    traceHead(ctx, r.geom);
+    ctx.fill();
+  }
   if (showCaption && caption) {
     ctx.save();
     ctx.translate(mid.x, mid.y);
@@ -400,14 +441,46 @@ export function paintNode(ctx: CanvasRenderingContext2D, n: NodePaint, showCapti
   ctx.lineWidth = n.swatch.width ?? NODE_BORDER;
   ctx.strokeStyle = n.swatch.border;
   ctx.stroke();
-  if (showCaption && n.caption.length) {
-    ctx.font = nodeFont();
-    ctx.fillStyle = n.swatch.text;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    for (const l of n.caption) ctx.fillText(l.text, n.x, n.y + l.y);
+  if (n.icon && showsIcon(n.r, n.iconScale ?? 0)) {
+    ctx.strokeStyle = n.swatch.text;
+    strokeIcon(ctx, n.icon, n.x, n.y, n.r);
   }
+  if (showCaption && n.caption.length) paintName(ctx, n.x, n.y + n.r, n.caption, !!n.isCase);
   ctx.globalAlpha = 1;
+}
+
+/** Whether a dot of radius r shows its icon at this scale (an icon 8px or more on screen). */
+export const showsIcon = (r: number, scale: number) => 2 * r * ICON_SHARE * scale >= ICON_MIN_PX - 0.01;   // 40% zoom, give or take rounding
+
+/** Stroke a kind's icon centred in a dot (40% of its diameter, Lucide's 2-unit stroke on the 24-unit grid). The caller
+ * sets the stroke colour; the transform is restored after. */
+export function strokeIcon(ctx: CanvasRenderingContext2D, icon: IconName, x: number, y: number, r: number) {
+  const size = 2 * r * ICON_SHARE, k = size / 24;
+  ctx.save();
+  ctx.translate(x - size / 2, y - size / 2);
+  ctx.scale(k, k);
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.stroke(iconPath(icon));
+  ctx.restore();
+}
+
+/** A dot's name under it (from `bottom`, the rim), with a 2px white halo so lines behind do not cut it; the case adds
+ * "This case" in weight 500. */
+export function paintName(ctx: CanvasRenderingContext2D, x: number, bottom: number, lines: CaptionLine[], isCase: boolean) {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#FFFFFF";
+  ctx.lineWidth = 2 * NAME_HALO;
+  ctx.fillStyle = NAME_TEXT;
+  const all = isCase ? [...lines, { text: CASE_LINE, y: (lines.length ? lines[lines.length - 1].y : NAME_GAP + NODE_FONT * 0.8 - NAME_LINE) + NAME_LINE }] : lines;
+  all.forEach((l, i) => {
+    ctx.font = isCase && i === all.length - 1 ? `500 ${nodeFont()}` : nodeFont();
+    ctx.strokeText(l.text, x, bottom + l.y);
+    ctx.fillText(l.text, x, bottom + l.y);
+  });
 }
 
 /* ---------- The whole caption of a hovered, focused or selected line (step 15) ---------- */
@@ -462,7 +535,7 @@ export function paintCallout(ctx: CanvasRenderingContext2D, text: string, x: num
 export function traceRel(ctx: CanvasRenderingContext2D, g: RelGeom, cut: number) {
   const total = g.len[g.len.length - 1];
   if (total < 1) return;
-  const end = total - HEAD + 0.5;
+  const end = g.arrow ? total - HEAD + 0.5 : total;
   const seg = (from: number, to: number) => {
     if (to <= from) return;
     const a = along(g.pts, g.len, from).p;
