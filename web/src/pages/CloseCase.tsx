@@ -34,6 +34,7 @@ export function ClosedLine() {
         Sealed, fingerprint <span className="mono">{fp.slice(0, 12)}</span>.{" "}
         <a href={`#/case/${st.firm}`} onClick={toSeal}>Check it again</a>
       </p>
+      {st.copy?.seal?.letter?.line && <p className="small">{st.copy.seal.letter.line.replace(/^Letter: /, "The letter: ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d))}.</p>}
       {c.leftOpen.length > 0 && (
         <p className="note-line">{c.leftOpen.length === 1 ? "One suggestion was" : `${c.leftOpen.length} suggestions were`} left open with a note.</p>
       )}

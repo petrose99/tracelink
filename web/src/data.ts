@@ -1,7 +1,7 @@
 import type { Lane, Lever, RelId } from "./checks";
 import { isStaticSite, relateCall, relateHealth } from "./relate/client";
 import type { CloseBody, Closed } from "./closing";
-import { letterAct, type LetterEntry, type LetterState } from "./letterStage";
+import { letterAct, type LetterBody, type LetterEntry, type LetterState } from "./letterStage";
 
 export type Demo = "ordinary" | "linkage";
 
@@ -926,12 +926,15 @@ export async function caseLetter(ref: string): Promise<LetterResult> {
   return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
 }
 
-/** `POST /api/case/<ref>/letter {action, text?}`: sign the letter off, open it for a change, or mark it sent. */
-export async function letterStep(ref: string, body: { action: "signoff" | "change" | "sent"; text?: string }): Promise<LetterResult> {
+/** `POST /api/case/<ref>/letter {action, ...}`: sign the letter off, open it for a change, mark it sent, or a step of
+ * the second look (ask a colleague, their look, "No second look"). */
+export async function letterStep(ref: string, body: LetterBody): Promise<LetterResult> {
   if (isStaticSite) {
     if (localClosed()[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
     try {
-      const [st, entry] = await letterAct(ref, localLetters()[ref] ?? { state: "draft" }, body);
+      // The second-look rule reads the case's suggestions (one the signer accepted themselves asks for a look).
+      const g = body.action === "signoff" ? await caseGuesses(ref) : null;
+      const [st, entry] = await letterAct(ref, localLetters()[ref] ?? { state: "draft" }, body, g?.ok ? g.data.guesses : []);
       localStorage.setItem(LETTER_KEY, JSON.stringify({ ...localLetters(), [ref]: st }));
       let log: LetterEntry[] = [];
       try { log = JSON.parse(localStorage.getItem(LETTER_LOG) ?? "[]") as LetterEntry[]; } catch { /* a broken log starts again */ }

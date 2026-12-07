@@ -40,11 +40,23 @@ export interface LetterRecord { id: string; words: string; seen: boolean; owner:
 export interface LetterQuestion { text: string; records: LetterRecord[]; off: string[]; documents: string[]; check?: string }
 export interface LetterDraft { ref: string; to: string; toName: string; why: string; questions: LetterQuestion[]; send: string; lawful: string; next: string }
 export type LetterStateName = "draft" | "signed" | "sent";
-export interface LetterState {
+/** The second look (letter-stage-ux.md §4–§6): none, asked of a colleague, their result, changed after it, or waived. */
+export type LookStateName = "none" | "asked" | "agreed" | "change" | "stopped" | "stale" | "waived";
+export interface LookFields {
+  look?: LookStateName; lookRule?: string; lookRuleKind?: "match" | "link"; lookOf?: string; lookAskedBy?: string; lookAskedAt?: string;
+  lookBy?: string; lookAt?: string; lookLine?: string; lookSha?: string; noLook?: string; noLookBy?: string; noLookAt?: string;
+}
+const LOOK_KEYS = ["look", "lookRule", "lookRuleKind", "lookOf", "lookAskedBy", "lookAskedAt", "lookBy", "lookAt", "lookLine", "lookSha", "noLook", "noLookBy", "noLookAt"] as const;
+export interface LetterState extends LookFields {
   state: LetterStateName; text?: string | null; sha?: string | null; signedBy?: string | null; signedAt?: string | null;
   sentBy?: string | null; sentAt?: string | null; due?: string | null; sealed?: boolean; inBrowser?: boolean; line?: string;
 }
-export interface LetterEntry { at: string; case: string; decision: "letter"; step: "signoff" | "change" | "sent"; officer: string; letterSha: string; due?: string; line: string }
+export type LetterAction = "signoff" | "change" | "sent" | "ask" | "look" | "nolook";
+export interface LetterBody { action: LetterAction; text?: string; officer?: string; reviewer?: string; result?: "agree" | "change" | "stop"; line?: string; reason?: string }
+export interface LetterEntry {
+  at: string; case: string; decision: "letter"; step: LetterAction; officer: string; letterSha: string; due?: string; line: string;
+  reviewer?: string; result?: string; reason?: string;
+}
 export interface SignCheck { key: "brief" | "records" | "guesses" | "parts"; label: string; ok: boolean; fails: string[] }
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -276,8 +288,33 @@ export function dueFrom(sentAt: string): string {
   return d.toISOString().slice(0, 10);
 }
 
+const words = (v: unknown, most: number) => String(v ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, most);
+const LINE_MAX = 200;
+/** Typed names, compared without case or extra spaces (there is no sign-in). */
+export const samePerson = (a: unknown, b: unknown) => words(a, OFFICER_MAX).toLowerCase() === words(b, OFFICER_MAX).toLowerCase();
+const clean = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined)) as T;
+
+/** Why the rule asks for a second look: the letter rests on a match or link the signer accepted themselves. */
+export function lookRule(guesses: Pick<CaseGuess, "status" | "decidedBy" | "decidedAt" | "kind" | "a" | "b" | "aName" | "bName">[], signer: string): Pick<LookFields, "lookRule" | "lookRuleKind"> | null {
+  const g = guesses.find((x) => x.status === "accepted" && samePerson(x.decidedBy, signer));
+  if (!g) return null;
+  const what = `${g.aName || g.a} and ${g.bName || g.b}, ${String(g.decidedAt ?? "").slice(0, 10)}`.replace(/, $/, "");
+  return { lookRule: what, lookRuleKind: g.kind === "same" ? "match" : "link" };
+}
+
+/** Why Mark as sent waits on the second look, in plain words, or null (tracelink/letter.py waiting). */
+export function lookWaiting(cur: LetterState): string | null {
+  const lk = cur.look ?? "none";
+  if (lk === "asked") return `wait for ${cur.lookOf}'s second look, or write why no one else can look`;
+  if (lk === "change") return `${cur.lookBy} asked for a change; change the letter first`;
+  if (lk === "stopped") return `${cur.lookBy} stopped the letter; change it, or close the case with another outcome`;
+  if (lk === "stale") return "the letter changed after the second look; it needs a new look, or a line on why there is none";
+  if (cur.lookRule && lk !== "agreed" && lk !== "waived") return "a second look is asked for: ask a colleague, or write why no one else can look";
+  return null;
+}
+
 /** One step on the letter, in the browser (the static site): the same rules as tracelink/letter.py act. */
-export async function letterAct(ref: string, cur: LetterState, body: { action: string; text?: string; officer?: string }): Promise<[LetterState, LetterEntry]> {
+export async function letterAct(ref: string, cur: LetterState, body: LetterBody, guesses: CaseGuess[] = []): Promise<[LetterState, LetterEntry]> {
   const who = String(body.officer ?? "").split(/\s+/).filter(Boolean).join(" ").slice(0, OFFICER_MAX) || DEFAULT_OFFICER;
   const at = stamp();
   const e = (step: LetterEntry["step"], letterSha: string, line: string, extra: Partial<LetterEntry> = {}): LetterEntry =>
@@ -290,24 +327,91 @@ export async function letterAct(ref: string, cur: LetterState, body: { action: s
     if (gone.length) throw new Error(`the letter has no ${gone.map((h) => `"${h}"`).join(", ")} part, or it is empty. Put the heading back with its text`);
     if (!text.includes(DUE_SLOT)) throw new Error(`the answer date is filled in when the letter is marked sent; leave ${DUE_SLOT}`);
     const s = await sha256(text);
-    return [{ state: "signed", text, sha: s, signedBy: who, signedAt: at }, e("signoff", s, `Letter signed off by ${who}, ${at.slice(0, 10)} · fingerprint ${s.slice(0, 8)}`)];
+    let next: LetterState = { state: "signed", text, sha: s, signedBy: who, signedAt: at, ...(lookRule(guesses, who) ?? {}) };
+    const before = cur.look ?? "none";
+    if (before === "asked") next = { ...next, look: "asked", lookOf: cur.lookOf, lookAskedBy: cur.lookAskedBy, lookAskedAt: cur.lookAskedAt };
+    else if ((before === "agreed" || before === "change" || before === "stopped") && cur.lookSha === s)
+      // signed again with the very text the colleague looked at: their result stands (a stop stays a stop)
+      next = { ...next, look: before, lookOf: cur.lookOf, lookBy: cur.lookBy, lookAt: cur.lookAt, lookLine: cur.lookLine, lookSha: cur.lookSha, lookAskedBy: cur.lookAskedBy, lookAskedAt: cur.lookAskedAt };
+    else if (before === "agreed" || before === "change" || before === "stopped" || before === "stale")
+      next = { ...next, look: "stale", lookOf: cur.lookOf, lookBy: cur.lookBy, lookAt: cur.lookAt, lookLine: cur.lookLine, lookSha: cur.lookSha, lookAskedBy: cur.lookAskedBy, lookAskedAt: cur.lookAskedAt };
+    let line = `Letter signed off by ${who}, ${at.slice(0, 10)} · fingerprint ${s.slice(0, 8)}`;
+    if (next.look === "stale") line += ` · changed after ${next.lookBy}'s second look; needs a new look`;
+    return [clean(next), e("signoff", s, line)];
   }
   if (body.action === "change") {
     if (cur.state !== "signed") throw new Error(cur.state === "sent" ? "only a signed letter that is not sent yet can be changed" : "this letter is still a draft; edit it on the page");
-    return [{ state: "draft" }, e("change", cur.sha ?? "", `Letter opened for a change by ${who}, ${at.slice(0, 10)}; the sign-off is cleared`)];
+    const keep: LookFields = cur.look && cur.look !== "waived"
+      ? { look: cur.look, lookOf: cur.lookOf, lookAskedBy: cur.lookAskedBy, lookAskedAt: cur.lookAskedAt, lookBy: cur.lookBy, lookAt: cur.lookAt, lookLine: cur.lookLine, lookSha: cur.lookSha } : {};
+    return [clean({ state: "draft" as const, ...keep }), e("change", cur.sha ?? "", `Letter opened for a change by ${who}, ${at.slice(0, 10)}; the sign-off is cleared`)];
   }
   if (body.action === "sent") {
     if (cur.state !== "signed") throw new Error(cur.state === "draft" ? "sign off the letter before marking it sent" : "this letter is already marked sent");
+    const why = lookWaiting(cur);
+    if (why) throw new Error(why);
     const due = dueFrom(at);
     return [{ ...cur, state: "sent", sentBy: who, sentAt: at, due }, e("sent", cur.sha ?? "", `Letter marked sent by ${who}, ${at.slice(0, 10)} · answer by ${due}`, { due })];
   }
-  throw new Error("action must be signoff, change or sent");
+  if (body.action === "ask" || body.action === "look" || body.action === "nolook") {
+    if (cur.state !== "signed") throw new Error(cur.state === "draft" ? "sign off the letter first" : "this letter is already marked sent");
+    const lk = cur.look ?? "none";
+    const sha = cur.sha ?? "";
+    if (body.action === "ask") {
+      const of = words(body.reviewer, OFFICER_MAX);
+      if (!of) throw new Error("type the name of the colleague who will look");
+      if (samePerson(of, cur.signedBy)) throw new Error(`${of} signed off this letter. A second look needs someone else`);
+      if (lk === "agreed") throw new Error("this letter has had its second look");
+      if (lk === "change" || lk === "stopped") throw new Error("change the letter first; then ask for a new look");
+      const { noLook: _n, noLookBy: _nb, noLookAt: _na, lookBy: _b, lookAt: _a, lookLine: _l, lookSha: _s, ...rest } = cur;
+      const why = cur.lookRule ? `rule: rests on the signer's own ${cur.lookRuleKind}` : "asked without the rule";
+      return [clean({ ...rest, look: "asked" as const, lookOf: of, lookAskedBy: who, lookAskedAt: at }),
+              e("ask", sha, `Second look asked of ${of} by ${who}, ${at.slice(0, 10)} · ${why}`, { reviewer: of })];
+    }
+    if (body.action === "look") {
+      const by = words(body.reviewer, OFFICER_MAX);
+      const res = body.result;
+      const line = words(body.line, LINE_MAX);
+      if (lk !== "asked") throw new Error("no second look is asked for on this letter");
+      if (!by) throw new Error("type your own name");
+      if (samePerson(by, cur.signedBy)) throw new Error(`${by} signed off this letter. A second look needs someone else`);
+      if (res !== "agree" && res !== "change" && res !== "stop") throw new Error("result must be agree, change or stop");
+      if (res !== "agree" && !line) throw new Error(res === "change" ? "write one line on what should change" : "write one line on why the letter should stop");
+      const look = ({ agree: "agreed", change: "change", stop: "stopped" } as const)[res];
+      const said = res === "agree" ? `agreed · fingerprint ${sha.slice(0, 8)}` : res === "change" ? `change asked: "${line}"` : `stopped: "${line}"`;
+      return [clean({ ...cur, look, lookBy: by, lookAt: at, lookLine: res === "agree" ? undefined : line, lookSha: sha }),
+              { ...e("look", sha, `Second look by ${by}, ${at.slice(0, 10)}: ${said}`, { result: res, ...(res !== "agree" ? { reason: line } : {}) }), officer: by }];
+    }
+    const reason = words(body.reason, LINE_MAX);
+    if (lk === "stopped") throw new Error("a stopped letter is passed only by changing it");
+    if (lk === "change") throw new Error("change the letter first");
+    if (lk === "agreed") throw new Error("this letter has had its second look");
+    if (!reason) throw new Error("write one line on why no one else can look");
+    const { lookOf: _o, lookAskedBy: _ab, lookAskedAt: _aa, ...rest } = cur;
+    return [clean({ ...rest, look: "waived" as const, noLook: reason, noLookBy: who, noLookAt: at }),
+            e("nolook", sha, `${lk === "stale" ? "No new look" : "No second look"}: "${reason}" · ${who}, ${at.slice(0, 10)}`, { reason })];
+  }
+  throw new Error("action must be signoff, change, sent, ask, look or nolook");
+}
+
+/** The second look as the seal says it (tracelink/letter.py look_words). */
+export function lookWords(st: LetterState): string {
+  const lk = st.look ?? "none";
+  if (lk === "agreed") return `second look by ${st.lookBy}, ${String(st.lookAt).slice(0, 10)}, agreed`;
+  if (lk === "waived") return `no second look: "${st.noLook}"`;
+  if (lk === "asked") return `second look asked of ${st.lookOf}, not given`;
+  if (lk === "change" || lk === "stopped")
+    return `second look by ${st.lookBy}, ${String(st.lookAt).slice(0, 10)}, ${lk === "change" ? "asked for a change" : "stopped the letter"}: "${st.lookLine}"`;
+  if (lk === "stale") return `changed after ${st.lookBy}'s second look, no new look`;
+  if (st.lookRule) return `a second look was asked for (rests on the signer's own ${st.lookRuleKind}), not given`;
+  return "no second look asked for";
 }
 
 /** What the seal says about the letter (tracelink/letter.py seal_part). */
 export function sealPart(st: LetterState | null | undefined): (LetterState & { line: string }) | null {
   if (!st || st.state === "draft") return null;
-  let line = `Letter: signed off by ${st.signedBy}; no second look asked for`;
+  let line = `Letter: signed off by ${st.signedBy}; ${lookWords(st)}`;
   if (st.state === "sent") line += `; sent ${String(st.sentAt).slice(0, 10)}, answer by ${st.due}`;
-  return { state: st.state, text: st.text, sha: st.sha, signedBy: st.signedBy, signedAt: st.signedAt, ...(st.state === "sent" ? { sentAt: st.sentAt, due: st.due } : {}), line };
+  const look = Object.fromEntries(LOOK_KEYS.filter((k) => st[k] !== undefined && st[k] !== null && st[k] !== "").map((k) => [k, st[k]]));
+  return { state: st.state, text: st.text, sha: st.sha, signedBy: st.signedBy, signedAt: st.signedAt, ...(st.state === "sent" ? { sentAt: st.sentAt, due: st.due } : {}), line,
+           ...(Object.keys(look).length ? { look } : {}) } as LetterState & { line: string };
 }

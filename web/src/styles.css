@@ -797,3 +797,17 @@ details .blind-notes { margin-top: 6px; }
 .letter-recs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .letter-stage .btn { min-height: 44px; }
 .letter-stage .btn[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+
+/* 4zv part 3: the second look under a signed letter, and the colleague's view from the link */
+.second-look { border-top: 1px solid var(--line); padding-top: 10px; }
+.second-look-ask { align-items: end; }
+.second-look-ask label.field { flex: 1 1 200px; }
+.second-look-ask input[type="text"], .second-look-fold input[type="text"], .second-look-review input[type="text"] { width: 100%; }
+.second-look-link { flex: 1 1 220px; min-width: 0; font-size: 12px; }
+.second-look-fold > summary, .second-look details > summary, .second-look-review details > summary { min-height: 44px; }
+.look-ok { color: var(--green); }
+.look-stop { font-weight: 500; }
+.second-look-review { border: 1px solid var(--line-strong); border-radius: 10px; padding: 12px 14px; }
+.second-look-review:focus { outline: none; }
+.second-look-review:focus-visible { outline: 2px solid var(--line-strong); outline-offset: 2px; }
+.second-look-review ul { margin: 4px 0 0 18px; padding: 0; display: grid; gap: 2px; }

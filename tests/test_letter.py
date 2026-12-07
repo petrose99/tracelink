@@ -116,3 +116,163 @@ def test_the_page_builds_the_shipped_demo_letter_from_the_offline_brief(site, mo
     assert all(c["ok"] for c in x["checks"]), x["checks"]
     text = x["text"].replace("Tax officer\n", "Demo officer\n")
     assert text == V.DEMO_LETTER
+
+
+# ---- 4zv part 3: the second look (letter-stage-ux.md §4–§6) ----
+
+MINE = {"guessId": "G-NV-T-003-1", "kind": "same", "status": "accepted", "a": "P-1", "b": "P-2", "aName": "Rosa Reyes",
+        "bName": "R. Reyes", "decidedBy": "A. Officer", "decidedAt": "2026-12-04T14:05:00Z"}
+
+
+def _signed(guesses=(), who="A. Officer"):
+    return L.act(L.state({}), {"action": "signoff", "text": V.DEMO_LETTER, "officer": who}, guesses=guesses)[0]
+
+
+def test_the_rule_asks_for_a_look_only_when_the_signer_accepted_the_link_themselves():
+    st = _signed([MINE])
+    assert st["lookRule"] == "Rosa Reyes and R. Reyes, 2026-12-04" and st["lookRuleKind"] == "match"
+    assert "lookRule" not in _signed([{**MINE, "decidedBy": "B. Colleague"}])        # someone else's judgment
+    assert "lookRule" not in _signed([{**MINE, "status": "proposed"}])
+    assert "lookRule" not in _signed([{**MINE, "status": "rejected"}])
+    assert _signed([{**MINE, "kind": "link", "decidedBy": " a.  officer "}])["lookRuleKind"] == "link"
+    # the rule asks: Mark as sent waits until a look is given or "No second look" is written
+    with pytest.raises(ValueError, match="second look is asked for"):
+        L.act(st, {"action": "sent"})
+    # no rule: sending goes on, and the seal keeps its earlier shape exactly
+    plain = _signed()
+    sent, _ = L.act(plain, {"action": "sent"})
+    assert "look" not in L.seal_part(sent) and "no second look asked for" in L.seal_part(sent)["line"]
+
+
+def test_ask_then_agree_lets_the_letter_go_and_the_seal_names_the_reviewer():
+    st = _signed([MINE])
+    with pytest.raises(ValueError, match="A second look needs someone else"):
+        L.act(st, {"action": "ask", "reviewer": "a. officer"})
+    asked, f = L.act(st, {"action": "ask", "reviewer": "Lindiwe P."})
+    assert asked["look"] == "asked" and asked["lookOf"] == "Lindiwe P."
+    assert f["line"].startswith("Second look asked of Lindiwe P. by officer on this computer") and "rule: rests on the signer's own match" in f["line"]
+    with pytest.raises(ValueError, match="Lindiwe P.'s second look"):
+        L.act(asked, {"action": "sent"})
+    with pytest.raises(ValueError, match="A second look needs someone else"):
+        L.act(asked, {"action": "look", "reviewer": "A. Officer", "result": "agree"})
+    with pytest.raises(ValueError, match="type your own name"):
+        L.act(asked, {"action": "look", "result": "agree"})
+    ok, f = L.act(asked, {"action": "look", "reviewer": "Lindiwe P.", "result": "agree"})
+    assert ok["look"] == "agreed" and ok["lookSha"] == st["sha"] and f["line"].endswith(f"agreed · fingerprint {st['sha'][:8]}")
+    sent, _ = L.act(ok, {"action": "sent"})
+    seal = L.seal_part(sent)
+    assert ", agreed; sent " in seal["line"] and seal["line"].startswith("Letter: signed off by A. Officer; second look by Lindiwe P., ")
+    assert seal["look"]["lookBy"] == "Lindiwe P." and L.state(L.props(sent)) == sent
+
+
+def test_a_stop_or_a_change_is_passed_only_by_changing_the_letter_which_then_needs_a_new_look():
+    asked = L.act(_signed([MINE]), {"action": "ask", "reviewer": "Lindiwe P."})[0]
+    with pytest.raises(ValueError, match="one line"):
+        L.act(asked, {"action": "look", "reviewer": "Lindiwe P.", "result": "stop"})
+    stop, f = L.act(asked, {"action": "look", "reviewer": "Lindiwe P.", "result": "stop", "line": "Question 2 asks about prices"})
+    assert f["line"].endswith(': stopped: "Question 2 asks about prices"')
+    for b in ({"action": "sent"}, {"action": "nolook", "reason": "only officer"}, {"action": "ask", "reviewer": "Sam"}):
+        with pytest.raises(ValueError):
+            L.act(stop, b)
+    draft, _ = L.act(stop, {"action": "change"})
+    assert draft["state"] == "draft" and draft["look"] == "stopped"
+    same, _ = L.act(draft, {"action": "signoff", "text": V.DEMO_LETTER, "officer": "A. Officer"}, guesses=[MINE])
+    assert same["look"] == "stopped"          # the same text signed again: the stop stands
+    with pytest.raises(ValueError):
+        L.act(same, {"action": "sent"})
+    again, f = L.act(draft, {"action": "signoff", "text": V.DEMO_LETTER + "\n", "officer": "A. Officer"}, guesses=[MINE])
+    assert again["look"] == "stale" and "needs a new look" in f["line"]
+    with pytest.raises(ValueError, match="needs a new look"):
+        L.act(again, {"action": "sent"})
+    waived, f = L.act(again, {"action": "nolook", "reason": "Lindiwe is on leave until January"})
+    assert f["line"].startswith('No new look: "Lindiwe is on leave until January"')
+    sent, _ = L.act(waived, {"action": "sent"})
+    assert L.seal_part(sent)["line"].startswith('Letter: signed off by A. Officer; no second look: "Lindiwe is on leave')
+    # asked again in place of the waiver: the earlier reviewer's result is cleared, the new ask waits
+    re_ask, _ = L.act(again, {"action": "ask", "reviewer": "Lindiwe P."})
+    assert re_ask["look"] == "asked" and "lookLine" not in re_ask
+    # a change asked for: Change the letter, never "No second look"
+    chg = L.act(asked, {"action": "look", "reviewer": "Lindiwe P.", "result": "change", "line": "Say why we write first"})[0]
+    with pytest.raises(ValueError, match="change the letter first"):
+        L.act(chg, {"action": "nolook", "reason": "x"})
+
+
+def test_no_second_look_needs_a_reason_and_a_change_clears_it():
+    st = _signed([MINE])
+    with pytest.raises(ValueError, match="one line"):
+        L.act(st, {"action": "nolook", "reason": "  "})
+    w, f = L.act(st, {"action": "nolook", "reason": "I am the only officer at this station this month"})
+    assert w["look"] == "waived" and f["line"].startswith('No second look: "I am the only officer')
+    back, _ = L.act(w, {"action": "change"})
+    assert "look" not in back and "noLook" not in back
+    st2 = L.act(back, {"action": "signoff", "text": V.DEMO_LETTER, "officer": "A. Officer"}, guesses=[MINE])[0]
+    with pytest.raises(ValueError, match="second look is asked for"):
+        L.act(st2, {"action": "sent"})
+
+
+def test_the_second_look_on_the_server_reaches_the_ledger_the_seal_and_verify_case(site, monkeypatch):
+    base, world, folder = site
+    monkeypatch.setattr(B, "config", lambda: None)
+    url = f"/api/case/{REF}/letter"
+    assert call(base, f"/api/case/{REF}/copy", "POST", {})[0] == 200
+    assert call(base, f"/api/case/{REF}/brief", "POST", {})[0] == 200
+    assert call(base, url, "POST", {"action": "signoff", "text": V.DEMO_LETTER, "officer": "A. Officer"})[0] == 200
+    st, e = call(base, url, "POST", {"action": "look", "reviewer": "Lindiwe P.", "result": "agree"})
+    assert st == 400 and "no second look is asked for" in e["error"]
+    st, s = call(base, url, "POST", {"action": "ask", "reviewer": "Lindiwe P."})
+    assert st == 200 and s["look"] == "asked"
+    st, s = call(base, url, "POST", {"action": "look", "reviewer": "Lindiwe P.", "result": "agree"})
+    assert st == 200 and s["look"] == "agreed" and call(base, url)[1]["lookBy"] == "Lindiwe P."
+    assert call(base, url, "POST", {"action": "sent"})[0] == 200
+    lines = [json.loads(x) for x in (folder / "ledger.jsonl").read_text().splitlines()]
+    assert [x["step"] for x in lines] == ["signoff", "ask", "look", "sent"]
+    st, c = call(base, f"/api/case/{REF}/close", "POST", {"outcome": "request-sent", "reason": "Asked for the contracts"})
+    assert st == 200 and c["seal"]["letter"]["look"]["lookBy"] == "Lindiwe P."
+    r = V.verify(folder / f"{REF}.seal.json")
+    assert r["ok"], r["problems"]
+    assert any("second look by Lindiwe P." in x for x in r["lines"])
+
+
+def test_the_server_reads_the_case_suggestions_for_the_rule(site, monkeypatch):
+    from tracelink import guesses as G
+    base, world, folder = site
+    monkeypatch.setattr(B, "config", lambda: None)
+    url = f"/api/case/{REF}/letter"
+    assert call(base, f"/api/case/{REF}/copy", "POST", {})[0] == 200
+    assert call(base, f"/api/case/{REF}/brief", "POST", {})[0] == 200
+    monkeypatch.setattr(G, "listing", lambda db: [{**MINE, "decidedBy": L.DEFAULT_OFFICER}])
+    st, s = call(base, url, "POST", {"action": "signoff", "text": V.DEMO_LETTER})
+    assert st == 200 and s["lookRuleKind"] == "match"
+    st, e = call(base, url, "POST", {"action": "sent"})
+    assert st == 400 and "second look is asked for" in e["error"]
+    assert call(base, url, "POST", {"action": "nolook", "reason": "One officer in this demo"})[0] == 200
+    assert call(base, url, "POST", {"action": "sent"})[0] == 200
+
+
+def test_the_browser_and_the_server_take_the_same_second_look_steps_with_the_same_words():
+    """web/src/letterStage.ts letterAct (the static site) against tracelink/letter.py act, step by step."""
+    import subprocess
+    steps = [{"action": "signoff", "text": V.DEMO_LETTER, "officer": "A. Officer"}, {"action": "sent"},
+             {"action": "ask", "reviewer": "A. OFFICER"}, {"action": "ask", "reviewer": "Lindiwe P."},
+             {"action": "look", "reviewer": "Lindiwe P.", "result": "stop"},
+             {"action": "look", "reviewer": "Lindiwe P.", "result": "stop", "line": "Question 2 asks too much"},
+             {"action": "nolook", "reason": "x"}, {"action": "change"},
+             {"action": "signoff", "text": V.DEMO_LETTER, "officer": "A. Officer"}, {"action": "sent"},
+             {"action": "nolook", "reason": "On leave"}, {"action": "sent"}]
+    out = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", str(ROOT / "web" / "scripts" / "look-parity.mjs")],
+                         input=json.dumps({"ref": REF, "guesses": [MINE], "steps": steps}),
+                         capture_output=True, text=True, timeout=60, check=True)
+    js = json.loads(out.stdout)
+    cur = L.state({})
+    day = re.compile(r"\d{4}-\d{2}-\d{2}(T[\d:]+Z)?")
+    for body, got in zip(steps, js):
+        try:
+            cur, f = L.act(cur, body, guesses=[MINE])
+        except ValueError as e:
+            assert got.get("error") == str(e), (body, got)
+            continue
+        assert "error" not in got, (body, got)
+        assert day.sub("D", got["line"]) == day.sub("D", f["line"]), body
+        assert day.sub("D", got["seal"] or "") == day.sub("D", (L.seal_part(cur) or {}).get("line", "")), body
+        strip = lambda st: {k: v for k, v in st.items() if not k.endswith("At") and k != "due"}  # noqa: E731
+        assert strip(got["state"]) == strip(cur), body

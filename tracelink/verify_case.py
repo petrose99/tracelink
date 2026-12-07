@@ -235,8 +235,9 @@ def verify(seal_path, expect=None):
                          else f"the seal says {out.get('outcome')}, the Relate file says {got.get('outcome') or 'nothing'}")
                 lt = seal.get("letter")
                 if lt:      # step 4zv: the information request as signed off, in the seal and on the file's note
+                    look = {k: on_file.get(k) for k in L.LOOK if on_file.get(k) not in (None, "")}
                     same = (on_file.get("sha") == lt.get("sha") == L.sha(lt.get("text") or "")
-                            and on_file.get("state") == lt.get("state"))
+                            and on_file.get("state") == lt.get("state") and look == (lt.get("look") or {}))
                     line(same, "the information request", lt.get("line", "") + f", fingerprint {str(lt.get('sha'))[:8]}; "
                          "the letter's text in the Relate file hashes to it too" if same
                          else f"the seal's letter has fingerprint {str(lt.get('sha'))[:8]}, the Relate file's "

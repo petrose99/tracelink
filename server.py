@@ -46,9 +46,12 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   Writes a "close" line to cases/ledger.jsonl and the outcome on the copy, then seals it
   GET /api/case/<ref>/letter      the information request on the case: draft, signed (text, fingerprint, who, when)
                                   or sent (with the answer date, 28 days on)
-  POST /api/case/<ref>/letter {action: signoff|change|sent, text?, officer?}
+  POST /api/case/<ref>/letter {action: signoff|change|sent|ask|look|nolook, text?, reviewer?, result?, line?,
+                                  reason?, officer?}
                                   one step on the letter (4zv): sign off the text (six headed parts), open it for a
-                                  change (clears the sign-off), or mark it sent; on the copy's note and in the ledger
+                                  change (clears the sign-off), mark it sent; ask a colleague for a second look, their
+                                  look (agree, change, stop: a typed name, not the signer), or "No second look: {reason}";
+                                  on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint}
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
@@ -283,7 +286,8 @@ class World:
         return 200, {"ref": ref, **st}
 
     def letter_step(self, ref, body):
-        """POST /api/case/<ref>/letter {action: signoff|change|sent, text?, officer?}: one step on the letter (4zv).
+        """POST /api/case/<ref>/letter {action: signoff|change|sent|ask|look|nolook, ...}: one step on the letter (4zv),
+        the second look included (ask a colleague, their look, or "No second look: {reason}").
         The step goes on the copy's note and, as a "letter" line, into the ledger."""
         bad = self._firm(ref)
         if bad:
@@ -291,9 +295,12 @@ class World:
         if not any(ref in h["members"] for h in self.cases.hits):
             return 409, {"error": "no check fired on this firm, so there is no information request to send"}
         done = {}
+        # The second-look rule reads the case's suggestions: one the signer accepted themselves asks for a look.
+        guesses = (self.copies.run(ref, Guess.listing) if isinstance(body, dict) and body.get("action") == "signoff"
+                   and self.copies.status(ref).get("state") == "open" else [])
 
         def step(cur):
-            new, f = Letter.act(cur, body, briefed=self._brief_file(ref).is_file())
+            new, f = Letter.act(cur, body, briefed=self._brief_file(ref).is_file(), guesses=guesses)
             done["entry"] = Letter.entry(ref, f)
             return new
         try:

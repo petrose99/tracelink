@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { caseGuesses, letterStep, type Brief, type CaseFile, type CaseGuess } from "../data";
 import { briefAsks } from "../letter";
-import { buildLetter, dayWords, HEADINGS, letterText, signOffChecks, withDue, type LetterDraft, type LetterState } from "../letterStage";
+import { buildLetter, dayWords, HEADINGS, letterText, lookWaiting, lookWords, namesOf, signOffChecks, withDue, type LetterDraft, type LetterState } from "../letterStage";
+import { SecondLookOfficer, SecondLookReview, useLookLink } from "./SecondLook";
 
 const MADE_UP = "MADE-UP CASE: NOT FOR SENDING\n\n";
 
@@ -21,6 +22,7 @@ export function LetterStage({ c, firm, briefed, letter, setLetter, sealed, toBri
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
+  const lookLink = useLookLink();
 
   useEffect(() => { setOff(new Set()); setEditing(false); }, [briefed]);
   // The questions and "What to send" follow the ticks; the officer's edits to the other parts stay.
@@ -58,24 +60,36 @@ export function LetterStage({ c, firm, briefed, letter, setLetter, sealed, toBri
 
   if (st !== "draft" && letter) {
     const text = withDue(letter.text ?? "", st === "sent" ? letter.due : null);
+    const waits = st === "signed" ? lookWaiting(letter) : null;
+    const lk = letter.look ?? "none";
+    if (lookLink && st === "signed" && !sealed && lk === "asked")
+      return <SecondLookReview firm={firm} firmName={(briefed && namesOf(briefed)[firm]) || /^Dear (.+),$/m.exec(letter.text ?? "")?.[1] || firm} letter={letter} setLetter={setLetter} />;
     return (
       <div className="stack-sm letter-stage">
+        {lookLink && st === "signed" && lk !== "asked" && <p className="small" role="status">No second look is waiting on this letter now: {lookWords(letter)}.</p>}
         {stages}
         <p className="small" role="status">
           Letter signed off by {letter.signedBy}, {dayWords(letter.signedAt)} · fingerprint <span className="mono">{String(letter.sha).slice(0, 8)}</span>.
           {st === "sent" && <> Marked sent {dayWords(letter.sentAt)}; please answer by <strong>{dayWords(letter.due)}</strong>.</>}
         </p>
+        {st === "sent" && lk === "agreed" && <p className="small">Second look: {letter.lookBy}, {dayWords(letter.lookAt)}: agreed.</p>}
+        {st === "sent" && lk === "waived" && <p className="small">No second look: &ldquo;{letter.noLook}&rdquo; ({letter.noLookBy}, {dayWords(letter.noLookAt)}).</p>}
         <div className="row">
           <button type="button" className="btn ghost" aria-expanded={shown} aria-controls="signed-letter" onClick={() => setShown(!shown)}>{shown ? "Hide the letter" : "Open the letter"}</button>
         </div>
         {shown && <div className="letter" id="signed-letter" tabIndex={0} aria-label="The letter as signed off, made-up case: not for sending">{MADE_UP + text}</div>}
         {!sealed && st === "signed" && (
           <>
+            <SecondLookOfficer pageRef={c.ref} firm={firm} letter={letter} setLetter={setLetter} />
             <div className="row">
-              <button type="button" className="btn primary" onClick={() => step("sent")} disabled={busy}>Mark as sent</button>
-              <button type="button" className="btn ghost" onClick={() => step("change")} disabled={busy}>Change the letter</button>
+              {lk !== "stopped" && lk !== "change" && (
+                <button type="button" className="btn primary" aria-disabled={!!waits || busy} aria-describedby={waits ? "send-waits" : undefined}
+                  onClick={() => { if (!waits && !busy) step("sent"); }}>Mark as sent</button>
+              )}
+              <button type="button" className={lk === "change" || lk === "stopped" ? "btn primary" : "btn ghost"} onClick={() => step("change")} disabled={busy}>Change the letter</button>
             </div>
-            <p className="note-line">Marking it sent fills in the answer date, 28 days from today. The fingerprint stays the same.</p>
+            {waits && lk !== "stopped" && lk !== "change" ? <p className="note-line" id="send-waits">Before it is sent: {waits}.</p>
+              : lk !== "stopped" && lk !== "change" && <p className="note-line">Marking it sent fills in the answer date, 28 days from today. The fingerprint stays the same.</p>}
           </>
         )}
         {letter.inBrowser && <p className="note-line">Kept in this browser&rsquo;s local storage, not on a server.</p>}
