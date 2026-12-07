@@ -69,3 +69,11 @@ def test_icons_drawn_while_8px_or_more_on_screen(look):
 def test_the_icon_licence_is_noted():
     text = (WEB / "THIRD-PARTY.md").read_text()
     assert "Lucide" in text and "ISC" in text
+
+
+def test_a_cut_caption_takes_its_short_wording_first(look):
+    """fx1: "Holds this bank acco…" on a short line reads "Holds account"; a long line keeps the whole caption."""
+    c = look["caption"]
+    assert c["short"] == "Holds account"
+    assert c["long"] == "Holds this bank account"
+    assert c["step"] == "2 · Address"

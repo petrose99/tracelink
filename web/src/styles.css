@@ -420,7 +420,9 @@ input[type="date"] { font: 400 13px/1.45 var(--sans); color: var(--ink); backgro
 }
 /* The graph's search bar over the drawing (Bloom's search bar; research 85), the whole-graph legend and the expand menu. */
 .rel-scene { position: relative; min-width: 0; }
-.rel-search { position: absolute; top: 10px; left: 10px; z-index: 2; width: min(340px, calc(100% - 20px)); }
+/* A solid strip across the top of the drawing (fx1), so faded dots and captions never show beside or above the box. */
+.rel-search { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding: 8px 10px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.rel-search > input, .rel-search > .rel-search-pop { max-width: 340px; }
 .rel-search input { width: 100%; font: 400 13px/1.45 var(--sans); color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 8px 10px; min-height: 36px; box-shadow: var(--shadow); }
 .rel-search-pop { margin-top: 4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: var(--shadow); overflow: hidden; }
 .rel-search-list { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow: auto; }
@@ -490,7 +492,8 @@ ul.rel-sources { list-style: none; margin: 0; padding: 0; display: grid; gap: 0;
 /* The graph page's query bar (map #147, owner 1 Dec): one bar on top of the drawing, Search or Cypher. Demo only. */
 .rel-query { display: grid; gap: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 10px 12px; min-width: 0; }
 .rel-query-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
-.rel-query .rel-search { position: relative; top: auto; left: auto; z-index: 3; flex: 1 1 260px; width: auto; min-width: 0; }
+.rel-query .rel-search { position: relative; top: auto; left: auto; right: auto; z-index: 3; flex: 1 1 260px; width: auto; min-width: 0; padding: 0; background: none; border-bottom: 0; }
+.rel-query .rel-search > input, .rel-query .rel-search > .rel-search-pop { max-width: none; }
 .rel-query .rel-search-pop { position: absolute; left: 0; right: 0; z-index: 5; }
 .rel-cypher { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 14px; align-items: start; min-width: 0; }
 .rel-cypher-main { min-width: 0; }
@@ -851,8 +854,13 @@ details .blind-notes { margin-top: 6px; }
 .route-pay-who { grid-column: 1 / -1; color: var(--muted); }
 .route-pay-amt { text-align: right; }
 .route-ties .linkish, .route-order { min-height: 24px; }
-.route-money { display: grid; gap: 6px; }
-.route-money > .small { color: var(--ink-2); font-weight: 500; }
+.route-money, .route-pick { display: grid; gap: 6px; }
+.route-money > .small, .route-pick > .small { color: var(--ink-2); font-weight: 500; }
+/* Follow the money is a filter, not a second route pick (fx1): one compact row, the chosen way in ink, not the route's orange. */
+.route-filter { display: flex; flex-wrap: nowrap; justify-self: start; max-width: 100%; }
+.route-filter button { min-height: 32px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; flex: 0 1 auto; }
+.route-filter button[aria-pressed="true"] { background: var(--surface-3); color: var(--ink); font-weight: 600; box-shadow: inset 0 -2px 0 var(--ink-2); }
+.route-filter-says { margin: 0; }
 .route-order { display: flex; gap: 6px; align-items: center; cursor: pointer; }
 .why-linked-route, .brief-route { white-space: nowrap; }
 .why-linked-route { margin-left: auto; }

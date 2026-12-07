@@ -5,6 +5,7 @@
  * to 25% and puts the step number on the route's lines. The officer steps (Previous/Next, [ and ]); nothing plays.
  */
 import { useState } from "react";
+import { Arrows } from "../components";
 import type { CaseRoutes, Route, RouteStep } from "../data";
 import { CHAIN_CHECKS, hasPayments, type MoneyWay, type RouteView } from "../routeMoney";
 
@@ -90,6 +91,8 @@ function Ties({ res, view, onView }: { res: CaseRoutes; view: RouteView; onView:
   );
 }
 
+const firstWord = (name: string) => name.split(/\s+/)[0] ?? name;
+
 /** Follow the money (i2's direction and sequential events): one row, only when a route has a payment step. */
 function FollowMoney({ ask, res, view, onView }: { ask: RouteAsk; res: CaseRoutes; view: RouteView; onView: (v: RouteView) => void }) {
   if (![...res.routes, ...(res.ties ?? [])].some(hasPayments)) return null;
@@ -97,13 +100,19 @@ function FollowMoney({ ask, res, view, onView }: { ask: RouteAsk; res: CaseRoute
   // steps for it to order (with routes of at most 4 links, a route has one payment step at most).
   const chain = (res.checks ?? []).some((c) => CHAIN_CHECKS.includes(c))
     && [...res.routes, ...(res.ties ?? [])].some((r) => r.steps.filter((s) => s.kind === "payments").length > 1);
-  const ways: [MoneyWay, string][] = [["either", "Either way"], ["toCase", `${ask.fromName} to ${ask.toName}`], ["fromCase", `${ask.toName} to ${ask.fromName}`]];
+  // Short labels so the three sit on one line (fx1); each button's name and the line under it say which way in full.
+  const ways: [MoneyWay, string, string][] = [["either", "Either way", "Money either way"],
+    ["toCase", ask.two ? `To ${firstWord(ask.toName)}` : "Paid in", `${ask.fromName} to ${ask.toName}`],
+    ["fromCase", ask.two ? `To ${firstWord(ask.fromName)}` : "Paid out", `${ask.toName} to ${ask.fromName}`]];
+  const on = ways.find(([w]) => w === view.way);
   return (
     <div className="route-money stack-sm">
       <span className="small" id="route-money-h">Follow the money</span>
-      <div className="seg route-switch" role="group" aria-labelledby="route-money-h">
-        {ways.map(([w, label]) => <button key={w} type="button" aria-pressed={view.way === w} onClick={() => onView({ ...view, way: w })}>{label}</button>)}
+      <div className="seg route-filter" role="group" aria-labelledby="route-money-h">
+        {ways.map(([w, label, full]) => <button key={w} type="button" aria-pressed={view.way === w} title={full}
+          aria-label={w === "either" ? undefined : `${label}: ${full}`} onClick={() => onView({ ...view, way: w })}>{label}</button>)}
       </div>
+      {on && on[0] !== "either" && <p className="small muted route-filter-says">Only money from {on[2]}.</p>}
       {chain && (
         <label className="small route-order">
           <input type="checkbox" checked={view.inOrder} onChange={(e) => onView({ ...view, inOrder: e.target.checked })} />{" "}
@@ -128,7 +137,7 @@ function WhyItMatters({ r }: { r: Route }) {
       <h4 id="route-why-h" className="heading-sans">Why it matters</h4>
       {r.closing.findings.map((f) => (
         <div key={f.check} className="stack-sm">
-          <p className="small">{f.why}.</p>
+          <p className="small"><Arrows text={f.why} />.</p>
           <p className="small"><a className="badge outline" href={`#/checks/${f.check}`}>{f.check} · {f.name}</a></p>
           {f.ask && <p className="small"><strong>Ask:</strong> {f.ask}</p>}
           {f.lawful.length > 0 && (
@@ -184,8 +193,11 @@ export function RouteJourney({ ask, res, list, view, onView, busy, loading, time
       {!busy && res && res.routes.length > 0 && (
         <>
           {list.length > 1 && (
-            <div className="seg route-switch" role="group" aria-label="Routes">
-              {list.map((x, i) => <button key={x.name} type="button" aria-pressed={i === pick} onClick={() => onPick(i)}>{x.name}</button>)}
+            <div className="route-pick stack-sm">
+              <span className="small" id="route-pick-h">{list.length} routes: pick one</span>
+              <div className="seg route-switch" role="group" aria-labelledby="route-pick-h">
+                {list.map((x, i) => <button key={x.name} type="button" aria-pressed={i === pick} onClick={() => onPick(i)}>{x.name}</button>)}
+              </div>
             </div>
           )}
           <Ties res={res} view={view} onView={onView} />

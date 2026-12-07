@@ -1,7 +1,7 @@
 import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useState } from "react";
 import { LANES, LEVERS, REL_ORDER, type RelId } from "../checks";
-import { LeverBadge, Term } from "../components";
+import { Arrows, LeverBadge, Term } from "../components";
 import { FIRM_REF, loadCase, type CaseFile, type Hit, type HitCypher, type Meta, type ProofRef, type RelCheck } from "../data";
 import { REL_STATUS, relNamesOf } from "./Worklist";
 import { cell, moneyShort } from "../format";
@@ -77,7 +77,9 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           </h1>
         ) : (
           <h1>
-            <span className="mono" style={{ fontSize: "inherit", fontWeight: 500 }}>{c.ref}</span> <span className="muted" style={{ fontWeight: 400 }}>·</span> {c.sector === "Not recorded" ? "sector not recorded" : c.sector}
+            <span className="mono" style={{ fontSize: "inherit", fontWeight: 500 }}>{c.ref}</span> <span className="muted" style={{ fontWeight: 400 }}>·</span>{" "}
+            {c.name && <>{c.name} <span className="muted" style={{ fontWeight: 400 }}>·</span>{" "}</>}
+            <span style={{ fontWeight: 400 }}>{c.sector === "Not recorded" ? "sector not recorded" : c.sector}</span>
           </h1>
         )}
         {isGroup ? (
@@ -162,7 +164,7 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
       {rc?.asks && <p>{rc.asks}</p>}
       <dl className="kv">
         <dt>What the records show</dt>
-        <dd>{h.calc ?? h.detail ?? ""}</dd>
+        <dd><Arrows text={h.calc ?? h.detail ?? ""} /></dd>
         {rc?.ruleOut?.length ? (<><dt>Rule out first</dt><dd>{rc.ruleOut.join("; ")}</dd></>) : null}
       </dl>
       <ProofTable h={h} />
@@ -302,8 +304,8 @@ function LinkText({ text, me }: { text: string; me: string }) {
   return <>{parts.map((x, i) => (/^NV-T-\d+$/.test(x) && !me.split("+").includes(x) ? <a key={i} className="mono" href={`#/case/${x}`}>{x}</a> : /^NV-T-\d+$/.test(x) ? <span key={i} className="mono">{x}</span> : <span key={i}>{x}</span>))}</>;
 }
 
-function WhyLinked({ h, me }: { h: Hit; me: string }) {
-  const lines = linkLines(h.refs);
+function WhyLinked({ h, me, names = {} }: { h: Hit; me: string; names?: Record<string, string> }) {
+  const lines = linkLines(h.refs, names);
   if (!lines.length) return null;
   return (
     <div className="band-top why-linked">
@@ -320,7 +322,7 @@ function WhyLinked({ h, me }: { h: Hit; me: string }) {
               {l.recs.length <= 3 ? l.recs.join(", ") : `${l.recs.slice(0, 2).join(", ")} +${l.recs.length - 2} more`}
             </span>
             {from && <a className="why-linked-route small" href={routeHref(me, from)} onClick={(e) => openRoute(e, me, from)}
-              aria-label={`See the route from ${from} to this case on the drawing`}>See the route ›</a>}
+              aria-label={`See the route from ${names[from] ?? from} to this case on the drawing`}>See the route ›</a>}
           </li>
           );
         })}
@@ -359,7 +361,7 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
           </p>
         )}
       </div>
-      {lead && <WhyLinked h={lead} me={c.ref} />}
+      {lead && <WhyLinked h={lead} me={c.ref} names={c.names} />}
       <div className="facts">
         <div className="fact"><span className="k">Place in the queue</span><span className="v">{c.relPos ? c.relPos : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "Not on the worklist"}</span></div>
         {!(c.kind !== "group" && c.lane === "group" && !c.relPos) && <div className="fact"><span className="k">Status</span><span className="v">{status}</span></div>}

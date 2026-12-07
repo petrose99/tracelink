@@ -44,9 +44,11 @@ for (const w of [1440, 390]) {
   await page.waitForTimeout(300);
   const money = page.locator(".route-money");
   if (!(await money.count())) fail(`${w}: no Follow the money row`);
-  await money.locator("button", { hasText: "Zephyr Pharma to Elm Minerals" }).click();
+  await money.locator("button[aria-label$='Zephyr Pharma to Elm Minerals']").click();
+  const oneLine = await money.locator(".route-filter").evaluate((el) => new Set([...el.children].map((b) => Math.round(b.getBoundingClientRect().top))).size);
+  if (oneLine !== 1) fail(`${w}: Follow the money's options sit on ${oneLine} lines`);
   await page.waitForTimeout(400);
-  const names = await page.locator(".route-switch[aria-label='Routes'] button").allInnerTexts();
+  const names = await page.locator(".route-pick .route-switch button").allInnerTexts();
   const step = await page.locator(".route-step.current .route-text").innerText();
   console.log(w, "one way:", JSON.stringify(names), JSON.stringify(step));
   if (!/^Zephyr Pharma paid Elm Minerals/.test(step)) fail(`${w}: one-way step reads ${step}`);
@@ -64,7 +66,7 @@ for (const w of [1440, 390]) {
   // 3. the other way leaves nothing on a filtered view? Either way brings both back
   await money.locator("button", { hasText: "Either way" }).click();
   await page.waitForTimeout(300);
-  const back = await page.locator(".route-switch[aria-label='Routes'] button").count();
+  const back = await page.locator(".route-pick .route-switch button").count();
   if (back !== 2) fail(`${w}: Either way shows ${back} routes`);
   // 4. Close, then "See the route" from "Why these firms are linked"
   await page.locator("button", { hasText: "Close the route" }).click();

@@ -340,12 +340,30 @@ export function relGeometry(a: Pt, b: Pt | null, ra: number, rb: number, bendDeg
     // The caption sits outside the loop's far end, level, with no gap.
     return { pts, len, mid: add(p, mul(norm(sub(p, a)), REL_FONT)), angle: 0, caption, gap: 0, full: caption, loop, arrow };
   }
-  // The caption is cut to the shaft (the line less its head) and dropped when even "x…" does not fit.
+  // The caption is cut to the shaft (the line less its head) and dropped when even "x…" does not fit. A long caption
+  // that does not fit first tries its short wording (fx1), so a short line reads "Holds account", not "Holds this bank acco…".
   const shaft = total - (arrow ? HEAD : 0) - 4;
   let text = caption, w = measure(text) + 2 * REL_PAD;
+  if (w > shaft) { text = shortCaption(caption); w = measure(text) + 2 * REL_PAD; }
   while (w > shaft && text.length > 2) { text = `${text.slice(0, -2).trimEnd()}…`; w = measure(text) + 2 * REL_PAD; }
   if (w > shaft) { text = ""; w = 0; }
   return { pts, len, mid: p, angle, caption: text, gap: w, full: caption, loop, arrow };
+}
+
+/** The short wording of the long line captions, used on the drawing only when the whole caption does not fit its line
+ * (the hover callout, legend and table keep the whole caption). */
+const SHORT: [string, string][] = [
+  ["Holds this bank account", "Holds account"], ["At this address", "Address"],
+  ["Cleared by (clearing agent)", "Clearing agent"], ["Related party (company income tax return)", "Related party"],
+  ["Named as related party", "Related party"], ["Paid abroad (withholding tax return)", "Paid abroad"],
+  ["Reported as paid abroad", "Paid abroad"], ["Charged to (taxpayer account)", "Charged to"],
+  ["Lives at (company register)", "Lives at"], ["May be the same entry (record linkage)", "May be the same"],
+  ["Entity of this entry (record linkage)", "Entity"], ["Same bank account", "Same account"],
+  ["Same clearing agent", "Same agent"],
+];
+export function shortCaption(caption: string): string {
+  for (const [long, short] of SHORT) if (caption.includes(long)) return caption.replace(long, short);
+  return caption;
 }
 
 /** Distance from a point to a sampled path. */

@@ -77,6 +77,11 @@ class Cases:
         self.taxpayers = {r["id"]: r for r in (dict(x) for x in db.execute(
             "MATCH (t:Taxpayer) RETURN t.id AS id, t.label AS name, t.sector AS sector, t.status AS status"))}
         self.rec = R.lookup(db, [x for h in hits for x in h["refs"]])
+        # Each party's name as the drawing shows it (its label in the store), so the case page says "Corvid Industrial",
+        # not "FP-corvidindustrial".
+        self.party_names = {r["id"]: r["name"] for r in (dict(x) for x in db.execute(
+            "MATCH (n) WHERE (n:Taxpayer OR n:ForeignParty OR n:ClearingAgent OR n:Person) AND n.label IS NOT NULL "
+            "RETURN n.id AS id, n.label AS name"))}
         self.params = C.params(db)
         self.groups = self._groups()
         self.by_key = {g["key"]: g for g in self.groups}
@@ -149,6 +154,14 @@ class Cases:
                 "refsTotal": len(h["refs"]), "refs": [R.proof_ref(self.rec[x]) for x in h["refs"]],
                 "cypher": C.cypher_of(h["check"], self.params, h["members"])}
 
+    def names_of(self, c):
+        """{id: name} for the case's firms and every party its records name (payer, payee, holder)."""
+        ids = {m["ref"] for m in c.get("members") or []} | set(c["ref"].split("+"))
+        for h in c["hits"]:
+            for r in h["refs"]:
+                ids |= {v for k, _, v in r["c"] if k in ("party", "paid to", "holder") and isinstance(v, str)}
+        return {i: self.party_names[i] for i in sorted(ids) if i in self.party_names}
+
     @staticmethod
     def _base(ref, sector):
         return {"ref": ref, "rank": None, "isic": "", "sector": sector or "Not recorded", "fmcg": False,
@@ -193,6 +206,10 @@ class Cases:
                       "why": "no relationship check fired on this firm; record linkage suggests two register entries "
                              "may be one person", "kind": "firm", "rel": [], "hits": []})
             cases[lk["firm"]] = c
+        for c in cases.values():
+            c["names"] = self.names_of(c)
+            if c["kind"] == "firm":
+                c["name"] = self.party_names.get(c["ref"])
         return cases
 
     def linkage_demo(self):

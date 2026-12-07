@@ -33,3 +33,11 @@ export function CheckChips({ rel = [], relNames = {} }: { rel?: RelId[]; relName
     </span>
   );
 }
+
+/** A check's text as the app shows it (fx1): R6's "A -> B -> C" reads with an arrow, and a screen reader says "to".
+ * Only the display changes; the check's own output text stays as it is. */
+export function Arrows({ text }: { text: string }) {
+  const parts = text.split(" -> ");
+  if (parts.length === 1) return <>{text}</>;
+  return <>{parts.map((x, i) => <span key={i}>{i > 0 && <><span aria-hidden="true"> → </span><span className="sr-only"> to </span></>}{x}</span>)}</>;
+}

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const src = fileURLToPath(new URL("../src/", import.meta.url));
 const entry = `
 import { CASE_DIAMETER, DEFAULT_DIAMETER, HEAD, NODE_FONT, REL_FONT, REL_WIDTH, defaultStyle, hasDirection, nameLines,
-  relGeometry, showsIcon } from "./graphStyle";
+  relGeometry, shortCaption, showsIcon } from "./graphStyle";
 import { ICONS, iconOf } from "./graphIcons";
 const measure = (s) => s.length * 6;   // 6px a character: 16 characters fit in 96px
 const kinds = ["seed", "firm", "person", "foreign", "account", "address", "agent", "party",
@@ -24,6 +24,10 @@ out = {
     .map((l) => [l, hasDirection({ label: l })]).concat([["check line", hasDirection({ label: "Shared clearing agent", directed: false })]])),
   icon: { at40: showsIcon(25, 0.4), at39: showsIcon(25, 0.39), at100: showsIcon(25, 1) },
   geom: { withHead: geom(true), noHead: geom(false) },
+  // fx1: a long caption on a short line takes its short wording before any "…"; a long line keeps the whole caption.
+  caption: { short: relGeometry({ x: 0, y: 0 }, { x: 150, y: 0 }, 25, 25, 0, 0, "Holds this bank account", measure, true).caption,
+    long: relGeometry({ x: 0, y: 0 }, { x: 400, y: 0 }, 25, 25, 0, 0, "Holds this bank account", measure, true).caption,
+    step: shortCaption("2 · At this address") },
 };
 `;
 const r = await build({ stdin: { contents: `let out; ${entry}; globalThis.__out = out;`, resolveDir: src, loader: "ts" },

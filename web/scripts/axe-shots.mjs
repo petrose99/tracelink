@@ -263,16 +263,22 @@ for (const width of [1440, 390]) {
           if (!lit.dots && !lit.list) errs.push("agent steps: picking a step lit nothing");
         } else errs.push("agent steps: no step to pick");
       }
-      // 4zm: Brief me on an unchanged case copy shows the kept brief, dated, with "Brief me again" (no model call).
+      // 4zm: Brief me on an unchanged case copy shows the kept brief, dated (no model call). fx1: then ONE action,
+      // "Brief me again", in place of "Brief me" (never the two side by side).
       if (!isStatic && name === "NV-T-047") {
-        const again = page.waitForResponse((r) => r.url().endsWith("/brief"), { timeout: 180000 });
-        await page.getByRole("button", { name: "Brief me", exact: true }).click();
-        const kb = await (await again).json();
-        await page.waitForSelector(".brief-out", { timeout: 10000 });
+        if (await page.getByRole("button", { name: "Brief me", exact: true }).count()) {
+          const again = page.waitForResponse((r) => r.url().endsWith("/brief"), { timeout: 180000 });
+          await page.getByRole("button", { name: "Brief me", exact: true }).click();
+          const kb = await (await again).json();
+          await page.waitForSelector(".brief-out", { timeout: 10000 });
+          info.reuse = { kept: !!kb.kept };
+          if (!kb.kept) errs.push("reuse: the second Brief me was not the kept brief");
+        } else info.reuse = { kept: true, already: true };
         const line = await page.locator(".brief-out .brief-status", { hasText: "not changed since" }).count();
         const btn = await page.getByRole("button", { name: "Brief me again", exact: true }).count();
-        info.reuse = { kept: !!kb.kept, line, btn };
-        if (!kb.kept || !line || !btn) errs.push(`reuse: kept ${kb.kept}, dated line ${line}, Brief me again ${btn}`);
+        const plain = await page.getByRole("button", { name: "Brief me", exact: true }).count();
+        Object.assign(info.reuse, { line, btn, plain });
+        if (!line || btn !== 1 || plain) errs.push(`reuse: dated line ${line}, Brief me again ${btn}, Brief me ${plain}`);
       }
       // 4zq: with a brief out the nudge is gone and the letter offers the brief's questions, ticked; unticking one removes it.
       const draftBtn = page.locator(".next-step button", { hasText: "Draft information request" });

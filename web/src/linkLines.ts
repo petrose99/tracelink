@@ -21,7 +21,9 @@ export function recordName(r: ProofRef): string {
 export interface LinkLine { key: string; text: string; recs: string[]; firms: string[];
   /** The parties the line joins, the one to route from first (a register entry: the firm, then its holder). */
   parties: string[] }
-export function linkLines(refs: ProofRef[]): LinkLine[] {
+export function linkLines(refs: ProofRef[], names: Record<string, string> = {}): LinkLine[] {
+  // A party outside the register (FP-…, NV-A-…) reads by its name, as on the drawing; firms keep their reference (a link).
+  const nm = (id: string) => (/^NV-T-\d+$/.test(id) ? id : names[id] ?? id);
   const out = new Map<string, Omit<LinkLine, "parties"> & { parties: string[]; n: number; sum: number; kind: string }>();
   const v = (r: ProofRef, k: string) => r.c.find(([col]) => col === k)?.[2] ?? null;
   // Whole XTS cut the way the checks write them (Cypher toInteger), so a sum reads the same here as in the worklist.
@@ -45,7 +47,10 @@ export function linkLines(refs: ProofRef[]): LinkLine[] {
     else if (r.s === "Foreign party" || r.s === "Clearing agent") {
       key = `who:${party}`;
       const country = v(r, "country");
-      text = `${party} is ${v(r, "name") ?? "named on the records"}${r.s === "Clearing agent" ? ", the clearing agent" : country ? `, abroad (${country})` : ""}`;
+      const named = names[party] ?? v(r, "name");
+      text = named
+        ? `${named} is ${r.s === "Clearing agent" ? "the clearing agent" : country ? `a party abroad (${country})` : "a party outside the register"}`
+        : `${party} is named on the records`;
     } else if (r.s === "Taxpayer account entry") { key = `led:${r.rec}`; text = `${party} owes ${xts(amount)}${v(r, "tax") ? ` ${v(r, "tax")}` : ""} on its taxpayer account`; }
     else if (r.s === "Taxpayer register" && v(r, "address")) { key = `adr:${party}`; text = `${party} is registered at ${v(r, "address")}`; }
     else { key = `${r.s}:${party}`; }
@@ -56,10 +61,10 @@ export function linkLines(refs: ProofRef[]): LinkLine[] {
   }
   return [...out.values()].map((l) => {
     let text = l.text;
-    if (!text && l.kind === "Bank payment") text = `${l.firms[0]} paid ${l.firms[1]} ${xts(l.sum)} in ${plural(l.n, "bank payment", "bank payments")}`;
+    if (!text && l.kind === "Bank payment") text = `${nm(l.firms[0])} paid ${nm(l.firms[1])} ${xts(l.sum)} in ${plural(l.n, "bank payment", "bank payments")}`;
     else if (!text && l.kind === "Customs declaration") text = `${l.firms[0]} declared imports worth ${xts(l.sum)} in ${plural(l.n, "customs declaration", "customs declarations")}`;
     else if (!text && l.kind === "Invoice") text = `${l.firms[0]} holds ${plural(l.n, "invoice", "invoices")} worth ${xts(l.sum)}`;
-    else if (!text) text = `${l.firms[0]}: ${plural(l.n, l.kind.toLowerCase(), l.kind.toLowerCase() + "s")}`;
+    else if (!text) text = `${nm(l.firms[0])}: ${plural(l.n, l.kind.toLowerCase(), l.kind.toLowerCase() + "s")}`;
     return { key: l.key, text, recs: l.recs, firms: l.firms, parties: l.parties };
   });
 }

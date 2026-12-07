@@ -94,6 +94,10 @@ export interface HitCypher {
 
 export interface CaseFile {
   ref: string;
+  /** A firm case: the firm's name in the register. */
+  name?: string | null;
+  /** The case's firms and every party its records name, by id: the names the drawing shows. */
+  names?: Record<string, string>;
   sector: string;
   lever: Lever;
   top?: RelId | null;

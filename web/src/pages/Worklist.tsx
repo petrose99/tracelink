@@ -1,7 +1,7 @@
 import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REL_ORDER, isRel, type RelId } from "../checks";
-import { CheckChips, Term } from "../components";
+import { Arrows, CheckChips, Term } from "../components";
 import { closedCases, loadRows, type ClosedRow, type Meta, type Row } from "../data";
 
 const SIZE = 25;
@@ -163,7 +163,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
                   <td className="num muted">{r.relPos ?? "–"}</td>
                   <td><RefCell r={r} /></td>
                   <td><CheckChips rel={r.rel} relNames={relNames} /></td>
-                  <td className="reason">{reasonOf(r, relNames)}</td>
+                  <td className="reason"><Arrows text={reasonOf(r, relNames)} /></td>
                   <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}<RecheckPill c={closed[closingFirm(r)]} /></td>
                 </tr>
               ))}
@@ -178,7 +178,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
                 <RefCell r={r} />
                 <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}<RecheckPill c={closed[closingFirm(r)]} /></span>
               </div>
-              <div className="reason small">{reasonOf(r, relNames)}</div>
+              <div className="reason small"><Arrows text={reasonOf(r, relNames)} /></div>
               <CheckChips rel={r.rel} relNames={relNames} />
             </li>
           ))}

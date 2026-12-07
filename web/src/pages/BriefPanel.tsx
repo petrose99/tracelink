@@ -1,5 +1,6 @@
 import { LETTER_BLOCKS } from "../letter";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Arrows } from "../components";
 import { openRoute, routeHref } from "../routeLink";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
@@ -107,11 +108,15 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
             {forGroup ? <>A brief on <a className="mono" href={`#/case/${firm}`}>{firm}</a>, the firm the request goes to: what</> : "What"} our records show, what the firm may say, and what to ask it, every line with the records it rests on.
           </p>
           <div className="row">
-            <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy}>
-              Brief me
-            </button>
-            {b?.kept && b.question == null && !busy && !closed && (
-              <button type="button" className="btn" onClick={() => run(undefined, true)}>Brief me again</button>
+            {/* One action: after a kept brief (still shown below) it asks the agent again. */}
+            {b?.kept && b.question == null && !closed ? (
+              <button type="button" id="brief-me" className="btn primary" onClick={() => run(undefined, true)} disabled={busy}>
+                Brief me again
+              </button>
+            ) : (
+              <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy}>
+                Brief me
+              </button>
             )}
             {busy && (
               <>
@@ -750,9 +755,9 @@ function Finding({ pkey, part = "findings", text, check, checkName, refs, record
           title="Light up its records in the drawing"
           onClick={() => { cp.setPinned(pressed ? null : me); if (pressed) cp.setHover(null); }}
           onMouseEnter={hoverOn} onMouseLeave={hoverOff} onFocus={hoverOn} onBlur={hoverOff}>
-          {line}
+          <Arrows text={line} />
         </button>
-      ) : <span>{line}</span>}
+      ) : <span><Arrows text={line} /></span>}
       <WordingMark hits={wording} />
       {routeFirm && from && (part === "findings" || part === "ask") && (
         <a className="brief-route small" href={routeHref(routeFirm, from)} onClick={(e) => openRoute(e, routeFirm, from)}>See the route</a>
