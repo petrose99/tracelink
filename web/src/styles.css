@@ -294,7 +294,7 @@ button.term { background: none; border: 0; padding: 0; font: inherit; color: inh
 .card.case-band { padding: 0; border-color: var(--signal-line); }
 .case-band .band-top:first-child { background: var(--signal-wash); border-radius: 10px 10px 0 0; }
 .case-band .band-top { padding: 14px 18px; display: grid; gap: 8px; }
-.case-band .facts { border-top: 1px solid var(--line); }
+.case-band .facts { border-top: 1px solid var(--line); grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .case-band .facts + .band-top { border-top: 1px solid var(--line); }
 .band-main { font-size: 15px; line-height: 1.5; }
 /* 4zl: the "Why this case" band spans the main column only; the side column starts level with it. */
@@ -677,6 +677,8 @@ details .blind-notes { margin-top: 6px; }
   .system-flow { grid-template-columns: 1fr; gap: 26px; }
   .system-flow > li + li::before { content: "↓"; left: 50%; top: -22px; transform: translateX(-50%); }
   .office-store { flex-basis: 100%; padding-left: 13px; }
+  /* fin1: the text wraps beside the dot instead of leaving the dot alone on its own line. */
+  .relate-line > .relate-dot + span { flex: 1 1 0; min-width: 0; }
   .office-store::before { content: none; }
 }
 
@@ -818,6 +820,8 @@ details .blind-notes { margin-top: 6px; }
 
 /* ---------- Routes (4zy; path-journey-ux.md): the route panel in the drawing's side column ---------- */
 .route-panel { display: grid; gap: 10px; min-width: 0; }
+/* fin1: an open route is read top to bottom, so the side panel grows with it instead of scrolling in 520px. */
+.rel-inspector:has(> .route-panel) { max-height: none; }
 .route-panel > *, .route-step > * { min-width: 0; }
 .route-title { font: 600 17px/1.3 var(--slab); color: var(--ink); margin: 0; }
 .route-switch { display: flex; flex-wrap: wrap; max-width: 100%; }
@@ -870,3 +874,6 @@ details .blind-notes { margin-top: 6px; }
 /* The route deep link scrolls the drawing into view (4zz): clear the sticky header (58px; taller when it wraps on a phone). */
 .rel-graph { scroll-margin-top: 136px; }   /* and the drawing's toolbar above it */
 @media (max-width: 640px) { .rel-graph { scroll-margin-top: 112px; } }
+
+/* fin1: a case id stays whole when a group ref wraps. */
+.id-nw { white-space: nowrap; }

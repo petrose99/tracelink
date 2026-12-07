@@ -71,6 +71,9 @@ for (const w of [1440, 390]) {
   await page.waitForTimeout(300);
   const hash = await page.evaluate(() => location.hash);
   if (hash.includes("route=")) fail(`${w}: closing kept ?route= in the address`);
+  // fin1: a register entry on the case firm itself is already the whole route, so its line offers none.
+  const own = await page.locator(".why-linked-list li").evaluateAll((lis) => lis.filter((li) => /is (director|owner)[^]*of NV-T-047\b/.test(li.textContent ?? "") && li.querySelector(".why-linked-route")).length);
+  if (own) fail(`${w}: a register line on NV-T-047 itself still offers See the route`);
   const see = page.locator(".why-linked-route").first();
   if (!(await see.count())) fail(`${w}: no See the route on Why these firms are linked`);
   else {

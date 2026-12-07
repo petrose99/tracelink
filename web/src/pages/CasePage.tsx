@@ -1,3 +1,4 @@
+import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useState } from "react";
 import { LANES, LEVERS, REL_ORDER, type RelId } from "../checks";
 import { LeverBadge, Term } from "../components";
@@ -223,12 +224,12 @@ function LaneLine({ c }: { c: CaseFile }) {
   return (
     <div className="stack-sm" style={{ gap: 4 }}>
       {c.lane && c.kind !== "group" && (
-        <p className="lane-line small"><span className="badge outline">{LANES[c.lane].label}</span><span>{ownUnit ? OWN_UNIT : LANES[c.lane].what}</span></p>
+        <p className="lane-line small"><span className="badge outline">{ownUnit ? "One firm" : LANES[c.lane].label}</span><span>{ownUnit ? OWN_UNIT : LANES[c.lane].what}</span></p>
       )}
       {groups.length > 0 && (
         <p className="small">
           {groups.length === 1 ? "Its group case: " : "Its group cases: "}
-          {groups.map((g, i) => <span key={g}>{i > 0 && ", "}<a className="mono" href={`#/case/${g}`}>{g.split("+").join(" + ")}</a></span>)}
+          {groups.map((g, i) => <span key={g}>{i > 0 && ", "}<a className="mono" href={`#/case/${g}`}><GroupIds ids={g.split("+")} /></a></span>)}
         </p>
       )}
     </div>
@@ -309,7 +310,9 @@ function WhyLinked({ h, me }: { h: Hit; me: string }) {
       <h3 className="h-small" id="linked-h">Why these firms are linked</h3>
       <ul className="why-linked-list" aria-labelledby="linked-h">
         {lines.map((l) => {
-          const from = me.includes("+") ? undefined : l.parties.find((x) => x && x !== me);
+          // A register entry on this firm itself is already the whole route (holder → this firm): no link to a one-step route.
+          const own = l.key.startsWith("reg:") && l.parties[0] === me;
+          const from = me.includes("+") || own ? undefined : l.parties.find((x) => x && x !== me);
           return (
           <li key={l.key}>
             <span><LinkText text={l.text} me={me} /></span>
@@ -405,7 +408,7 @@ function NextStep({ c, firm }: { c: CaseFile; firm: string }) {
       {!hasLetter && c.lane === "group" && c.kind !== "group" && (
         <p className="small">
           The request goes out through {(c.groups ?? []).length === 1 ? "the group case" : "the group cases"}{" "}
-          {(c.groups ?? []).map((g, i) => <span key={g}>{i ? ", " : ""}<a className="mono" href={`#/case/${g}`}>{g.split("+").join(" + ")}</a></span>)}, to the member named there.
+          {(c.groups ?? []).map((g, i) => <span key={g}>{i ? ", " : ""}<a className="mono" href={`#/case/${g}`}><GroupIds ids={g.split("+")} /></a></span>)}, to the member named there.
         </p>
       )}
       {hasLetter && <LetterStage c={c} firm={firm} briefed={briefed} letter={letter} setLetter={setLetter} sealed={closedNow} toBrief={toBrief} />}

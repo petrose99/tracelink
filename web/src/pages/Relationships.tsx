@@ -47,7 +47,9 @@ export function relSentence(r: CaseRelationships): string {
       return o.length ? `with ${andList(o)} (${names})` : `on its own records (${names})`;
     });
     parts.push(
-      r.groups.length === 1
+      r.groups.length === 1 && !others(r.groups[0], r.ref).length
+        ? `A relationship check fired on this firm's own records (${andList(r.groups[0].checks.map((c) => c.name.charAt(0).toLowerCase() + c.name.slice(1)))}).`
+        : r.groups.length === 1
         ? `The relationship checks put this firm in one group case, ${each[0]}.`
         : `The relationship checks put this firm in ${r.groups.length} group cases: ${andList(each)}.`,
     );
@@ -733,7 +735,8 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
             <p className="note-line">Pick a dot or a line to see why it is here. Double-click a dot to expand it; drag to pin it; Shift-click or Shift-drag to pick several. Pick two dots to ask how they are linked.</p>
           </>
         )}
-        <GraphPanel target={target} part={part} styles={styles} expandBy={expandWith} />
+        {/* While a route is open the panel is the route alone (fin1): the firm's sources below it read as part of the route. */}
+        {!(route && !route.away) && <GraphPanel target={target} part={part} styles={styles} expandBy={expandWith} />}
       </aside>
     </div>
   );

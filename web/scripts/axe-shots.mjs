@@ -288,7 +288,10 @@ for (const width of [1440, 390]) {
           const has = async () => (await page.locator(".next-step .letter").textContent() ?? "").includes(q0);
           if (!(await has())) errs.push("letter: a ticked brief question is not in the letter");
           await page.locator(".letter-asks input[type=checkbox]").first().uncheck();
-          if (await has()) errs.push("letter: an unticked brief question is still in the letter");
+          // fin1: the letter is rebuilt in an effect after the tick changes, one render later; give it up to 3 s.
+          let still = await has();
+          for (let t = 0; still && t < 30; t++) { await page.waitForTimeout(100); still = await has(); }
+          if (still) errs.push("letter: an unticked brief question is still in the letter");
           await page.locator(".letter-asks input[type=checkbox]").first().check();
         }
       }

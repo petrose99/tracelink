@@ -1,3 +1,4 @@
+import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REL_ORDER, isRel, type RelId } from "../checks";
 import { CheckChips, Term } from "../components";
@@ -211,7 +212,7 @@ function RefCell({ r }: { r: Row }) {
       <a className="wl-ref" href={`#/case/${r.ref}`}>
         {m.length === 1 ? "Group case: 1 firm" : `Group case: ${m.length} firms`}
       </a>
-      <span className="small muted mono">{m.join(" + ")}</span>
+      <span className="small muted mono"><GroupIds ids={m} /></span>
     </span>
   );
 }
