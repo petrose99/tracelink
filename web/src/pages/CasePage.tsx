@@ -391,7 +391,7 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
     </a>
   );
   const shut = useCaseClosed();
-  const status = shut?.sealed && shut.closed ? `Closed: ${shut.closed.outcomeLabel}` : c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
+  const status = shut?.sealed && shut.closed ? `Closed · ${shut.closed.outcomeLabel}` : c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
   return (
     <section className="card case-band" aria-labelledby="why-h">
       <div className="band-top">

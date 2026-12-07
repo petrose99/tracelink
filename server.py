@@ -56,6 +56,8 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint, and its latest
                                   re-check after an amendment (rc1, python -m tracelink.recheck): holds, line, when}
+  GET /api/waiting                for each open case copy, how many office records and amendments are new or changed
+                                  since it was made: {waiting: {ref: count}} (sh1; cases without a copy are not compared)
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
                                   never written again (python -m tracelink.verify_case checks it)
@@ -406,6 +408,22 @@ class World:
                                     "changes": r.get("changes") or [], "differences": r.get("differences") or [],
                                     "history": every.get(ref, [])} if r else None}
         return 200, {"closed": out}
+
+    def waiting(self):
+        """GET /api/waiting: for each open case copy, how many records and amendments in the office store are new or
+        changed since it was made (sh1 part 7, the worklist's "New records since the copy"). Only cases with a copy
+        are compared; a copy whose comparison fails is left out, not counted as nothing."""
+        out = {}
+        for ref in self.copies.open_copies():
+            if not FIRM.match(ref):
+                continue
+            try:
+                ch = self.copies.changes(ref)
+            except Exception:   # noqa: BLE001 - one unreadable copy does not hide the others
+                continue
+            if ch and ch.get("count"):
+                out[ref] = ch["count"]
+        return 200, {"waiting": out}
 
     def guesses(self, ref, cutoff=None):
         """GET /api/case/<ref>/guesses[?cutoff=]: the guesses on the case copy, each with what the checks would find,
@@ -984,6 +1002,8 @@ def handler(world):
                 return world.ledger_all()
             if path == "/api/closed":
                 return world.closed()
+            if path == "/api/waiting":
+                return world.waiting()
             if path == "/api/agent/queue":
                 return world.agent_queue(qs)
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)

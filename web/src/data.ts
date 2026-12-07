@@ -990,6 +990,15 @@ export async function closedCases(): Promise<Record<string, ClosedRow>> {
   return b?.closed ?? {};
 }
 
+/** `GET /api/waiting` (sh1): for each open case copy, how many office records and amendments are new or changed since
+ * it was made. Only cases with a copy are compared. The static site's office file never changes: nothing waits. */
+export async function waitingCases(): Promise<Record<string, number>> {
+  if (isStaticSite) return {};
+  const res = await fetch("api/waiting", { cache: "no-store" }).catch(() => null);
+  const b = res?.ok ? ((await res.json().catch(() => null)) as { waiting: Record<string, number> } | null) : null;
+  return b?.waiting ?? {};
+}
+
 /** The agent's guesses on the case copy (tracelink/guesses.py, relate/guesses.ts): never records; what each would
  * change is worked out by the server (or Relate in the browser), not by the agent. */
 export interface GuessFinding { check: string; title: string; members: string[]; names: string[]; why?: string; refs?: string[] }

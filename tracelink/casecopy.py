@@ -472,6 +472,16 @@ class Desk:
                 self.desks[ref] = (pool, CaseCopy(ref, self.folder), threading.Lock())
             return self.desks[ref]
 
+    def open_copies(self):
+        """The refs of the case copies in the folder that are not sealed (sh1 part 7: only these are compared with
+        the office for the worklist's "New records since the copy")."""
+        out = []
+        for f in sorted(self.folder.glob("*.info.json")):
+            ref = f.name[: -len(".info.json")]
+            if (self.folder / f"{ref}.rl").is_file() and not (self.folder / f"{ref}.seal.json").is_file():
+                out.append(ref)
+        return out
+
     def shown(self, ref):
         """The file's path as the page shows it: from the repo root when it is inside it."""
         p = (self.folder / f"{ref}.rl").resolve()

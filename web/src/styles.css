@@ -787,8 +787,10 @@ details .blind-notes { margin-top: 6px; }
 .close-blockers li::before { content: "· "; }
 .closed-line { background: var(--green-wash); border-color: var(--green-line); display: grid; gap: 6px; }
 .closed-line p { margin: 0; overflow-wrap: anywhere; }
-.closed-status { color: var(--green); font-weight: 500; }
-.closed-status .badge { margin-left: 6px; font-weight: 500; }
+.closed-status { color: var(--ink); }
+.status-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.status-badges .badge { font-weight: 500; }
+.strip-head { font-size: 15px; margin-top: 8px; }
 .recheck-line .badge { margin-right: 4px; }
 /* sh1 part 6: the closed case's folds (the amendment, decisions) and the gone-finding line on a hit card */
 .closed-fold > summary { font-size: 14px; }
