@@ -56,9 +56,14 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint, and its latest
                                   re-check after an amendment (rc1, python -m tracelink.recheck): holds, line, when}
+  GET /api/waiting                for each open case copy, how many office records and amendments are new or changed
+                                  since it was made: {waiting: {ref: count}} (sh1; cases without a copy are not compared)
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
                                   never written again (python -m tracelink.verify_case checks it)
+  POST /api/case/<ref>/verify {altered?}  "Check this case again" (sh1): the same as python -m tracelink.verify_case
+                                  cases/<ref>.seal.json --expect <its seal fingerprint>; {altered: true} checks the
+                                  shipped altered demo copy instead (examples/case-file/NV-T-047-altered), to see one fail
   GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
                                   would find if it were true, worked out by this server, never by the agent
   POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
@@ -75,9 +80,12 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   to cases/ledger.jsonl and the guess is marked on the copy
   POST /api/case/<ref>/refresh {} "Get changes": the copy made again from the office store, its guesses kept
   GET /api/case/<ref>/since       records added or changed in the office store since the copy was made (by the
-                                  copy's own rule: two steps out plus what the matches reach); Brief me answers
-                                  the same count as `officeChanges`
-  POST /api/case/<ref>/pull {}    "Pull them in": those records come into the copy, stamped as pulled (sealed: 409)
+                                  copy's own rule: two steps out plus what the matches reach), and the amendments
+                                  in the later batch that supersede a record in the copy (`amendments`); Brief me
+                                  answers the same count as `officeChanges`
+  POST /api/case/<ref>/pull {}    "Pull them in": those records come into the copy, stamped as pulled (sealed: 409);
+                                  amendments are applied to the copy and the nine checks run before and after
+                                  (`same`, `line`); a decision citing an amended record waits until they are in
   GET /api/ledger                 the review ledger, every decision, oldest first
   POST /api/case/<ref>/explanations {}
                                   the agent names 3-5 lawful and unlawful explanations (agent/explain.py; scripted
@@ -127,6 +135,7 @@ from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
 from tracelink import letter as Letter  # noqa: E402
 from tracelink import recheck as Recheck  # noqa: E402
+from tracelink import verify_case as Verify  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
 from tracelink import routes as Routes  # noqa: E402
 from concurrent.futures import TimeoutError as FutureTimeout  # noqa: E402
@@ -189,7 +198,9 @@ class World:
         # With Neo4j as the office store and the relate CLI on PATH, Relate's own `relate pull` makes the copy (4zx);
         # else our Bolt code (any Bolt server) or the demo file. The CLI is never required.
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits,
-                           cli=lambda: relate_cli() if self.office["engine"] == "Neo4j" else None)
+                           cli=lambda: relate_cli() if self.office["engine"] == "Neo4j" else None,
+                           amended=self._amended)
+        self.amend_lock = threading.Lock()
         self.explained = {}
         self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
         # Every rejection, on any case, as a NOT_SAME / NOT_LINKED link in the office's review file (one writer thread).
@@ -226,6 +237,25 @@ class World:
                     db.close()
         return self.pool.submit(fn, self.db, "demo file").result()
 
+    def _amended(self, keys):
+        """The amendments in the office's later batch that supersede any of `keys` (review/amended.cypher, sh1 part 4):
+        in the office graph server when the worklist came from it, and in cases/office-amendments.rl, the Relate file
+        that stands in for the later batch on the demo file (opened read-only for the one read, then closed)."""
+        found = {}
+        if self.office["engine"] != "demo file":
+            for a in self._read_office(lambda db, _name: Recheck.amendments_for(db, keys)):
+                found[a["id"]] = a
+        path = self.cases_dir / Recheck.STORE_NAME
+        if path.is_file():
+            with self.amend_lock:
+                db = relate.connect(str(path), read_only=True)
+                try:
+                    for a in Recheck.amendments_for(db, keys):
+                        found.setdefault(a["id"], a)
+                finally:
+                    db.close()
+        return sorted(found.values(), key=lambda a: (a["on"], a["id"]))
+
     def copy_status(self, ref):
         return self._firm(ref) or (200, self.copies.status(ref))
 
@@ -250,6 +280,48 @@ class World:
             return bad
         s = self.copies.seal(ref, self.ledger.entries())
         return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
+
+    _verifying = threading.Lock()   # one re-check of a seal at a time: each opens a Relate file and runs nine checks
+
+    def verify_case(self, ref, body):
+        """POST /api/case/<ref>/verify: "Check this case again" on a closed case (sh1). The same code as
+        `python -m tracelink.verify_case cases/<ref>.seal.json --expect <seal fingerprint>`: the seal, both files'
+        fingerprints, the model in the file, the decisions and the nine checks on a copy of the Relate file and on the
+        export. Nothing is written. {altered: true} checks the shipped altered demo copy instead ("See a check fail")."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        if body.get("altered") is True:
+            seal_path = Verify.DEMO / "NV-T-047-altered" / "NV-T-047.seal.json"
+            if not seal_path.is_file():
+                return 404, {"error": "the altered demo copy is not in this repository"}
+            expect = None
+        else:
+            st = self.copies.status(ref)
+            if st["state"] != "sealed":
+                return 409, {"error": "this case is not closed and sealed, so there is nothing to check again"}
+            seal_path = self.copies.folder / f"{ref}.seal.json"
+            expect = (st.get("seal") or {}).get("sealSha256")
+        try:
+            seal = json.loads(seal_path.read_text())
+        except (OSError, ValueError) as e:
+            return 500, {"error": f"the seal could not be read ({type(e).__name__})"}
+        try:
+            rel = seal_path.relative_to(ROOT).as_posix()
+        except ValueError:
+            rel = seal_path.as_posix()
+        command = f"python -m tracelink.verify_case {rel}" + (f" --expect {expect}" if expect else "")
+        with self._verifying:
+            try:
+                r = Verify.verify(seal_path, expect)
+            except SystemExit as e:     # a damaged or older seal: verify_case says why
+                return 200, {"ok": False, "error": str(e), "lines": [], "problems": [str(e)], "command": command}
+        found = [{"check": h.get("check"), "title": h.get("title", ""), "members": h.get("members", [])}
+                 for h in seal.get("result", [])]
+        pn = getattr(self.cases, "party_names", {}) or {}
+        names = {m: pn[m] for h in found for m in h["members"] if m in pn}
+        return 200, {**r, "case": seal.get("case"), "found": found, "names": names, "command": command,
+                     "altered": body.get("altered") is True}
 
     def close_case(self, ref, body):
         """POST /api/case/<ref>/close: the officer closes the case (step 4zv). One action: the outcome goes to the
@@ -323,13 +395,36 @@ class World:
         out = {}
         entries = self.ledger.entries()
         again = Recheck.latest(entries)     # rc1: the latest re-check of a sealed case, when an amendment touched it
+        every = {}                          # sh1 part 6: every re-check line, for "After the seal" on the case page
+        for x in entries:
+            if x.get("decision") == "recheck":
+                every.setdefault(x["case"], []).append({k: x.get(k) for k in ("holds", "line", "at")})
         for ref, e in Review.closings(entries).items():
             seal = self.copies.status(ref).get("seal") if FIRM.match(ref) else None
             r = again.get(ref)
-            out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent")},
+            out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent",
+                                                        "madeBy")},
                         "sealSha256": (seal or {}).get("sealSha256"),
-                        "recheck": {k: r.get(k) for k in ("holds", "line", "at")} if r else None}
+                        "recheck": {**{k: r.get(k) for k in ("holds", "line", "at")},
+                                    "changes": r.get("changes") or [], "differences": r.get("differences") or [],
+                                    "history": every.get(ref, [])} if r else None}
         return 200, {"closed": out}
+
+    def waiting(self):
+        """GET /api/waiting: for each open case copy, how many records and amendments in the office store are new or
+        changed since it was made (sh1 part 7, the worklist's "New records since the copy"). Only cases with a copy
+        are compared; a copy whose comparison fails is left out, not counted as nothing."""
+        out = {}
+        for ref in self.copies.open_copies():
+            if not FIRM.match(ref):
+                continue
+            try:
+                ch = self.copies.changes(ref)
+            except Exception:   # noqa: BLE001 - one unreadable copy does not hide the others
+                continue
+            if ch and ch.get("count"):
+                out[ref] = ch["count"]
+        return 200, {"waiting": out}
 
     def guesses(self, ref, cutoff=None):
         """GET /api/case/<ref>/guesses[?cutoff=]: the guesses on the case copy, each with what the checks would find,
@@ -378,8 +473,11 @@ class World:
             return 400, {"error": str(e)}
         mine = self.copies.run(ref, lambda db: Review.versions(db, g["refs"]))
         office = self._read_office(lambda db, _name: Review.versions(db, g["refs"]))
+        amd = self.copies.amended_refs(ref, g["refs"])     # sh1: an amendment waits on, or was pulled for, a record
         changed = [{"id": r, "state": "gone" if office.get(r) is None else "changed"}
-                   for r in g["refs"] if office.get(r) != mine.get(r)]
+                   for r in g["refs"] if r not in amd["pulled"] and office.get(r) != mine.get(r)]
+        changed += [{"id": a["supersedes"], "state": "amended", "what": a["what"], "on": a["on"]}
+                    for a in amd["waiting"]]
         if changed:
             return 409, {"error": "records changed since the copy", "changed": changed,
                          "note": "The decision waits. Get changes, look at the records again, then decide."}
@@ -702,6 +800,8 @@ class World:
             got = self.copies.pull_changes(ref)
         except ValueError as e:
             return 409, {"error": str(e)}
+        except RuntimeError as e:
+            return 503, {"error": str(e)}
         if got is None:
             return 409, {"error": "this case has no copy yet"}
         return 200, {"ref": ref, **got, "copy": self.copies.status(ref)}
@@ -903,6 +1003,8 @@ def handler(world):
                 return world.ledger_all()
             if path == "/api/closed":
                 return world.closed()
+            if path == "/api/waiting":
+                return world.waiting()
             if path == "/api/agent/queue":
                 return world.agent_queue(qs)
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)
@@ -948,7 +1050,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|guesses|decide|refresh|explanations|pull|match|letter)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|verify|guesses|decide|refresh|explanations|pull|match|letter)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -975,6 +1077,8 @@ def handler(world):
                     return self.json(*world.decide(cm.group(1), body))
                 if cm and cm.group(2) == "close":
                     return self.json(*world.close_case(cm.group(1), body))
+                if cm and cm.group(2) == "verify":
+                    return self.json(*world.verify_case(cm.group(1), body))
                 if cm and cm.group(2) == "letter":
                     return self.json(*world.letter_step(cm.group(1), body))
                 if cm and cm.group(2) == "match":
@@ -1031,11 +1135,30 @@ def main(argv=None):
                     "container only)")
     ap.add_argument("--allow-host", action="append", default=[], metavar="NAME",
                     help="also answer requests addressed to NAME (repeatable; or $TRACELINK_ALLOW_HOSTS, comma list)")
+    ap.add_argument("--fresh-demo", action="store_true", help="move the cases folder aside to <folder>.old-<time>/ "
+                    "and write the demo's starting state again (tracelink/demo_state.py)")
+    ap.add_argument("--no-demo-state", action="store_true", help="start with an empty cases folder: no closed or "
+                    "changed demo cases")
     a = ap.parse_args(argv)
     if not (DIST / "index.html").is_file():
         sys.exit("web/dist is missing: run `npm run build` in web/ first")
+    from tracelink import demo_state as Demo
+    cases = pathlib.Path(a.cases)
+    if a.fresh_demo:
+        moved = Demo.move_aside(cases)
+        if moved:
+            print(f"Moved {cases} aside to {moved}", flush=True)
+    setup = not a.no_demo_state and Demo.is_empty(cases)
     srv, world = serve(a.store, a.port, office_uri=a.office, cases_dir=pathlib.Path(a.cases), bind=a.bind,
                        allow_hosts=allowed_hosts(a.allow_host))
+    if setup:
+        print("Writing the demo's starting state (once, on an empty cases folder; --no-demo-state skips it) ...",
+              flush=True)
+        try:
+            Demo.run(world)
+        except Exception as e:      # noqa: BLE001 - the app still works without the demo state
+            print(f"*** The demo setup did not finish ({type(e).__name__}: {e}); the server starts without it. "
+                  "Run `python server.py --fresh-demo` to try again.", file=sys.stderr, flush=True)
     print(f"Tracelink on Relate: http://127.0.0.1:{a.port}/ (store {a.store}, {len(world.cases.hits)} hits, "
           f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
     if world.office_db is None:

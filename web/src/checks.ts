@@ -45,7 +45,7 @@ export const LANES: Record<Lane, { label: string; what: string }> = {
   },
 };
 
-/** The words the app uses that need a definition. Shown on the About page and when a term is pressed. */
+/** The words the app uses that need a definition, shown when a term is pressed. */
 export const GLOSSARY: { term: string; def: string }[] = [
   { term: "Relationship check", def: "R1–R9: a Cypher query on the Relate graph that finds firms linked in a way they did not declare (shared directors, addresses, accounts, payees or agents, circular or pass-through payments). A hit is a question, not a finding." },
   { term: "Group case", def: "Firms one or more relationship checks link, handled as one case: one information request goes to the member with the most money on the pattern, and the others are not contacted for it." },

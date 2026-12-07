@@ -94,6 +94,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 56px; }
 .lede { font-size: 15px; color: var(--ink-2); max-width: 72ch; }
 footer { background: var(--footer); border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
 footer div { max-width: 1280px; margin: 0 auto; padding: 18px 24px; }
+.footer-lines p { margin: 0; }
+.footer-lines p + p { margin-top: 4px; }
 
 /* Cards and panels */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 20px 22px; }
@@ -785,9 +787,19 @@ details .blind-notes { margin-top: 6px; }
 .close-blockers li::before { content: "· "; }
 .closed-line { background: var(--green-wash); border-color: var(--green-line); display: grid; gap: 6px; }
 .closed-line p { margin: 0; overflow-wrap: anywhere; }
-.closed-status { color: var(--green); font-weight: 500; }
-.closed-status .badge { margin-left: 6px; font-weight: 500; }
+.closed-status { color: var(--ink); }
+.status-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.status-badges .badge { font-weight: 500; }
+.strip-head { font-size: 15px; margin-top: 8px; }
 .recheck-line .badge { margin-right: 4px; }
+/* sh1 part 6: the closed case's folds (the amendment, decisions) and the gone-finding line on a hit card */
+.closed-fold > summary { font-size: 14px; }
+.closed-fold .kv { margin-top: 4px; grid-template-columns: 96px minmax(0, 1fr); }
+.closed-fold dd { overflow-wrap: anywhere; }
+.decisions-list { gap: 4px; }
+.closed-fold .after-seal { margin: 10px 0 4px; }
+.closed-fold .nowrap { white-space: nowrap; }
+.gone-line { margin: 0; color: var(--amber); }
 
 /* 4zv part 2: the letter stage in Next step (draft → signed off → sent), its four checks and the text editors */
 .letter-stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }
@@ -885,3 +897,14 @@ details .blind-notes { margin-top: 6px; }
 
 /* fin1: a case id stays whole when a group ref wraps. */
 .id-nw { white-space: nowrap; }
+
+/* sh1 §4.4: the chosen check's question under the worklist filters; the case's checks with no flag, one per line */
+.check-line { margin: 0; color: var(--ink-2); max-width: 90ch; }
+.no-flag-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.ask-needs { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ask-needs p { margin: 0; }
+/* "Check this case again" in the closed line (sh1 part 5) */
+.check-again { gap: 6px; }
+.check-again p { margin: 0; overflow-wrap: anywhere; }
+.verify-problems { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.see-fail summary { cursor: pointer; }

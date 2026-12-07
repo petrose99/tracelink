@@ -1,8 +1,9 @@
 import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { REL_ORDER, isRel, type RelId } from "../checks";
+import { REL_ORDER, REL_READS, isRel, type RelId } from "../checks";
 import { Arrows, CheckChips, Term } from "../components";
-import { closedCases, loadRows, type ClosedRow, type Meta, type Row } from "../data";
+import { closedCases, loadRows, waitingCases, type ClosedRow, type Meta, type Row } from "../data";
+import { isStaticSite } from "../relate/client";
 
 const SIZE = 25;
 
@@ -22,21 +23,52 @@ export function reasonOf(r: Pick<Row, "top" | "topDetail">, relNames: Partial<Re
   return "No check fired on this firm.";
 }
 
+/** sh1: the Status filter's options beyond the routing ones, read from the case copies and the ledger. */
+export const CASE_STATUS: Record<string, string> = {
+  closed: "Closed",
+  back: "Back with you: no longer holds",
+  changes: "New records since the copy",
+};
+
 /** The firm whose case copy closes for this row: the firm itself, or a group case's addressee. */
 const closingFirm = (r: Row) => (r.kind === "group" ? r.addressee ?? r.members?.[0] ?? r.ref : r.ref);
 
 /** The status in words; a closed case says how it ended (4zv). */
 function statusOf(r: Row, closed: Record<string, ClosedRow>): string {
   const c = closed[closingFirm(r)];
-  if (c) return `Closed: ${c.outcomeLabel}`;
+  if (c) return `Closed · ${c.outcomeLabel}`;
   return r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "";
 }
 
-/** rc1: a sealed case re-checked after an amendment to a record it rested on says whether it still holds. */
-function RecheckPill({ c }: { c?: ClosedRow }) {
+/** Under the status: rc1's re-check of a sealed case (green "Still holds", amber "No longer holds"), and for an open
+ * case copy, an outline badge when the office has new or changed records since it was made (sh1). */
+function StatusBadges({ c, waiting }: { c?: ClosedRow; waiting?: number }) {
   const r = c?.recheck;
-  if (!r) return null;
-  return <> <span className={`badge ${r.holds ? "green" : "amber"}`}>{r.holds ? "Still holds" : "No longer holds"}</span></>;
+  if (!r && !waiting) return null;
+  return (
+    <span className="status-badges">
+      {r && <span className={`badge ${r.holds ? "green" : "amber"}`}>{r.holds ? "Still holds" : "No longer holds"}</span>}
+      {!c && waiting ? <span className="badge outline">New records since the copy</span> : null}
+    </span>
+  );
+}
+
+/** The "came back" card's text, from the case's own closing and re-check (never a fixed story). */
+function cameBackText(c?: ClosedRow): string {
+  const cause = c?.recheck?.changes?.find((x) => x.cause) ?? c?.recheck?.changes?.[0];
+  const how = c?.outcome === "request-sent" ? "Closed after an information request." : "Closed and sealed.";
+  const what = cause?.source === "tax-returns" ? "the firm amended its tax return" : "a record it rested on was amended";
+  return `${how} Then ${what}, so the checks ran again on the sealed file: the finding no longer holds.`;
+}
+
+/** Whether a row matches the Status filter. */
+function statusMatches(status: string, r: Row, closed: Record<string, ClosedRow>, waiting: Record<string, number>): boolean {
+  if (status === "") return true;
+  const c = closed[closingFirm(r)];
+  if (status === "closed") return !!c;
+  if (status === "back") return c?.recheck?.holds === false;
+  if (status === "changes") return !c && (waiting[closingFirm(r)] ?? 0) > 0;
+  return !c && r.relStatus === status;
 }
 
 export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }) {
@@ -50,9 +82,11 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
   const relIds = REL_ORDER.filter((id) => meta.relChecks?.[id]);
 
   const [closed, setClosed] = useState<Record<string, ClosedRow>>({});
+  const [waiting, setWaiting] = useState<Record<string, number>>({});
   useEffect(() => {
     loadRows().then(setRows, (e) => setErr(String(e)));
     closedCases().then(setClosed, () => setClosed({}));
+    waitingCases().then(setWaiting, () => setWaiting({}));
   }, []);
 
   const set = (k: string, v: string) => {
@@ -68,9 +102,12 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
   const filtered = useMemo(() => {
     if (!rows) return [];
     return rows.filter(
-      (r) => (check === "" || (isRel(check) && (r.rel ?? []).includes(check))) && (status === "" || r.relStatus === status),
+      (r) => (check === "" || (isRel(check) && (r.rel ?? []).includes(check))) && statusMatches(status, r, closed, waiting),
     );
-  }, [rows, check, status]);
+  }, [rows, check, status, closed, waiting]);
+  // sh1 §4.1: the cases a decided case came back on, or a copy has something waiting; first in the list's order.
+  const cameBack = rows?.find((r) => closed[closingFirm(r)]?.recheck?.holds === false);
+  const hasNew = rows?.find((r) => !closed[closingFirm(r)] && (waiting[closingFirm(r)] ?? 0) > 0);
 
   const pages = Math.max(1, Math.ceil(filtered.length / SIZE));
   const p = Math.min(page, pages);
@@ -82,7 +119,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
       <div className="page-head">
         <h1>Worklist</h1>
         <p className="lede">Which firms to ask this month, and the records to ask with.</p>
-        <Headline meta={meta} />
+        <Headline meta={meta} shut={closedBy(rows, closed)} />
         <p className="wl-intro">
           Nine relationship checks find links between firms that their returns do not declare, ordered by the amount behind each one.
           An agent drafts each case brief from the graph; every claim cites its records. A flag is a question, not a finding.
@@ -99,6 +136,15 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
               text={`No check fires yet. Record matching (no AI) found \u201c${meta.linkageDemo.aName}\u201d and \u201c${meta.linkageDemo.bWritten}\u201d in the register, which may be one person. See what the checks would find if so.`} />
           )}
         </div>
+        {(cameBack || hasNew) && (<>
+          <h3 id="after-h" className="strip-head">After a case is decided</h3>
+          <div className="demo-strip" role="group" aria-labelledby="after-h">
+            <DemoCard refId={cameBack?.ref} ids={cameBack?.members} title="A closed case that came back"
+              text={cameBack ? cameBackText(closed[closingFirm(cameBack)]) : ""} />
+            <DemoCard refId={hasNew?.ref} ids={hasNew?.members} title="New records since the copy"
+              text="The office received a correction after this case was copied. Pull it into the case file and see whether the finding changes." />
+          </div>
+        </>)}
       </section>
 
       <section aria-labelledby="list-h" className="stack-sm">
@@ -122,12 +168,19 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
               <option value="">Any status</option>
               <option value="slot">{REL_STATUS.slot}</option>
               <option value="queued">{REL_STATUS.queued}</option>
+              {Object.entries(CASE_STATUS).filter(([k]) => !(isStaticSite && k === "changes")).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </label>
           {(check || status) && (
             <button className="btn ghost" type="button" onClick={() => (window.location.hash = "#/")}>Clear filters</button>
           )}
         </div>
+        {isRel(check) && meta.relChecks?.[check] && (
+          <p className="small check-line">
+            <span className="mono">{check}</span> <strong>{relNames[check]}</strong>
+            {meta.relChecks[check]!.asks ? <>: {meta.relChecks[check]!.asks}</> : null} Reads: {REL_READS[check]}
+          </p>
+        )}
         <p className="count-line" role="status">
           {err ? "The worklist could not be loaded." : !rows ? "Loading cases…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "case" : "cases"}${filtered.length > SIZE ? `, showing ${(p - 1) * SIZE + 1}–${Math.min(p * SIZE, filtered.length)}` : ""}`}
         </p>
@@ -164,7 +217,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
                   <td><RefCell r={r} /></td>
                   <td><CheckChips rel={r.rel} relNames={relNames} /></td>
                   <td className="reason"><Arrows text={reasonOf(r, relNames)} /></td>
-                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}<RecheckPill c={closed[closingFirm(r)]} /></td>
+                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}<StatusBadges c={closed[closingFirm(r)]} waiting={waiting[closingFirm(r)]} /></td>
                 </tr>
               ))}
             </tbody>
@@ -176,7 +229,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
             <li key={r.ref} className="wl-card">
               <div className="wl-card-head">
                 <RefCell r={r} />
-                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}<RecheckPill c={closed[closingFirm(r)]} /></span>
+                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}<StatusBadges c={closed[closingFirm(r)]} waiting={waiting[closingFirm(r)]} /></span>
               </div>
               <div className="reason small"><Arrows text={reasonOf(r, relNames)} /></div>
               <CheckChips rel={r.rel} relNames={relNames} />
@@ -206,7 +259,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
 /** The case link; a group case names its members under it. */
 function RefCell({ r }: { r: Row }) {
   if (r.kind !== "group") return <a className="wl-ref" href={`#/case/${r.ref}`}>{r.ref}</a>;
-  const m = r.members ?? [];
+  const m = [...(r.members ?? [])].sort(); // same order as the case page title and breadcrumb
   return (
     <span className="stack-sm" style={{ gap: 2 }}>
       <a className="wl-ref" href={`#/case/${r.ref}`}>
@@ -217,29 +270,38 @@ function RefCell({ r }: { r: Row }) {
   );
 }
 
-function DemoCard({ refId, title, text }: { refId?: string; title: string; text: string }) {
+function DemoCard({ refId, title, text, ids }: { refId?: string; title: string; text: string; ids?: string[] }) {
   if (!refId) return null;
   return (
     <a className="demo-card" href={`#/case/${refId}`}>
       <h3>{title}</h3>
       <span className="small muted">{text}</span>
-      <span className="go">Open {refId.split("+").join(" + ")}</span>
+      <span className="go">Open {[...(ids ?? refId.split("+"))].sort().join(" + ")}</span>
     </a>
   );
 }
 
-/** The one number an officer needs first: how many cases, on how many firms, and how many to ask this month. */
-function Headline({ meta }: { meta: Meta }) {
+/** sh1: how many closed cases each routing status holds, so the headline counts only the open ones. */
+function closedBy(rows: Row[] | null, closed: Record<string, ClosedRow>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows ?? []) if (closed[closingFirm(r)] && r.relStatus) out[r.relStatus] = (out[r.relStatus] ?? 0) + 1;
+  return out;
+}
+
+/** The one number an officer needs first: how many cases, on how many firms, how many to ask this month and how many
+ * are closed (a closed case is neither to ask nor waiting). */
+function Headline({ meta, shut }: { meta: Meta; shut: Record<string, number> }) {
   const g = meta.groups;
   if (!g) return null;
   const n = (x: number) => x.toLocaleString("en-GB");
-  const slot = g.status.slot ?? 0;
-  const queued = g.status.queued ?? 0;
+  const slot = Math.max(0, (g.status.slot ?? 0) - (shut.slot ?? 0));
+  const queued = Math.max(0, (g.status.queued ?? 0) - (shut.queued ?? 0));
+  const nShut = Object.values(shut).reduce((a, b) => a + b, 0);
   return (
     <p className="wl-headline">
       <span className="keep"><strong>{n(g.cases)} {g.cases === 1 ? "case" : "cases"}</strong> on {n(g.firms)} of {n(meta.filers)} firms</span>
       <span aria-hidden="true"> · </span>
-      <span className="keep"><strong>{n(slot)} to ask this month</strong>{queued > 0 && `, ${n(queued)} waiting`}</span>
+      <span className="keep"><strong>{n(slot)} to ask this month</strong>{queued > 0 && `, ${n(queued)} waiting`}{nShut > 0 && `, ${n(nShut)} closed`}</span>
       <span aria-hidden="true"> · </span>
       <span className="keep">each backed by its records</span>
     </p>

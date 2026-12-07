@@ -843,6 +843,8 @@ export interface CaseCopy {
   state: "none" | "open" | "sealed";
   file: string | null;
   inBrowser?: boolean;
+  /** sh1 part 9: on the static site, a case the site build closed and sealed (data/demo-state.json), read-only. */
+  shipped?: boolean;
   source?: string;
   copiedAt?: string;
   firms?: string[];
@@ -858,16 +860,47 @@ export interface CaseCopy {
   copiedWith?: string;
   /** Why `relate pull` was tried and did not work, so our Bolt code made the copy. */
   pullFailed?: string;
-  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string } };
+  /** The version of Tracelink's model Relate holds this file to (tm1); null with modelProblem when it could not be stored. */
+  model?: string | null;
+  modelProblem?: string | null;
+  /** "demo setup" when tracelink/demo_state.py made this copy (sh1 part 8), never an officer's work. */
+  madeBy?: string | null;
+  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string }; decisions?: SealDecision[] };
   /** Just closed (POST close): the ledger's close line. */
   closed?: Closed;
+}
+/** One decision kept in the seal (sh1 part 6): a suggestion accepted or rejected, or a letter step. */
+export interface SealDecision {
+  decision: string; at: string; officer?: string; kind?: string; type?: string | null; a?: string; b?: string; aName?: string; bName?: string;
+  reason?: string; step?: string; due?: string; line?: string;
 }
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };
 
+// ---------- the demo's starting state on the static site (sh1 part 9, showcase-ux.md §6) ----------
+
+/** What the site build's run of the demo setup left (tracelink/site.py `demo_state`): the closed cases' copy status,
+ * letter and closed row, and for each sealed case where its plain export and seal are shipped. Read-only. */
+export interface ShippedDemo {
+  madeBy: string; at: string; commit: string | null; batchDated: string; steps: string[];
+  closed: Record<string, ClosedRow>; copies: Record<string, CaseCopy>; letters: Record<string, LetterState>;
+  sealed: Record<string, { export: string; seal: string; exportSha256: string; sameChecks: boolean;
+    found: { check: string; title: string; members: string[]; value: number }[]; names: Record<string, string> }>;
+}
+let shippedP: Promise<ShippedDemo | null> | null = null;
+/** data/demo-state.json on the static site (null on the server, or a site built without it). */
+export function shippedDemo(): Promise<ShippedDemo | null> {
+  if (!isStaticSite) return Promise.resolve(null);
+  shippedP ??= fetch("data/demo-state.json", { cache: "no-cache" })
+    .then((r) => (r.ok ? (r.json() as Promise<ShippedDemo>) : null)).catch(() => null);
+  return shippedP;
+}
+
 export async function caseCopy(ref: string, action: CopyAction): Promise<CopyResult> {
   if (!FIRM_REF.test(ref)) return { ok: false, message: "Case copies are for one firm (NV-T-nnn)." };
   if (isStaticSite) {
+    const shipped = (await shippedDemo())?.copies[ref];
+    if (shipped) return { ok: true, data: shipped };     // closed and sealed when the site was built: nothing to open
     const r = await relateCall({ status: "copy", open: "copyOpen", seal: "copySeal" }[action], [ref]);
     return r.status === 200 ? { ok: true, data: r.body as unknown as CaseCopy } : { ok: false, message: String(r.body.error ?? r.status) };
   }
@@ -924,6 +957,8 @@ export type LetterResult = { ok: true; data: LetterState & { entry?: LetterEntry
 /** `GET /api/case/<ref>/letter`: the letter on the case (draft, signed off, sent). */
 export async function caseLetter(ref: string): Promise<LetterResult> {
   if (isStaticSite) {
+    const shipped = (await shippedDemo())?.letters[ref];
+    if (shipped) return { ok: true, data: { ...shipped, sealed: true } };
     const cur = localLetters()[ref] ?? { state: "draft" };
     return { ok: true, data: { ...cur, sealed: !!localClosed()[ref], inBrowser: true } };
   }
@@ -936,7 +971,7 @@ export async function caseLetter(ref: string): Promise<LetterResult> {
  * the second look (ask a colleague, their look, "No second look"). */
 export async function letterStep(ref: string, body: LetterBody): Promise<LetterResult> {
   if (isStaticSite) {
-    if (localClosed()[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
+    if (localClosed()[ref] || (await shippedDemo())?.copies[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
     try {
       // The second-look rule reads the case's suggestions (one the signer accepted themselves asks for a look).
       const g = body.action === "signoff" ? await caseGuesses(ref) : null;
@@ -967,13 +1002,28 @@ export async function reclose(ref: string): Promise<CopyResult | null> {
 
 /** `GET /api/closed`: every closed case, for the worklist ({ref: outcome, who, when}). */
 /** rc1: the latest re-check of a sealed case after an amendment to a record it rested on (python -m tracelink.recheck). */
-export interface Recheck { holds: boolean; line: string; at: string }
-export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; sealSha256?: string | null; recheck?: Recheck | null }
+export interface RecheckChange { id: string; on: string; what: string; cause: boolean; supersedes?: string | null; replacement?: string | null; source?: string | null; label?: string | null }
+export interface RecheckDiff { what: "gone" | "new" | "changed"; finding: string; check?: string | null; members?: string[] | null }
+export interface Recheck {
+  holds: boolean; line: string; at: string;
+  /** sh1 part 6: the amendments the re-check applied, what it found different, and every re-check line on the case. */
+  changes?: RecheckChange[]; differences?: RecheckDiff[]; history?: { holds: boolean; line: string; at: string }[];
+}
+export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; madeBy?: string | null; sealSha256?: string | null; recheck?: Recheck | null }
 export async function closedCases(): Promise<Record<string, ClosedRow>> {
-  if (isStaticSite) return localClosed();
+  if (isStaticSite) return { ...((await shippedDemo())?.closed ?? {}), ...localClosed() };
   const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);
   const b = res?.ok ? ((await res.json().catch(() => null)) as { closed: Record<string, ClosedRow> } | null) : null;
   return b?.closed ?? {};
+}
+
+/** `GET /api/waiting` (sh1): for each open case copy, how many office records and amendments are new or changed since
+ * it was made. Only cases with a copy are compared. The static site's office file never changes: nothing waits. */
+export async function waitingCases(): Promise<Record<string, number>> {
+  if (isStaticSite) return {};
+  const res = await fetch("api/waiting", { cache: "no-store" }).catch(() => null);
+  const b = res?.ok ? ((await res.json().catch(() => null)) as { waiting: Record<string, number> } | null) : null;
+  return b?.waiting ?? {};
 }
 
 /** The agent's guesses on the case copy (tracelink/guesses.py, relate/guesses.ts): never records; what each would
@@ -1106,7 +1156,12 @@ export async function refreshCopy(ref: string): Promise<{ ok: true } | { ok: fal
 
 /** `GET /api/case/<ref>/since`: records added or changed in the office store since the case copy was made (4zu).
  * The static site's office file never changes: `fixed` says so. */
-export interface OfficeSince { count: number; new: string[]; changed: string[]; sealed: boolean; from?: string; fixed?: boolean }
+export interface OfficeAmendment { id: string; kind?: string; on: string; source?: string; supersedes?: string; replacement?: string; what: string }
+export interface OfficeSince {
+  count: number; new: string[]; changed: string[]; sealed: boolean; from?: string; fixed?: boolean;
+  /** sh1 part 4: amendments in the office that supersede a record in the copy, not pulled in yet. */
+  amendments?: OfficeAmendment[]; amendmentsError?: string;
+}
 export async function officeSince(ref: string): Promise<OfficeSince | null> {
   if (isStaticSite) return { count: 0, new: [], changed: [], sealed: false, fixed: true };
   const res = await fetch(`api/case/${encodeURIComponent(ref)}/since`, { cache: "no-store" }).catch(() => null);
@@ -1114,9 +1169,10 @@ export async function officeSince(ref: string): Promise<OfficeSince | null> {
 }
 
 /** `POST /api/case/<ref>/pull`: "Pull them in": the office's new and changed records come into the case copy. */
-export async function pullSince(ref: string): Promise<{ ok: true; data: { pulled: string[]; updated: string[]; left: number; copy: CaseCopy } } | { ok: false; message: string }> {
+export interface PullResult { pulled: string[]; updated: string[]; left: number; copy: CaseCopy; amended?: string[]; amendments?: OfficeAmendment[]; same?: boolean; line?: string | null }
+export async function pullSince(ref: string): Promise<{ ok: true; data: PullResult } | { ok: false; message: string }> {
   const res = await fetch(`api/case/${encodeURIComponent(ref)}/pull`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
-  const b = res ? ((await res.json().catch(() => null)) as ({ error?: string; pulled: string[]; updated: string[]; left: number; copy: CaseCopy }) | null) : null;
+  const b = res ? ((await res.json().catch(() => null)) as (PullResult & { error?: string }) | null) : null;
   return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer." };
 }
 
@@ -1208,4 +1264,53 @@ export async function caseRoutes(ref: string, from: string, to?: string): Promis
   } catch {
     return ctl.signal.aborted ? { ok: false, timeout: true, message: "timeout" } : { ok: false, message: "The server did not answer. Is python server.py running?" };
   } finally { clearTimeout(t); }
+}
+
+// ---------- "Check this case again" on a closed case (sh1 part 5): python -m tracelink.verify_case on the server ----------
+
+export interface VerifyResult {
+  ok: boolean; case: string; seal?: string; lines: string[]; problems: string[]; error?: string; command: string; altered?: boolean;
+  /** Checked in this browser (static site): the plain export and the nine checks, not the Relate file. */
+  inBrowser?: boolean;
+  found?: { check: string; title: string; members: string[] }[]; names?: Record<string, string>;
+}
+/** `POST /api/case/<ref>/verify` ({altered: true}: the shipped altered demo copy). On the static site a case the build
+ * sealed is checked in the browser (verifyShipped); "See a check fail" is server only. */
+export const verifyCase = async (ref: string, altered = false): Promise<Written<VerifyResult>> => {
+  if (isStaticSite && !altered) return verifyShipped(ref);
+  return send<VerifyResult>("POST", `case/${encodeURIComponent(ref)}/verify`, altered ? { altered: true } : {});
+};
+
+/** "Check this case again" on the static site (showcase-ux.md §4.3, no-install row): the shipped plain export's
+ * fingerprint against the seal's, then the nine checks on it in this browser's Relate against the officer's result.
+ * The Relate file itself is not shipped; the installed app checks it (python -m tracelink.verify_case). */
+export async function verifyShipped(ref: string): Promise<Written<VerifyResult>> {
+  const demo = await shippedDemo();
+  const s = demo?.sealed[ref];
+  const command = `python -m tracelink.verify_case cases/${ref}.seal.json`;
+  if (!s) return { ok: false, status: 404, message: "this case was not sealed when the site was built" };
+  const base: VerifyResult = { ok: false, case: ref, lines: [], problems: [], command, found: s.found, names: s.names, inBrowser: true };
+  let text: string;
+  try {
+    const res = await fetch(`data/${s.export}`, { cache: "no-cache" });
+    if (!res.ok) return { ok: true, data: { ...base, error: `the plain export did not load (${res.status})` } };
+    text = await res.text();
+  } catch { return { ok: true, data: { ...base, error: "the plain export did not load" } }; }
+  const sha = await sha256Hex(text);
+  const problems: string[] = [];
+  if (sha !== s.exportSha256) problems.push(`plain export: fingerprint ${sha.slice(0, 12)}…, the seal says ${s.exportSha256.slice(0, 12)}…`);
+  if (!s.sameChecks) return { ok: true, data: { ...base, problems, error: "the checks in this site are not the version the officer ran" } };
+  const r = await relateCall("verifyExport", [ref, text]);
+  if (r.status !== 200 || r.body.error) return { ok: true, data: { ...base, problems, error: String(r.body.error ?? r.status) } };
+  const now = (r.body.hits ?? []) as { check: string; members: string[]; value: number }[];
+  const key = (h: { check: string; members: string[]; value: number }) => `${h.check} (${[...h.members].sort().join(", ")}) ${Number(h.value).toFixed(2)}`;
+  const was = new Set(s.found.map(key)), is = new Set(now.map(key));
+  for (const k of was) if (!is.has(k)) problems.push(`in the officer's result, not found now: ${k}`);
+  for (const k of is) if (!was.has(k)) problems.push(`found now, not in the officer's result: ${k}`);
+  return { ok: true, data: { ...base, ok: problems.length === 0, problems } };
+}
+
+async function sha256Hex(text: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }

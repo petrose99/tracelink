@@ -16,6 +16,13 @@ What the site holds, all read from the store through read-only connections (serv
   data/checks.json                                   the nine checks as written, their titles and the export's hits:
                                                      the page compares its own live hits with these, and the
                                                      case copy's queries (a case copy is an in-memory Relate graph)
+  data/demo-state.json, data/demo/<ref>.json|.seal.json  the demo's starting state (sh1, showcase-ux.md §6): the build
+                                                     runs tracelink/demo_state.py on a throwaway cases folder, the same
+                                                     setup server.py runs on a fresh start, and ships its result
+                                                     read-only: the closed cases' copy status, seal, letter, close and
+                                                     re-check lines, and each sealed plain export with its seal, so
+                                                     "Check this case again" can check the export in the browser.
+                                                     The open copy with a change waiting stays server-only.
 
 A '+' in a group reference becomes '_' in file names (static hosts differ on '+' in paths).
 It never reads data/planted.json.
@@ -26,6 +33,7 @@ import json
 import pathlib
 import shutil
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -109,7 +117,9 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
         html = html.replace("</head>", f"  {META}\n  </head>", 1)
     (out / "index.html").write_text(html)
 
-    world = server.World(store)
+    tmp = tempfile.TemporaryDirectory(prefix="tracelink-site-cases-")
+    # The office store is off: the site is built from the demo file alone, whatever runs on this machine.
+    world = server.World(store, "off", pathlib.Path(tmp.name) / "cases")
     data = out / "data"
 
     def put(rel, obj):
@@ -152,11 +162,54 @@ def build(out, dist=ROOT / "web" / "dist", store=ROOT / "data" / "demo.rl", log=
     d = world.pool.submit(dumpmod.dump, world.db).result()
     put("graph.json", d)
     put("checks.json", checks_file(world))
+    demo = demo_state(world, put, data)
     size = sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
     log(f"{out}: {len(firms)} firms, {len(world.cases.cases)} case files, graph {d['nodes']} nodes / "
-        f"{d['relationships']} links, {size / 1e6:.1f} MB in all")
+        f"{d['relationships']} links, {size / 1e6:.1f} MB in all; demo state: "
+        + ", ".join(f"{k} {v}" for k, v in demo.items()))
     world.close()
+    tmp.cleanup()
     return out
+
+
+def demo_state(world, put, data):
+    """Run the demo setup (tracelink/demo_state.py) on the world's throwaway cases folder and ship what a visitor reads
+    of it: every sealed case's copy status, letter and closed row (close line + re-check), and its sealed plain export
+    and seal as files. Nothing here is made up for the site: it is what the server's own code wrote."""
+    import server
+    from tracelink import casecopy as CC
+    from tracelink import demo_state as DS
+
+    state = DS.run(world, say=lambda *_: None)
+    closed = world.closed()[1]["closed"]
+    folder = world.cases_dir
+    copies, letters, shown = {}, {}, {}
+    for ref in sorted(closed):
+        if not server.FIRM.match(ref):
+            continue
+        code, st = world.copy_status(ref)
+        if code != 200 or st.get("state") != "sealed":
+            continue
+        seal = json.loads((folder / f"{ref}.seal.json").read_text())
+        (data / "demo").mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(folder / seal["export"], data / "demo" / f"{ref}.json")
+        shutil.copyfile(folder / f"{ref}.seal.json", data / "demo" / f"{ref}.seal.json")
+        # the case files live on the build machine, not here: the page reads data/demo/<ref>.json and its seal
+        copies[ref] = {**st, "file": None, "shipped": True}
+        letters[ref] = world.letter(ref)[1]
+        pn = getattr(world.cases, "party_names", {}) or {}
+        found = [{"check": h.get("check"), "title": h.get("title", ""), "members": h.get("members", []),
+                  "value": h.get("value")} for h in seal.get("result", [])]
+        shown[ref] = {"export": f"demo/{ref}.json", "seal": f"demo/{ref}.seal.json",
+                      "exportSha256": seal["exportSha256"], "found": found,
+                      "names": {m: pn[m] for h in found for m in h["members"] if m in pn},
+                      # the browser runs data/checks.json; it can only stand for the officer's checks if they are these
+                      "sameChecks": seal["checks"]["sha256"] == CC.checks_version()["sha256"]}
+    put("demo-state.json", {"madeBy": state["madeBy"], "at": state["at"], "commit": state["commit"],
+                            "batchDated": state["batchDated"], "steps": state["steps"],
+                            "closed": {k: v for k, v in closed.items() if k in copies},
+                            "copies": copies, "letters": letters, "sealed": shown})
+    return {k: ("still holds" if v["holds"] else "no longer holds") for k, v in state["rechecked"].items()}
 
 
 def main(argv=None):

@@ -91,9 +91,11 @@ export function ExplanationsCard({ firm }: { firm: string }) {
       </details>
       {err && <AgentError message={err} busy={busy} onRetry={test} />}
       <div className="row">
-        <button type="button" className="btn" onClick={test} disabled={busy || closed}>
-          {d?.state === "done" ? "Test them again" : "Test the explanations"}
-        </button>
+        {closed
+          ? <span className="small muted">The case is closed, so nothing new is tested on it.</span>
+          : <button type="button" className="btn" onClick={test} disabled={busy}>
+              {d?.state === "done" ? "Test them again" : "Test the explanations"}
+            </button>}
         {busy && <AgentWait call={call} doing="Testing each explanation on its own copy…" />}
         {!busy && d?.state === "done" && (
           <span className="small muted">

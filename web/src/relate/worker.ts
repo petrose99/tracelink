@@ -6,7 +6,7 @@
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
  *                     "copy"|"copyOpen"|"copySeal"|"copyClose"|"guesses"|"propose"|"decide"|"refresh"|"match"|
- *                     "explanations"|"explain"|"writing"|"routes", args, base}
+ *                     "explanations"|"explain"|"writing"|"routes"|"verifyExport", args, base}
  * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in,
  * and they are carried into the case copy as NOT_SAME / NOT_LINKED links before the agent proposes.
  *
@@ -280,6 +280,18 @@ async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
     if (op === "copyOpen") return copyOpen(r, ref);
     if (op === "copyClose") return copyClose(r, ref, (a[1] ?? {}) as CloseBody);
     return copySeal(r, ref);
+  }
+  if (op === "verifyExport") {   // sh1 part 9: a shipped sealed export, loaded into a throwaway Relate graph of its own
+    const ref = String(a[0] ?? "");
+    if (!FIRM.test(ref)) return [400, { error: "case references here are firms, NV-T-nnn" }];
+    let part: X.Dump;
+    try { part = JSON.parse(String(a[1] ?? "")) as X.Dump; } catch { return [200, { error: "the plain export is not JSON" }]; }
+    const vdb = new RelateDb();
+    try {
+      const vexec: X.Exec = (cy, p) => JSON.parse(vdb.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
+      try { X.load(vexec, part); } catch (e) { return [200, { error: `it does not load into Relate (${(e as Error).message})` }]; }
+      return [200, { hits: X.runChecks(vexec, r.files).filter((h) => h.members.includes(ref)) }];
+    } finally { vdb.free(); }
   }
   if (op === "routes") {      // 4zy: how a record is linked to the case firm, asked of Relate on the case copy
     const ref = String(a[0] ?? ""), from = String(a[1] ?? ""), to = String(a[2] || ref);

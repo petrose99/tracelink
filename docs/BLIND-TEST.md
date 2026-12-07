@@ -101,7 +101,7 @@ A score below 100% is expected. The point of the test is to see where the checks
 - The family list, the counts, the grading rule and the predictions on this page are not edited after the plants
   exist. Mistakes found later are noted below this line with a date, not fixed in place.
 - The results go in `results/blind.json` (caught, touched, missed, lookalikes flagged and ordinary flags, per family
-  and per check), with the plant script, and on the About page and README as the blind result. The self-test figure
+  and per check), with the plant script, and in the README and the app's footer as the blind result. The self-test figure
   (the demo's planted cases found in all 40 economies) is shown at most once, labelled as a self-test.
 - The data stays synthetic: no open tax, customs or bank data of this kind exists.
 

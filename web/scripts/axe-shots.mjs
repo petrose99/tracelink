@@ -1,5 +1,4 @@
-// Accessibility and page check against a running server (python server.py) or the static site (tracelink/site.py): opens the worklist, the checks page, the
-// about page and every case page at 1440 and 390 px; reports console errors, page errors, failed requests, axe
+// Accessibility and page check against a running server (python server.py) or the static site (tracelink/site.py): opens the worklist, the graph page and every case page at 1440 and 390 px; reports console errors, page errors, failed requests, axe
 // violations and horizontal scroll, and saves screenshots of the main screens.
 //   node scripts/axe-shots.mjs [base URL, default http://127.0.0.1:8000] [screenshot folder, default /tmp/tracelink-shots]
 import { createRequire } from "node:module";
@@ -22,7 +21,7 @@ const refs = new Set(wl.map((r) => r.ref));
 for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
 if (meta.demo.linkage) refs.add(meta.demo.linkage);
-const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["checks", "#/checks"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["graph-group", "#/graph?case=NV-T-043+NV-T-044&check=R3"], ["about", "#/about"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["graph-group", "#/graph?case=NV-T-043+NV-T-044&check=R3"], ...[...refs].map((r) => [r, `#/case/${r}`])];
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
@@ -417,7 +416,7 @@ for (const width of [1440, 390]) {
       if (info.cypherStatus !== 200 || ans.rows?.length !== 1) errs.push(`graph-finding: answer ${info.cypherStatus}, ${ans.rows?.length} rows`);
       await page.waitForTimeout(1500);
     }
-    if (["worklist", "checks", "graph", "graph-starter", "graph-finding", "graph-group", "about", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047", "NV-T-043"].includes(name))
+    if (["worklist", "graph", "graph-starter", "graph-finding", "graph-group", wl[0].ref, wl.find((r) => r.kind === "group")?.ref, "NV-T-047", "NV-T-043"].includes(name))
       await page.screenshot({ path: `${shots}/${name.replace(/\+/g, "_")}-${width}.png`, fullPage: true });
     const problems = [...errs, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
     bad += problems.length;

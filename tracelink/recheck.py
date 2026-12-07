@@ -163,9 +163,13 @@ def recheck_case(seal, folder, amendments, checks_folder=checks.HERE):
     else:
         line = ("No longer holds: " + "; ".join(_when_what(a) for a in cause) + ", so " + "; ".join(parts) + ".")
     return {"case": ref, "holds": holds, "line": line, "amendments": [a["id"] for a in used],
-            "changes": [{"id": a["id"], "on": a["on"], "what": a["what"], "cause": a in cause and not holds}
+            "changes": [{"id": a["id"], "on": a["on"], "what": a["what"], "cause": a in cause and not holds,
+                         "supersedes": a.get("supersedes"), "replacement": a.get("replacement"),
+                         "source": a.get("source"), "label": a.get("label")}
                         for a in used],
-            "differences": [{"what": d["what"], "finding": _finding(d["officer"] or d["now"], names, ref)}
+            "differences": [{"what": d["what"], "finding": _finding(d["officer"] or d["now"], names, ref),
+                             "check": (d["officer"] or d["now"]).get("check"),
+                             "members": (d["officer"] or d["now"]).get("members")}
                             for d in diffs],
             "seal": seal.get("sealSha256")}
 

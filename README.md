@@ -130,6 +130,11 @@ Without Docker, `python server.py` starts the app alone. It prints "No office se
 The app image on its own does the same: `docker build -t tracelink . && docker run --rm -p 127.0.0.1:8000:8000
 tracelink`. When `tracelink.up` cannot start Neo4j, it says why and starts the app on the demo file.
 
+On its first start with an empty `cases/` folder, the server writes a demo starting state through the case page's
+own functions (`tracelink/demo_state.py`, about 5 seconds). NV-T-048 is closed and comes back after an amendment,
+NV-T-067 is closed and still holds, and NV-T-044 is open with one change waiting. Each is marked "demo setup".
+`--fresh-demo` writes it again; `--no-demo-state` skips it.
+
 The server answers only requests addressed to this machine. The Codespace start script also allows that Codespace's
 own forwarded name (`--allow-host`), and the Docker image listens on all addresses inside the container only.
 
@@ -165,7 +170,7 @@ seasonal trade, misspelt names, directors who share a name, declared groups and 
 addresses, firms gone quiet), hides the same nine patterns and nine lawful lookalikes in each, loads each into
 Relate and runs the nine checks. This run uses the checks as changed after blind run 1, on this project's own
 2-core server (`python -m world.sweep --seeds 1-40 --firms 2000 --workers 2`); its output is
-`results/sweep-after-fixes.json` and the About page reads its numbers from there. The same sweep with the run-1
+`results/sweep-after-fixes.json`. The same sweep with the run-1
 checks went on a private Kaggle CPU kernel (`python -m world.kaggle_sweep push`, then `wait`): `results/sweep.json`,
 360 of 360, no lookalikes and no ordinary firms flagged.
 
@@ -635,6 +640,12 @@ Worker, runs the nine `checks/R*.cypher` files there and checks its hits against
 reads "Relate in your browser · 1,745 nodes · 1,993 links · 9 checks in N ms". The Graph page's search, expand and
 Cypher box run on that copy. It is writable, so the box keeps the word filter, and a query that changes anything is
 refused and the graph is loaded again. The case brief there is the offline one; the live agent needs `python server.py`.
+
+The builder also runs the demo setup on a throwaway folder and ships its result read-only: NV-T-047 + NV-T-048
+closed and back ("No longer holds") and NV-T-067 closed ("Still holds"), each with its sealed plain export and seal in
+`data/demo/`. There "Check this case again" checks that export in the browser: its fingerprint against the seal's, then
+the nine checks on it against the officer's result. The Relate file itself is checked by `python -m tracelink.verify_case`.
+The open case with a change waiting needs the server.
 
 ```sh
 (cd web && npm ci && npm run build)

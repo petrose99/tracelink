@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { caseGuesses, closeCase, closedCases, type CaseGuess, type Recheck } from "../data";
+import { caseGuesses, closeCase, closedCases, type CaseGuess, type Recheck, type RecheckChange, type SealDecision } from "../data";
 import { CLOSE_REASON_MAX, OUTCOMES, OUTCOME_KEYS, type Closed, type OutcomeKey } from "../closing";
 import { useCaseClosed } from "../caseClosed";
 import type { LetterState } from "../letterStage";
+import { CheckAgain } from "./CheckAgain";
 
+const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-/** Open the copy card's details and its fingerprints, and take the officer there ("Check it again"). */
+/** Open the copy card's details and its fingerprints, and take the officer there (the static site, which cannot run
+ * verify_case yet). */
 function toSeal(e: React.MouseEvent) {
   e.preventDefault();
   const card = document.getElementById("copy-details") as HTMLDetailsElement | null;
@@ -19,17 +22,25 @@ function toSeal(e: React.MouseEvent) {
 }
 
 /** The line at the top of the rail once a case is closed: how it ended, who closed it, and its seal. */
-export function ClosedLine() {
+/** The latest re-check of the page's closed case (rc1), or null: read from GET /api/closed once the case is sealed. */
+export function useRecheck(): Recheck | null {
   const st = useCaseClosed();
-  const c = st?.closed;
   const [again, setAgain] = useState<Recheck | null>(null);
-  const shut = !!(st && c && st.sealed);
+  const shut = !!(st && st.closed && st.sealed);
   useEffect(() => {
+    setAgain(null);
     if (!shut || !st) return;
     let live = true;
     closedCases().then((all) => { if (live) setAgain(all[st.firm]?.recheck ?? null); }, () => undefined);
     return () => { live = false; };
   }, [shut, st?.firm]);  // eslint-disable-line react-hooks/exhaustive-deps
+  return again;
+}
+
+export function ClosedLine() {
+  const st = useCaseClosed();
+  const c = st?.closed;
+  const again = useRecheck();
   if (!st || !c || !st.sealed) return null;
   const fp = st.copy?.seal?.sealSha256 ?? st.copy?.seal?.exportSha256 ?? "";
   return (
@@ -38,24 +49,101 @@ export function ClosedLine() {
       <p className="small">
         Closed {day(c.at)} by {c.officer}: <strong>{c.outcomeLabel}</strong>. {c.reason.replace(/\.?$/, ".")}
       </p>
-      <p className="small">
-        Sealed, fingerprint <span className="mono">{fp.slice(0, 12)}</span>.{" "}
-        <a href={`#/case/${st.firm}`} onClick={toSeal}>Check it again</a>
-      </p>
+      {st.copy?.madeBy === "demo setup" && <p className="note-line">{st.copy.shipped ? "Made when this site was built." : "Made by the demo setup when this server first started."}</p>}
       {st.copy?.seal?.letter?.line && <p className="small">{st.copy.seal.letter.line.replace(/^Letter: /, "The letter: ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d))}.</p>}
-      {again && (
+      {again && (<>
         <p className="small recheck-line">
           <span className={`badge ${again.holds ? "green" : "amber"}`}>{again.holds ? "Still holds" : "No longer holds"}</span>{" "}
           {again.holds
             ? `Re-checked ${day(again.at)} after ${again.line.replace(/^Still holds after /, "").replace(/\.$/, "")}: the same result.`
             : `Re-checked ${day(again.at)}: ${again.line.replace(/^No longer holds: /, "")} The case is back with you; the sealed file stays as it was.`}
         </p>
-      )}
+        {(again.changes?.length ?? 0) > 0 && <AmendmentFold changes={again.changes!} />}
+      </>)}
       {c.leftOpen.length > 0 && (
         <p className="note-line">{c.leftOpen.length === 1 ? "One suggestion was" : `${c.leftOpen.length} suggestions were`} left open with a note.</p>
       )}
+      <p className="small">
+        Sealed, fingerprint <span className="mono">{fp.slice(0, 12)}</span>.
+        {st.copy?.inBrowser && <>{" "}<a href={`#/case/${st.firm}`} onClick={toSeal}>See its fingerprints</a></>}
+      </p>
+      {!st.copy?.inBrowser && <CheckAgain firm={st.firm} />}
+      <DecisionsFold decisions={st.copy?.seal?.decisions ?? []} closed={c} after={again?.history ?? (again ? [again] : [])} />
       {st.copy?.inBrowser && <p className="note-line">Kept in this browser&rsquo;s local storage, not on a server.</p>}
     </section>
+  );
+}
+
+/** Where an amendment came from, in plain words: by the kind of record it replaces, else by its source. */
+const AMENDED_FROM: Record<string, string> = {
+  CitReturn: "Company tax returns", VatReturn: "VAT returns", Invoice: "Invoices", DIRECTS: "Company register",
+  BankAccount: "Bank account register",
+};
+const SOURCE_WORDS: Record<string, string> = {
+  "tax-returns": "Tax returns", "e-invoice": "Invoices", "company-register": "Company register", "bank-registry": "Bank account register",
+};
+const fromWords = (a: RecheckChange) => (a.label && AMENDED_FROM[a.label]) || (a.source && SOURCE_WORDS[a.source]) || a.source || "The office store";
+
+/** "The amendment" (sh1 §4.2): what changed, when it arrived, the record it replaces and where it came from. */
+function AmendmentFold({ changes }: { changes: RecheckChange[] }) {
+  return (
+    <details className="fold closed-fold">
+      <summary>{changes.length === 1 ? "The amendment" : `The ${changes.length} amendments`}</summary>
+      <ul className="plain stack-sm small">
+        {[...changes].sort((x, y) => Number(y.cause) - Number(x.cause)).map((a) => (
+          <li key={a.id}>
+            {cap(a.what).replace(/\.?$/, ".")}
+            {changes.length > 1 && <span className="muted">{a.cause ? " This one changed the result." : " This one changed nothing the checks read."}</span>}
+            <dl className="kv">
+              <dt>Arrived</dt><dd>{day(a.on)}</dd>
+              {a.supersedes && <><dt>Replaces</dt><dd><span className="mono nowrap">{a.supersedes}</span></dd></>}
+              <dt>From</dt><dd>{fromWords(a)}</dd>
+              <dt>Amendment</dt><dd><span className="mono nowrap">{a.id}</span></dd>
+            </dl>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** One kept decision in plain words. */
+function decisionWords(d: SealDecision): string {
+  const when = (iso?: string) => (iso ? day(iso) : "");
+  if (d.decision === "letter") {
+    if (d.step === "signoff") return `Letter signed off by ${d.officer ?? "the officer"}`;
+    if (d.step === "sent") return `Letter marked sent${d.due ? `; answer by ${when(d.due)}` : ""}`;
+    return (d.line ?? "Letter").replace(/\d{4}-\d{2}-\d{2}/g, (x) => when(x));
+  }
+  if (d.decision === "accept" || d.decision === "reject") {
+    const said = d.kind === "same" ? "may be one business" : `may be linked${d.type ? ` (${d.type.toLowerCase().replace(/_/g, " ")})` : ""}`;
+    const who = `${d.aName ?? d.a ?? "?"} and ${d.bName ?? d.b ?? "?"}`;
+    return `${d.decision === "accept" ? "Accepted" : "Rejected"}: ${who} ${said}.${d.reason ? ` Reason: ${d.reason.replace(/\.?$/, ".")}` : ""}`.replace(/\.$/, "");
+  }
+  return d.line ?? d.decision;
+}
+
+/** "Decisions on this case" (sh1 §4.2): the seal's decisions oldest first, then the close; re-check lines from the
+ * ledger follow under "After the seal". */
+function DecisionsFold({ decisions, closed, after }: { decisions: SealDecision[]; closed: Closed; after: { holds: boolean; line: string; at: string }[] }) {
+  const kept = [...decisions].sort((x, y) => (x.at ?? "").localeCompare(y.at ?? ""));
+  const n = kept.length + 1;
+  return (
+    <details className="fold closed-fold">
+      <summary>Decisions on this case ({n})</summary>
+      <ol className="plain-num small decisions-list">
+        {kept.map((d, i) => <li key={i}>{decisionWords(d)}.</li>)}
+        <li>Closed: {closed.outcomeLabel}.</li>
+      </ol>
+      {after.length > 0 && (
+        <>
+          <p className="small after-seal"><strong>After the seal</strong></p>
+          <ul className="plain stack-sm small">
+            {after.map((r, i) => <li key={i}>Re-checked {day(r.at)}: {r.line}</li>)}
+          </ul>
+        </>
+      )}
+    </details>
   );
 }
 

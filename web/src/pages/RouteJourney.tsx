@@ -5,7 +5,7 @@
  * to 25% and puts the step number on the route's lines. The officer steps (Previous/Next, [ and ]); nothing plays.
  */
 import { useState } from "react";
-import { Arrows } from "../components";
+import { Arrows, jumpToCard } from "../components";
 import type { CaseRoutes, Route, RouteStep } from "../data";
 import { CHAIN_CHECKS, hasPayments, type MoneyWay, type RouteView } from "../routeMoney";
 
@@ -138,7 +138,7 @@ function WhyItMatters({ r }: { r: Route }) {
       {r.closing.findings.map((f) => (
         <div key={f.check} className="stack-sm">
           <p className="small"><Arrows text={f.why} />.</p>
-          <p className="small"><a className="badge outline" href={`#/checks/${f.check}`}>{f.check} · {f.name}</a></p>
+          <p className="small"><a className="badge outline" href={window.location.hash.split("?")[0] || "#/"} onClick={(e) => jumpToCard(e, f.check)}>{f.check} · {f.name}</a></p>
           {f.ask && <p className="small"><strong>Ask:</strong> {f.ask}</p>}
           {f.lawful.length > 0 && (
             <div className="small">
