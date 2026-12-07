@@ -107,3 +107,54 @@ def test_a_route_with_no_finding_says_nothing_more_is_claimed():
 
 def test_words():
     assert R.day("2012-02-17") == "17 Feb 2012" and R.money(278721.75) == "278,721.75 XTS"
+
+
+def test_ties_past_three_are_named_and_the_case_checks_come_with_the_answer():
+    """Step 4zz (i2-borrow-ux.md 3.3): when more than 3 routes share the shortest length, the rest (up to 3) come back
+    as ties the panel names and can swap in; the answer carries the checks that fired on the case."""
+    db = relate.connect(":memory:")
+    db.execute("CREATE (:Taxpayer {id: 'T1', label: 'One'}), (:Taxpayer {id: 'T2', label: 'Two'})")
+    for i in range(1, 6):
+        db.execute(f"""MATCH (a:Taxpayer {{id: 'T1'}}), (b:Taxpayer {{id: 'T2'}})
+            CREATE (x:Address {{id: 'A{i}', label: '{i} Road'}}),
+                   (a)-[:LOCATED_AT {{sourcePk: 'taxpayer-register:T1:A{i}'}}]->(x),
+                   (b)-[:LOCATED_AT {{sourcePk: 'taxpayer-register:T2:A{i}'}}]->(x)""")
+    hits = [{"check": "R5", "members": ["T1", "T2"], "refs": ["taxpayer-register:T1:A1"], "why": "they share an address"}]
+    out = R.routes(db, "T2", "T1", "T1", hits)
+    assert out["state"] == "found" and out["checks"] == ["R5"]
+    assert len(out["routes"]) == R.MAX_ROUTES and len(out["ties"]) == 2
+    names = [r["name"] for r in out["routes"] + out["ties"]]
+    assert len(set(names)) == 5 and all(n.startswith("Through ") and n.endswith(" Road") for n in names)
+    assert all(t["links"] == out["routes"][0]["links"] and "closing" in t for t in out["ties"])
+    db.close()
+
+
+@pytest.mark.skipif(not __import__("shutil").which("node") or not (ROOT / "web" / "node_modules" / "esbuild").exists(),
+                    reason="needs node and web/node_modules")
+def test_follow_the_money_keeps_payments_one_way_and_in_date_order(copies, store):
+    """Step 4zz: Follow the money on NV-T-047's routes (web/src/routeMoney.ts). One way keeps only the payment route,
+    with only that way's payments and its own sentence; the date-order rule holds payment steps in the order money runs."""
+    import json
+    import subprocess
+    res = ask(copies, store, "NV-T-047", "NV-T-048")
+    views = [{"tie": None, "way": w, "inOrder": False} for w in ("either", "toCase", "fromCase")]
+    dates = [[["2025-01-05", "2025-02-01"], "fromCase"], [["2025-02-01", "2025-01-05"], "fromCase"],
+             [["2025-02-01", "2025-01-05"], "toCase"], [["2025-02-01", "2025-01-05"], "either"],
+             [["2025-02-01", "2025-01-05", "2025-03-01"], "either"]]
+    run = subprocess.run(["node", str(ROOT / "web" / "scripts" / "route-money.mjs")], capture_output=True, text=True,
+                         timeout=60, input=json.dumps({"res": res, "views": views, "dates": dates}))
+    assert run.returncode == 0, run.stderr
+    got = json.loads(run.stdout)
+    either, to_case, from_case = got["views"]
+    assert [r["name"] for r in either] == ["Through bank payments", "Through Rosa Lima"][::-1]
+    for kept, frm, to in ((to_case, "NV-T-048", "NV-T-047"), (from_case, "NV-T-047", "NV-T-048")):
+        (r,) = kept
+        (s,) = r["steps"]
+        assert r["name"] == "Through bank payments" and s["payments"]
+        assert all((p["from"], p["to"]) == (frm, to) for p in s["payments"])
+        total = round(sum(p["amount"] for p in s["payments"]), 2)
+        assert [t["amount"] for t in s["totals"]] == [total]
+        who = {"NV-T-047": "Elm Minerals", "NV-T-048": "Zephyr Pharma"}
+        assert s["text"].startswith(f"{who[frm]} paid {who[to]} ")
+        assert s["sources"][0]["ids"] == [p["id"] for p in s["payments"]]
+    assert got["dates"] == [True, False, True, True, False]

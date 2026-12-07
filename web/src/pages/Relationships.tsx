@@ -6,6 +6,8 @@ import {
 } from "../data";
 import { RouteJourney, type RouteAsk } from "./RouteJourney";
 import { routeInDrawing } from "../routeDrawing";
+import { PLAIN_VIEW, routeList, type RouteView } from "../routeMoney";
+import { ROUTE_EVENT, routeParam, dropRouteParam } from "../routeLink";
 import { Term } from "../components";
 import { GraphPanel, Overview, RelDrawing, RelTable, SelDetail, StyleEditor, loadStyles, nodeText, saveStyles, selNodes, visiblePart, withoutTypes, type Part, type Placement, type Sel, type TypeSwitches } from "./RelDrawing";
 import { PHONE_MEDIA, type KindKey, type StyleRules } from "../graphStyle";
@@ -14,7 +16,7 @@ import { CLOSED, expandNode, fromCypher, graphId, keyOfId, localNeighbours, open
 import { STARTERS, queryForExpand, queryForPath, queryForPick } from "../cypherTeach";
 import { lastingKey, outsideAt, PATH_MAX, shortestPath, timeline } from "../graphTools";
 import { nodeName } from "../relLayout";
-import { isStaticSite } from "../relate/client";
+import { isStaticSite, relateReady } from "../relate/client";
 import { graphHref } from "../caseKey";
 import { GraphSearch } from "./GraphSearch";
 import { CypherTable, GraphCypher, type CypherHow } from "./GraphCypher";
@@ -326,7 +328,9 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const [place] = useState<Placement | null>(null);
   // A route (4zy): what was asked, Relate's answer, the route and step shown, and whether the officer clicked away.
   const [route, setRoute] = useState<{ ask: RouteAsk; res: CaseRoutes | null; busy: boolean; timeout: boolean;
-    pick: number; cur: number; away: boolean; added: number; undoAt: number } | null>(null);
+    pick: number; cur: number; away: boolean; added: number; undoAt: number;
+    /** Follow the money and a tie swapped in (4zz); the payment lit on the drawing. */
+    view: RouteView; lit: string | null } | null>(null);
   const engine = useRef<NeoGraphView | null>(null);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
@@ -359,7 +363,8 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const switches: TypeSwitches = { types, off: offSet, set: setTypes };
   const byKey = useMemo(() => new Map(d.nodes.map((n) => [n.key, n])), [d]);
   // The open route's dots and lines in this drawing, per step (routeDrawing.ts).
-  const shownRoute = route && !route.busy ? route.res?.routes[route.pick] ?? null : null;
+  const routeView = useMemo(() => (route?.res ? routeList(route.res, route.view) : []), [route?.res, route?.view]);
+  const shownRoute = route && !route.busy ? routeView[route.pick] ?? null : null;
   const onRoute = useMemo(() => (shownRoute && route?.res
     ? routeInDrawing(d, shownRoute, route.res.kinds ?? {}, route.res.names ?? {}) : null), [d, shownRoute, route?.res]);
   const routeKeys = useMemo(() => new Set(onRoute ? onRoute.steps.flatMap((s) => [...s.dots, ...s.lines]) : []), [onRoute]);
@@ -574,7 +579,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     const ask: RouteAsk = { from: graphId(a), to: b ? graphId(b) : undefined, fromName: fa ? nodeName(fa) : graphId(a),
       toName: fb ? nodeName(fb) : caseName, two: !!b };
     setTimeOpen(false); setAt(-1);                          // a route closes the time strip: the two fades never mix
-    setRoute({ ask, res: null, busy: true, timeout: false, pick: 0, cur: 0, away: false, added: 0, undoAt: -1 });
+    setRoute({ ask, res: null, busy: true, timeout: false, pick: 0, cur: 0, away: false, added: 0, undoAt: -1, view: PLAIN_VIEW, lit: null });
     const x = await caseRoutes(caseRef, ask.from, ask.to);
     if (!x.ok && !x.timeout && toKey) {                     // the API did not answer: the drawn dots' own search
       setRoute(null);
@@ -582,13 +587,39 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
       return;
     }
     const res = x.ok ? x.data : null;
-    setRoute({ ask, res, busy: false, timeout: !x.ok && !!x.timeout, pick: 0, cur: 0, away: false, added: 0, undoAt: -1 });
-    if (res?.routes.length) showRoute(res, 0);
+    if (!fa && res?.names?.[ask.from]) ask.fromName = res.names[ask.from];   // a record not on the drawing (deep link)
+    setRoute({ ask, res, busy: false, timeout: !x.ok && !!x.timeout, pick: 0, cur: 0, away: false, added: 0, undoAt: -1, view: PLAIN_VIEW, lit: null });
+    if (res?.routes.length) showRoute(res, 0, PLAIN_VIEW);
     else setNote(x.ok ? "No route shown." : "Relate did not answer in time.");
   };
+  // The route deep link (4zz): #/case/<ref>?route=<id> opens the route from <id> to the case firm, on load, on a hash
+  // change, or when "See the route" is clicked again on the same link; the drawing scrolls into view.
+  const graphBox = useRef<HTMLDivElement | null>(null);
+  const askLatest = useRef(askRoute);
+  askLatest.current = askRoute;
+  const dLatest = useRef(d);
+  dLatest.current = d;
+  useEffect(() => {
+    if (!caseRef) return;
+    const go = () => {
+      const id = routeParam();
+      if (!id || id === caseRef) return;
+      const into = () => graphBox.current?.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" });
+      into();
+      void askLatest.current(keyOfId(dLatest.current, id) ?? `g:${id}`).then(into);   // again once answered (the static site loads first)
+    };
+    const t = window.setTimeout(go, 0);
+    window.addEventListener("hashchange", go);
+    window.addEventListener(ROUTE_EVENT, go);
+    return () => { window.clearTimeout(t); window.removeEventListener("hashchange", go); window.removeEventListener(ROUTE_EVENT, go); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseRef, caseBase]);
   /** Put a route on the drawing: add the dots it needs (undoable), light step 1, fit the camera to it. */
-  const showRoute = (res: CaseRoutes, pick: number) => {
-    const r = res.routes[pick];
+  const showRoute = (res: CaseRoutes, pick: number, view: RouteView) => {
+    const list = routeList(res, view);
+    pick = Math.max(0, Math.min(pick, list.length - 1));
+    const r = list[pick];
+    if (!r) { setRoute((cur) => cur && { ...cur, res, pick: 0, cur: 0, away: false, view, lit: null }); setSel(null); setNote("No route left under Follow the money."); return; }
     const m = routeInDrawing(d, r, res.kinds ?? {}, res.names ?? {});
     const want = [...new Set(m.steps.flatMap((s) => s.dots))];
     const fresh = want.filter((k) => !shown.has(k) && !extra.includes(k));
@@ -597,7 +628,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
       setExtra((y) => [...y, ...fresh]);
       setUndo((u) => [...u, { kind: "expand", keys: fresh, nodes: m.nodes.map((n) => n.key), edges: m.edges.map((e) => e.key) }]);
     }
-    setRoute((cur) => cur && { ...cur, res, pick, cur: 0, away: false, added: fresh.length, undoAt: fresh.length ? undo.length : -1 });
+    setRoute((cur) => cur && { ...cur, res, pick, cur: 0, away: false, view, lit: null, added: fresh.length, undoAt: fresh.length ? undo.length : -1 });
     const st = m.steps[0];
     setSel(st ? { t: "many", nodes: st.dots, edges: st.lines } : null);
     setNote(`${r.name}: ${r.steps.length === 1 ? "1 step" : `${r.steps.length} steps`}. Step 1: ${r.steps[0]?.text ?? ""}`);
@@ -605,10 +636,21 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   };
   const stepTo = (i: number) => {
     if (!route || !onRoute || i < 0 || i >= onRoute.steps.length) return;
-    setRoute({ ...route, cur: i, away: false });
+    setRoute({ ...route, cur: i, away: false, lit: null });
     lightStep(i);
   };
-  const closeRoute = () => { setRoute(null); setSel(null); setNote("Route closed."); };
+  /** A payment row (4zz): light the drawing's line that carries it, and its two ends. */
+  const lightPayment = (id: string | null) => {
+    if (!route) return;
+    setRoute((cur) => cur && { ...cur, lit: id });
+    if (!id) { lightStep(route.cur); return; }
+    const lines = d.edges.filter((e) => routeKeys.has(e.key) && e.records.includes(id));
+    if (!lines.length) { setNote(`Payment ${id} has no line of its own on the drawing.`); return; }
+    setSel({ t: "many", nodes: [...new Set(lines.flatMap((e) => [e.from, e.to]))], edges: lines.map((e) => e.key) });
+    const p = shownRoute?.steps.flatMap((s) => s.payments ?? []).find((x) => x.id === id);
+    if (p) setNote(`Payment ${id}: ${p.fromName} paid ${p.toName} ${p.amount.toFixed(2)} XTS on ${p.date ?? "an unknown day"}.`);
+  };
+  const closeRoute = () => { setRoute(null); setSel(null); setNote("Route closed."); dropRouteParam(); };
   const undoRoute = () => { undoLast(); if (route) setRoute({ ...route, added: 0, undoAt: -1 }); };
   /** A click on the drawing while a route is open: a route dot or line makes its step current; anything else shows its
    * own inspector, with "Back to the route" first. */
@@ -664,7 +706,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   // The side panel's sources act on the one selected dot, or on the case's firm.
   const target = sel?.t === "node" ? byKey.get(sel.key) : d.nodes.find((n) => n.seed);
   const drawing = showDrawing && (
-    <div className="rel-graph">
+    <div className="rel-graph" ref={graphBox}>
       <div className="rel-scene">
         <RelDrawing d={d} part={viewPart} sel={sel} onSelect={onPick} onExpand={expand} label={label} narrow={phone} styles={styles} mode={mode} grewFrom={grewFrom} out={outSet} dim={dim} stepOf={stepOf} handle={engine} place={place} />
         {!withCypher && <GraphSearch mode={d.mode} onPick={pick} />}
@@ -673,7 +715,9 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
       <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
         {route && !route.away ? (
           <RouteJourney ask={route.ask} res={route.res} busy={route.busy} timeout={route.timeout}
-            pick={route.pick} onPick={(i) => route.res && showRoute(route.res, i)} cur={route.cur} onStep={stepTo}
+            list={routeView} view={route.view} onView={(v) => route.res && showRoute(route.res, v.tie !== route.view.tie ? route.res.routes.length - 1 : 0, v)}
+            loading={isStaticSite && !relateReady()} lit={route.lit} onPay={lightPayment}
+            pick={route.pick} onPick={(i) => route.res && showRoute(route.res, i, route.view)} cur={route.cur} onStep={stepTo}
             onClose={closeRoute} onRetry={() => void askRoute(keyOfId(d, route.ask.from) ?? route.ask.from, route.ask.to ? keyOfId(d, route.ask.to) ?? undefined : undefined)}
             added={route.added} onUndo={undoRoute} uses={routeUses} />
         ) : sel ? (

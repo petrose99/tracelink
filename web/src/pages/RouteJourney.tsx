@@ -6,6 +6,7 @@
  */
 import { useState } from "react";
 import type { CaseRoutes, Route, RouteStep } from "../data";
+import { CHAIN_CHECKS, hasPayments, type MoneyWay, type RouteView } from "../routeMoney";
 
 export type RouteAsk = { from: string; to?: string; fromName: string; toName: string; two: boolean };
 
@@ -47,19 +48,78 @@ function Sources({ s }: { s: RouteStep }) {
   );
 }
 
-function Payments({ s }: { s: RouteStep }) {
+function Payments({ s, lit, onPay }: { s: RouteStep; lit: string | null; onPay: (id: string | null) => void }) {
   if (!s.payments || s.payments.length < 2) return null;
   return (
     <details className="route-pays" open onClick={(ev) => ev.stopPropagation()}>
       <summary>The {s.payments.length} payments, in date order</summary>
       <ul className="plain small">
         {s.payments.map((p) => (
-          <li key={p.id}><span className="route-pay-day">{PAY_DAY(p.date)}</span> <span>{p.fromName} → {p.toName}</span> <span className="route-pay-amt">{AMOUNT(p.amount)}</span></li>
+          <li key={p.id}>
+            <button type="button" className="route-pay" aria-pressed={lit === p.id} title="Light this payment on the drawing"
+              onClick={() => onPay(lit === p.id ? null : p.id)}>
+              <span className="route-pay-day">{PAY_DAY(p.date)}</span> <span className="route-pay-amt">{AMOUNT(p.amount)}</span>
+              <span className="route-pay-who">{p.fromName} → {p.toName}</span>
+            </button>
+          </li>
         ))}
       </ul>
-      {s.totals && <p className="small">{s.totals.map((t) => `${t.fromName} paid ${AMOUNT(t.amount)} XTS`).join("; ")}.</p>}
+      {s.totals && <p className="small">{s.totals.map((t) => `${t.fromName} paid ${t.toName} ${AMOUNT(t.amount)} XTS`).join("; ")}.</p>}
     </details>
   );
+}
+
+/** "2 more routes of the same length: through …" (i2-borrow-ux.md 3.3): each name swaps in for the last route shown. */
+function Ties({ res, view, onView }: { res: CaseRoutes; view: RouteView; onView: (v: RouteView) => void }) {
+  const ties = res.ties ?? [];
+  if (!ties.length || !res.routes.length) return null;
+  const last = res.routes[res.routes.length - 1];
+  const offer: { name: string; tie: number | null }[] = [
+    ...(view.tie != null ? [{ name: last.name, tie: null }] : []),
+    ...ties.map((t, i) => ({ name: t.name, tie: i })).filter((x) => x.tie !== view.tie),
+  ];
+  const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+  return (
+    <p className="small muted route-ties">
+      {plural(offer.length, "more route", "more routes")} of the same length:{" "}
+      {offer.map((o, i) => (
+        <span key={o.name}>{i ? ", " : ""}<button type="button" className="linkish" title={`Show it in place of ${view.tie != null ? res.ties![view.tie].name : last.name}`}
+          onClick={() => onView({ ...view, tie: o.tie })}>{lower(o.name)}</button></span>
+      ))}.
+    </p>
+  );
+}
+
+/** Follow the money (i2's direction and sequential events): one row, only when a route has a payment step. */
+function FollowMoney({ ask, res, view, onView }: { ask: RouteAsk; res: CaseRoutes; view: RouteView; onView: (v: RouteView) => void }) {
+  if (![...res.routes, ...(res.ties ?? [])].some(hasPayments)) return null;
+  // The date-order box: only on a case where money moved in a chain (R6, R7), and only when a route has two payment
+  // steps for it to order (with routes of at most 4 links, a route has one payment step at most).
+  const chain = (res.checks ?? []).some((c) => CHAIN_CHECKS.includes(c))
+    && [...res.routes, ...(res.ties ?? [])].some((r) => r.steps.filter((s) => s.kind === "payments").length > 1);
+  const ways: [MoneyWay, string][] = [["either", "Either way"], ["toCase", `${ask.fromName} to ${ask.toName}`], ["fromCase", `${ask.toName} to ${ask.fromName}`]];
+  return (
+    <div className="route-money stack-sm">
+      <span className="small" id="route-money-h">Follow the money</span>
+      <div className="seg route-switch" role="group" aria-labelledby="route-money-h">
+        {ways.map(([w, label]) => <button key={w} type="button" aria-pressed={view.way === w} onClick={() => onView({ ...view, way: w })}>{label}</button>)}
+      </div>
+      {chain && (
+        <label className="small route-order">
+          <input type="checkbox" checked={view.inOrder} onChange={(e) => onView({ ...view, inOrder: e.target.checked })} />{" "}
+          Each payment on or after the one before
+        </label>
+      )}
+    </div>
+  );
+}
+
+/** What the panel says when Follow the money leaves no route. */
+export function noMoneyWords(ask: RouteAsk, v: RouteView): string {
+  const order = "each payment on or after the one before";
+  if (v.way === "either") return `No route has ${order}. Clear the date-order box to see all routes.`;
+  const [f, t] = v.way === "toCase" ? [ask.fromName, ask.toName] : [ask.toName, ask.fromName];
+  return `No route has money moving from ${f} to ${t}${v.inOrder ? ` with ${order}` : ""}. Set Follow the money to Either way to see all routes.`;
 }
 
 function WhyItMatters({ r }: { r: Route }) {
@@ -84,67 +144,83 @@ function WhyItMatters({ r }: { r: Route }) {
   );
 }
 
-export function RouteJourney({ ask, res, busy, timeout, pick, onPick, cur, onStep, onClose, onRetry, added, onUndo, uses }: {
+export function RouteJourney({ ask, res, list, view, onView, busy, loading, timeout, pick, onPick, cur, onStep, onClose, onRetry, added, onUndo, uses, lit, onPay }: {
   ask: RouteAsk; res: CaseRoutes | null; busy: boolean; timeout: boolean;
+  /** The routes on offer: Relate's, with a tie swapped in and Follow the money applied (routeMoney.ts). */
+  list: Route[]; view: RouteView; onView: (v: RouteView) => void;
+  /** The static site's Relate is still loading in the browser. */
+  loading: boolean;
   pick: number; onPick: (i: number) => void; cur: number; onStep: (i: number) => void;
   onClose: () => void; onRetry: () => void;
   /** Dots this route added to the drawing (Undo takes them out again). */
   added: number; onUndo: () => void;
   /** Link kinds the route uses that are switched off or hidden in the drawing ("They show while the route is open"). */
   uses: string[];
+  /** The payment lit on the drawing, if any. */
+  lit: string | null; onPay: (id: string | null) => void;
 }) {
   const title = ask.two ? `How ${ask.fromName} and ${ask.toName} are linked` : `How ${ask.fromName} is linked to ${ask.toName} (this case)`;
-  const r = res?.routes[pick] ?? null;
+  const r = list[pick] ?? null;
   const steps = r?.steps ?? [];
   const live = r && steps[cur] ? `Step ${cur + 1} of ${steps.length}. ${steps[cur].text}` : "";
+  const filtered = !!res && res.routes.length > 0 && !list.length;
   return (
     <section className="route-panel stack-sm" aria-labelledby="route-h">
       <h3 id="route-h" className="route-title">{title}</h3>
       {busy && (
         <div className="stack-sm" role="status">
-          <p className="small">Asking Relate…</p>
+          <p className="small">{loading
+            ? "The graph is still loading in your browser. Routes can be asked once the header reads \u201cRelate in your browser\u201d."
+            : "Asking Relate…"}</p>
           <div className="route-skel" aria-hidden="true" /><div className="route-skel" aria-hidden="true" />
         </div>
       )}
-      {!busy && !r && (
+      {!busy && !res?.routes.length && (
         <div className="stack-sm">
           <p className="small" role="status">{noRouteWords(ask, res, timeout)}</p>
           {timeout && <p><button type="button" className="btn" onClick={onRetry}>Try again</button></p>}
         </div>
       )}
-      {!busy && r && res && (
+      {!busy && res && res.routes.length > 0 && (
         <>
-          {res.routes.length > 1 && (
+          {list.length > 1 && (
             <div className="seg route-switch" role="group" aria-label="Routes">
-              {res.routes.map((x, i) => <button key={x.name} type="button" aria-pressed={i === pick} onClick={() => onPick(i)}>{x.name}</button>)}
+              {list.map((x, i) => <button key={x.name} type="button" aria-pressed={i === pick} onClick={() => onPick(i)}>{x.name}</button>)}
             </div>
           )}
+          <Ties res={res} view={view} onView={onView} />
           {res.hubs.map((h) => (
             <p key={h.id} className="small muted">{plural(h.routes, "more route goes", "more routes go")} through {h.why}, so {h.routes === 1 ? "that route is" : "those routes are"} not shown.</p>
           ))}
-          {added > 0 && (
+          <FollowMoney ask={ask} res={res} view={view} onView={onView} />
+          {filtered && <p className="small" role="status">{noMoneyWords(ask, view)}</p>}
+          {r && added > 0 && (
             <p className="small">{plural(added, "dot", "dots")} added to show this route. <button type="button" className="linkish" onClick={onUndo}>Undo</button></p>
           )}
-          {uses.length > 0 && <p className="small muted">This route uses {uses.join(" and ")}, which {uses.length === 1 ? "is" : "are"} switched off or hidden in the drawing. They show while the route is open.</p>}
-          <div className="route-stepper">
-            <span className="small">Step {cur + 1} of {steps.length}</span>
-            <button type="button" className="btn" disabled={cur === 0} onClick={() => onStep(cur - 1)}>‹ Previous</button>
-            <button type="button" className="btn" disabled={cur >= steps.length - 1} onClick={() => onStep(cur + 1)}>Next ›</button>
-          </div>
-          <ol className="route-steps">
-            {steps.map((s, i) => (
-              <li key={i} className={i === cur ? "route-step current" : "route-step"} aria-current={i === cur ? "step" : undefined}
-                onClick={() => onStep(i)}>
-                <span className="route-num" aria-hidden="true">{s.n}</span>
-                <div className="stack-sm">
-                  <button type="button" className="route-text" onClick={(ev) => { ev.stopPropagation(); onStep(i); }}>{s.text}</button>
-                  <Sources s={s} />
-                  <Payments s={s} />
-                </div>
-              </li>
-            ))}
-          </ol>
-          <WhyItMatters r={r} />
+          {r && uses.length > 0 && <p className="small muted">This route uses {uses.join(" and ")}, which {uses.length === 1 ? "is" : "are"} switched off or hidden in the drawing. They show while the route is open.</p>}
+          {r && (
+            <>
+              <div className="route-stepper">
+                <span className="small">Step {cur + 1} of {steps.length}</span>
+                <button type="button" className="btn" disabled={cur === 0} onClick={() => onStep(cur - 1)}>‹ Previous</button>
+                <button type="button" className="btn" disabled={cur >= steps.length - 1} onClick={() => onStep(cur + 1)}>Next ›</button>
+              </div>
+              <ol className="route-steps">
+                {steps.map((s, i) => (
+                  <li key={i} className={i === cur ? "route-step current" : "route-step"} aria-current={i === cur ? "step" : undefined}
+                    onClick={() => onStep(i)}>
+                    <span className="route-num" aria-hidden="true">{s.n}</span>
+                    <div className="stack-sm">
+                      <button type="button" className="route-text" onClick={(ev) => { ev.stopPropagation(); onStep(i); }}>{s.text}</button>
+                      <Sources s={s} />
+                      <Payments s={s} lit={lit} onPay={(id) => { if (i !== cur) onStep(i); onPay(id); }} />
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <WhyItMatters r={r} />
+            </>
+          )}
           <p className="sr-only" aria-live="polite">{live}</p>
         </>
       )}

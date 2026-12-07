@@ -837,9 +837,22 @@ details .blind-notes { margin-top: 6px; }
 .route-ids { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 .route-pays summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
 .route-pays ul { margin: 4px 0; display: grid; gap: 2px; }
-.route-pays li { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; font-variant-numeric: tabular-nums; }
-.route-pays li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; color: var(--muted); }
+.route-pays li { display: block; }
+/* A payment row is a button (4zz): it lights that payment's line on the drawing. */
+.route-pay { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 1fr auto; column-gap: 6px;
+  padding: 3px 6px; border-radius: 4px; cursor: pointer; font-variant-numeric: tabular-nums; min-height: 24px; }
+.route-pay:hover { background: var(--surface-3); }
+.route-pay[aria-pressed="true"] { background: var(--signal-wash); box-shadow: inset 2px 0 0 var(--signal); }
+.route-pay:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.route-pay-who { grid-column: 1 / -1; color: var(--muted); }
 .route-pay-amt { text-align: right; }
+.route-ties .linkish, .route-order { min-height: 24px; }
+.route-money { display: grid; gap: 6px; }
+.route-money > .small { color: var(--ink-2); font-weight: 500; }
+.route-order { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.why-linked-route, .brief-route { white-space: nowrap; }
+.why-linked-route { margin-left: auto; }
+.brief-route { justify-self: start; }
 .route-why { border-top: 1px solid var(--line); padding-top: 10px; }
 .route-why h4 { margin: 0; font: 600 13px/1.3 var(--sans); color: var(--ink); }
 .route-lawful { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; }
@@ -854,3 +867,6 @@ details .blind-notes { margin-top: 6px; }
 .route-panel { overflow-wrap: anywhere; }
 .route-why > * { min-width: 0; }
 .route-why .badge { white-space: normal; display: inline; line-height: 1.6; }
+/* The route deep link scrolls the drawing into view (4zz): clear the sticky header (58px; taller when it wraps on a phone). */
+.rel-graph { scroll-margin-top: 136px; }   /* and the drawing's toolbar above it */
+@media (max-width: 640px) { .rel-graph { scroll-margin-top: 112px; } }

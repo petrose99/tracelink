@@ -30,6 +30,7 @@ OPTIONAL MATCH (h)-[:HOLDS|LOCATED_AT|LIVES_AT]-(t:Taxpayer)
 RETURN h.id AS id, labels(h) AS kinds, h.label AS name, h.knownShared AS shared, count(DISTINCT t) AS firms"""
 NAMES = "UNWIND $ids AS i MATCH (t {id: i}) RETURN t.id AS id, t.label AS name, labels(t) AS kinds"
 MAX_ROUTES = 3
+MAX_TIES = 3       # routes of the shortest length past the 3 shown, named in a note to swap in (i2-borrow-ux.md 3.3)
 MAX_LINKS = 4
 PARTIES = ("Taxpayer", "Person", "ForeignParty", "ClearingAgent")
 FILED_BY_FIRM = ("company-register", "taxpayer-register", "tax-returns")
@@ -50,7 +51,7 @@ POSSIBLE = "No record shows it: a question to ask, not a finding."
 
 def conf():
     """What the browser's port needs besides the code: the query, the words and the limits (tracelink/site.py)."""
-    return {"query": QUERY, "hubs": HUBS, "names": NAMES, "hubAt": HUB_AT, "maxRoutes": MAX_ROUTES,
+    return {"query": QUERY, "hubs": HUBS, "names": NAMES, "hubAt": HUB_AT, "maxRoutes": MAX_ROUTES, "maxTies": MAX_TIES,
             "whoWrote": WHO_WROTE, "filedByFirm": list(FILED_BY_FIRM),
             "ask": {k: v[0][0] for k, v in ASK.items()},
             "maySay": {k: [[t, s] for t, s, _ in v] for k, v in MAY_SAY.items()}}
@@ -426,27 +427,33 @@ def routes(db, a, b, case, hits, check_names=None):
     inner = sorted({n for r in all_routes for s in r["steps"] for n in s["nodes"][1:-1]}
                    | {n for r in all_routes for n in r["stops"][1:-1]})
     hubs = {h["id"]: h for h in db.execute(HUBS, {"ids": inner}) if is_hub(h)} if inner else {}
-    shown, counted = [], {}
+    shown, ties, counted = [], [], {}
     for r in all_routes:
         via = [n for s in r["steps"] for n in s["nodes"][1:-1] if n in hubs] + [n for n in r["stops"][1:-1] if n in hubs]
         if via:
             counted[via[0]] = counted.get(via[0], 0) + 1
         elif len(shown) < MAX_ROUTES:
             shown.append(r)
-    ids = sorted({n for r in shown for s in r["steps"] for n in s["nodes"]} | {a, b, case})
+        elif len(ties) < MAX_TIES and not r["possible"] and r["links"] == shown[0]["links"]:
+            ties.append(r)
+    out["checks"] = sorted({h["check"] for h in hits if case in h["members"]})
+    both = shown + ties
+    members = {m for h in hits if case in h["members"] for m in h["members"]}   # named in "Why it matters"
+    ids = sorted({n for r in both for s in r["steps"] for n in s["nodes"]} | {a, b, case} | members)
     found = list(db.execute(NAMES, {"ids": ids}))
     names = {x["id"]: x["name"] or x["id"] for x in found}
     out["kinds"] = {x["id"]: kind(x) for x in found}
-    for r in shown:
+    for r in both:
         r["name"] = route_name(r, names) + (" (possible link)" if r["possible"] else "")
         r["outside"] = any(src["prefix"] not in FILED_BY_FIRM and src["prefix"] != "record-linkage"
                            for s in r["steps"] for src in s["sources"])
-    for r in shown:
-        r["closing"] = closing(r, case, names, hits, shown, check_names)
+    for r in both:
+        r["closing"] = closing(r, case, names, hits, both, check_names)
         r["nodes"] = sorted({n for s in r["steps"] for n in s["nodes"]})
         r["records"] = sorted({x for s in r["steps"] for x in s["records"]})
         del r["first"]
     out["routes"] = shown
+    out["ties"] = ties
     out["hubs"] = [{"id": h, "name": name(hubs[h]), "why": hub_why(hubs[h]), "routes": n} for h, n in counted.items()]
     out["state"] = "found" if shown else ("hubs" if counted else "none")
     out["names"] = names

@@ -1175,6 +1175,10 @@ export interface Route {
 export interface CaseRoutes {
   from: string; to: string; case: string; state: "found" | "none" | "hubs" | "hub" | "timeout";
   routes: Route[]; hubs: { id: string; name: string; why: string; routes: number }[];
+  /** Routes of the shortest length past the 3 shown, named in a note; each can be swapped in (4zz). */
+  ties?: Route[];
+  /** The checks that fired on the case: "each payment on or after the one before" shows only on R6/R7 cases. */
+  checks?: string[];
   hub?: { id: string; name: string; why: string }; names?: Record<string, string>; kinds?: Record<string, string>;
   cypher?: string; maxLinks?: number; ms?: number; store?: string; error?: string;
 }

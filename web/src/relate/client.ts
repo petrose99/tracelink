@@ -47,10 +47,13 @@ function post(op: string, args: unknown[]): Promise<Reply> {
 export function relateHealth(): Promise<Reply> {
   if (!booted) {
     booted = post("health", []);
-    booted.then((r) => { if (r.status !== 200) booted = null; });
+    booted.then((r) => { ready = r.status === 200; if (!ready) booted = null; });
   }
   return booted;
 }
+let ready = false;
+/** Relate has loaded in the browser and answered (the header then reads "Relate in your browser"). */
+export const relateReady = () => ready;
 
 /** One question to Relate in the browser. The Cypher box gets TIMEOUT_S once Relate is ready, then the worker is
  * stopped and started again (Relate in WebAssembly has no statement timeout of its own). */

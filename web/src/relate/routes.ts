@@ -6,7 +6,7 @@
 import type { Exec } from "./explorer";
 
 export interface RouteConf {
-  query: string; hubs: string; names: string; hubAt: number; maxRoutes: number;
+  query: string; hubs: string; names: string; hubAt: number; maxRoutes: number; maxTies: number;
   whoWrote: Record<string, string>; filedByFirm: string[];
   ask: Record<string, string>; maySay: Record<string, [string, string][]>;
   checkNames: Record<string, string>;
@@ -55,11 +55,11 @@ const ownerS = (n: string) => n + (n.endsWith("s") ? "'" : "'s");
 const round2 = (x: number) => Number(x.toFixed(2));
 const kind = (n: N) => KINDS.find((k) => n.kinds.includes(k)) ?? n.kinds[0] ?? "Record";
 const name = (n: { name?: string | null; id: string }) => n.name || n.id;
-const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
+export const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
-function span(dates: (string | null | undefined)[]): string {
+export function span(dates: (string | null | undefined)[]): string {
   const ds = dates.filter((d): d is string => !!d).sort();
   if (!ds.length) return "";
   if (ds[0].slice(0, 4) === ds[ds.length - 1].slice(0, 4) && ds.length > 1) return `in ${ds[0].slice(0, 4)}`;
@@ -319,27 +319,32 @@ export function routes(exec: Exec, c: RouteConf, a: string, b: string, kase: str
   const inner = sortedSet([...all.flatMap((r) => r.steps.flatMap((s) => s.nodes.slice(1, -1))), ...all.flatMap((r) => r.stops.slice(1, -1))]);
   const hubs = new Map<string, Hub>();
   if (inner.length) for (const h of rows(exec, c.hubs, { ids: inner }) as unknown as Hub[]) if (isHub(c, h)) hubs.set(h.id, h);
-  const shown: (Route & { first: number })[] = [];
+  const shown: (Route & { first: number })[] = [], ties: (Route & { first: number })[] = [];
   const counted = new Map<string, number>();
   for (const r of all) {
     const via = [...r.steps.flatMap((s) => s.nodes.slice(1, -1)), ...r.stops.slice(1, -1)].filter((n) => hubs.has(n));
     if (via.length) counted.set(via[0], (counted.get(via[0]) ?? 0) + 1);
     else if (shown.length < c.maxRoutes) shown.push(r);
+    else if (ties.length < c.maxTies && !r.possible && r.links === shown[0].links) ties.push(r);
   }
-  const found = rows(exec, c.names, { ids: sortedSet([...shown.flatMap((r) => r.steps.flatMap((s) => s.nodes)), a, b, kase]) });
+  out.checks = [...new Set(c.hits.filter((h) => h.members.includes(kase)).map((h) => h.check))].sort();
+  const both = [...shown, ...ties];
+  const members = c.hits.filter((h) => h.members.includes(kase)).flatMap((h) => h.members);   // named in "Why it matters"
+  const found = rows(exec, c.names, { ids: sortedSet([...both.flatMap((r) => r.steps.flatMap((s) => s.nodes)), a, b, kase, ...members]) });
   const names = Object.fromEntries(found.map((x) => [x.id as string, (x.name as string) || (x.id as string)]));
   out.kinds = Object.fromEntries(found.map((x) => [x.id as string, kind({ kinds: (x.kinds as string[]) ?? [] } as N)]));
-  for (const r of shown) {
+  for (const r of both) {
     r.name = routeName(r, names) + (r.possible ? " (possible link)" : "");
     r.outside = r.steps.some((s) => s.sources.some((x) => !c.filedByFirm.includes(x.prefix) && x.prefix !== "record-linkage"));
   }
-  for (const r of shown) {
-    r.closing = closing(c, r, kase, names, shown);
+  for (const r of both) {
+    r.closing = closing(c, r, kase, names, both);
     r.nodes = sortedSet(r.steps.flatMap((s) => s.nodes));
     r.records = sortedSet(r.steps.flatMap((s) => s.records));
     delete (r as Partial<typeof r>).first;
   }
   out.routes = shown;
+  out.ties = ties;
   out.hubs = [...counted].map(([h, n]) => ({ id: h, name: name(hubs.get(h)!), why: hubWhy(hubs.get(h)!), routes: n }));
   out.state = shown.length ? "found" : counted.size ? "hubs" : "none";
   out.names = names;

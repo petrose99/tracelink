@@ -1,5 +1,6 @@
 import { LETTER_BLOCKS } from "../letter";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { openRoute, routeHref } from "../routeLink";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
 import { useCaseClosed } from "../caseClosed";
@@ -17,6 +18,19 @@ const TOOL_WORDS: Record<string, string> = {
  * before it is shown. The agent prepares; the officer decides. */
 /** Asked when the officer presses Ask with the box empty, so the button always does something (4p). */
 const EXAMPLE_Q = "do these firms pay each other?";
+
+/** The one firm a brief is about (none on a group case): its lines that name another party get "See the route" (4zz). */
+const RouteFirm = createContext<string | null>(null);
+
+/** The party a brief line links the firm to: another firm it names or cites (the app's firm ids), else the holder a
+ * register entry it cites names ("company-register:<firm>:<holder>"). */
+export function routeFrom(firm: string, text: string, refs: string[]): string | null {
+  const firmId = new RegExp(FIRM_REF.source.replace(/^\^|\$$/g, ""), "g");
+  const firms = [text, ...refs].flatMap((x) => [...x.matchAll(firmId)].map((m) => m[0])).filter((x) => x !== firm);
+  if (firms.length) return firms[0];
+  const held = refs.map((r) => r.split(":")).filter((x) => x.length >= 3 && x[1] === firm).map((x) => x[x.length - 1]);
+  return held.find((x) => x && x !== firm) ?? null;
+}
 
 export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean }) {
   const [agent, setAgent] = useState<AgentInfo | null | "off">(null);
@@ -79,6 +93,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
       : <>Written from the nine checks.</>;
 
   return (
+    <RouteFirm.Provider value={forGroup ? null : firm}>
     <section className="card stack-sm brief" aria-labelledby="brief-h">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 id="brief-h">Case brief</h2>
@@ -122,6 +137,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
         </>
       )}
     </section>
+    </RouteFirm.Provider>
   );
 }
 
@@ -723,6 +739,8 @@ function Finding({ pkey, part = "findings", text, check, checkName, refs, record
     if (cp) { if (now) cp.setPinned(me); else if (pressed) { cp.setPinned(null); cp.setHover(null); } }
     if (!now) setOpen(null);
   };
+  const routeFirm = useContext(RouteFirm);
+  const from = routeFirm ? routeFrom(routeFirm, text, refs) : null;
   const kinds = kindsAnd(refs.map((r) => records[r]?.kind).filter((k): k is string => !!k)) || `${refs.length} record${refs.length === 1 ? "" : "s"}`;
   return (
     <li className={`stack-sm${lit ? " claim-lit" : ""}`}>
@@ -736,6 +754,9 @@ function Finding({ pkey, part = "findings", text, check, checkName, refs, record
         </button>
       ) : <span>{line}</span>}
       <WordingMark hits={wording} />
+      {routeFirm && from && (part === "findings" || part === "ask") && (
+        <a className="brief-route small" href={routeHref(routeFirm, from)} onClick={(e) => openRoute(e, routeFirm, from)}>See the route</a>
+      )}
       {children}
       {refs.length > 0 && (
         <button type="button" className="brief-cites" aria-expanded={cites} onClick={toggle}>

@@ -7,6 +7,7 @@ import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
 import { GroupDrawingPanel, RelationshipsPanel } from "./Relationships";
 import { BriefPanel } from "./BriefPanel";
+import { openRoute, routeHref } from "../routeLink";
 import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
 import { GuessesCard } from "./GuessesCard";
@@ -307,14 +308,19 @@ function WhyLinked({ h, me }: { h: Hit; me: string }) {
     <div className="band-top why-linked">
       <h3 className="h-small" id="linked-h">Why these firms are linked</h3>
       <ul className="why-linked-list" aria-labelledby="linked-h">
-        {lines.map((l) => (
+        {lines.map((l) => {
+          const from = me.includes("+") ? undefined : l.parties.find((x) => x && x !== me);
+          return (
           <li key={l.key}>
             <span><LinkText text={l.text} me={me} /></span>
             <span className="why-linked-recs small muted">
               {l.recs.length <= 3 ? l.recs.join(", ") : `${l.recs.slice(0, 2).join(", ")} +${l.recs.length - 2} more`}
             </span>
+            {from && <a className="why-linked-route small" href={routeHref(me, from)} onClick={(e) => openRoute(e, me, from)}
+              aria-label={`See the route from ${from} to this case on the drawing`}>See the route ›</a>}
           </li>
-        ))}
+          );
+        })}
       </ul>
       {h.refsTotal > h.refs.length && <p className="note-line">From the first {h.refs.length} of {h.refsTotal} records; all are listed under the check below.</p>}
     </div>

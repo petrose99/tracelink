@@ -18,9 +18,11 @@ export function recordName(r: ProofRef): string {
 
 /** "Why these firms are linked" (4p): the cited records folded into one line per link, each with the records it rests on.
  * Payments between the same two parties make one line; so do one firm's customs declarations or invoices. */
-export interface LinkLine { key: string; text: string; recs: string[]; firms: string[] }
+export interface LinkLine { key: string; text: string; recs: string[]; firms: string[];
+  /** The parties the line joins, the one to route from first (a register entry: the firm, then its holder). */
+  parties: string[] }
 export function linkLines(refs: ProofRef[]): LinkLine[] {
-  const out = new Map<string, LinkLine & { n: number; sum: number; kind: string }>();
+  const out = new Map<string, Omit<LinkLine, "parties"> & { parties: string[]; n: number; sum: number; kind: string }>();
   const v = (r: ProofRef, k: string) => r.c.find(([col]) => col === k)?.[2] ?? null;
   // Whole XTS cut the way the checks write them (Cypher toInteger), so a sum reads the same here as in the worklist.
   const xts = (n: number) => `${Math.trunc(n).toLocaleString("en")} XTS`;
@@ -30,12 +32,13 @@ export function linkLines(refs: ProofRef[]): LinkLine[] {
     const amount = Number(v(r, "amount") ?? 0) || 0;
     // A register row has no id of its own: cite it by the two parties it joins, and its date.
     const id = r.rec?.includes(":") ? `${r.s.toLowerCase()} row ${r.rec.split(":").slice(1).join("/")}${r.p ? `, ${r.p}` : ""}` : recordName(r);
-    let key = "", text = "", firms: string[] = [party];
+    let key = "", text = "", firms: string[] = [party], parties: string[] = [party];
     const to = v(r, "paid to"), holder = v(r, "holder"), role = v(r, "role");
-    if (r.s === "Bank payment" && to) { key = `pay:${party}>${to}`; firms = [party, String(to)]; }
+    if (r.s === "Bank payment" && to) { key = `pay:${party}>${to}`; firms = [party, String(to)]; parties = firms; }
     else if (holder && role) {
       const share = v(r, "share %");
       key = `reg:${r.rec}`;
+      parties = [party, String(holder)];
       const who = v(r, "holder name");
       text = `${who ? `${who} (${holder})` : holder} is ${role === "owner" ? `owner${share ? ` of ${share}%` : ""}` : role} of ${party}`;
     } else if (r.s === "Customs declaration" || r.s === "Invoice") key = `${r.s}:${party}`;
@@ -46,7 +49,7 @@ export function linkLines(refs: ProofRef[]): LinkLine[] {
     } else if (r.s === "Taxpayer account entry") { key = `led:${r.rec}`; text = `${party} owes ${xts(amount)}${v(r, "tax") ? ` ${v(r, "tax")}` : ""} on its taxpayer account`; }
     else if (r.s === "Taxpayer register" && v(r, "address")) { key = `adr:${party}`; text = `${party} is registered at ${v(r, "address")}`; }
     else { key = `${r.s}:${party}`; }
-    const line = out.get(key) ?? { key, text, recs: [], firms, n: 0, sum: 0, kind: r.s };
+    const line = out.get(key) ?? { key, text, recs: [], firms, parties, n: 0, sum: 0, kind: r.s };
     line.n += 1; line.sum += amount;
     if (!line.recs.includes(id)) line.recs.push(id);
     out.set(key, line);
@@ -57,7 +60,7 @@ export function linkLines(refs: ProofRef[]): LinkLine[] {
     else if (!text && l.kind === "Customs declaration") text = `${l.firms[0]} declared imports worth ${xts(l.sum)} in ${plural(l.n, "customs declaration", "customs declarations")}`;
     else if (!text && l.kind === "Invoice") text = `${l.firms[0]} holds ${plural(l.n, "invoice", "invoices")} worth ${xts(l.sum)}`;
     else if (!text) text = `${l.firms[0]}: ${plural(l.n, l.kind.toLowerCase(), l.kind.toLowerCase() + "s")}`;
-    return { key: l.key, text, recs: l.recs, firms: l.firms };
+    return { key: l.key, text, recs: l.recs, firms: l.firms, parties: l.parties };
   });
 }
 
