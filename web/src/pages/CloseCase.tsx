@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { caseGuesses, closeCase, type CaseGuess } from "../data";
+import { caseGuesses, closeCase, closedCases, type CaseGuess, type Recheck } from "../data";
 import { CLOSE_REASON_MAX, OUTCOMES, OUTCOME_KEYS, type Closed, type OutcomeKey } from "../closing";
 import { useCaseClosed } from "../caseClosed";
 import type { LetterState } from "../letterStage";
@@ -22,6 +22,14 @@ function toSeal(e: React.MouseEvent) {
 export function ClosedLine() {
   const st = useCaseClosed();
   const c = st?.closed;
+  const [again, setAgain] = useState<Recheck | null>(null);
+  const shut = !!(st && c && st.sealed);
+  useEffect(() => {
+    if (!shut || !st) return;
+    let live = true;
+    closedCases().then((all) => { if (live) setAgain(all[st.firm]?.recheck ?? null); }, () => undefined);
+    return () => { live = false; };
+  }, [shut, st?.firm]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!st || !c || !st.sealed) return null;
   const fp = st.copy?.seal?.sealSha256 ?? st.copy?.seal?.exportSha256 ?? "";
   return (
@@ -35,6 +43,14 @@ export function ClosedLine() {
         <a href={`#/case/${st.firm}`} onClick={toSeal}>Check it again</a>
       </p>
       {st.copy?.seal?.letter?.line && <p className="small">{st.copy.seal.letter.line.replace(/^Letter: /, "The letter: ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d))}.</p>}
+      {again && (
+        <p className="small recheck-line">
+          <span className={`badge ${again.holds ? "green" : "amber"}`}>{again.holds ? "Still holds" : "No longer holds"}</span>{" "}
+          {again.holds
+            ? `Re-checked ${day(again.at)} after ${again.line.replace(/^Still holds after /, "").replace(/\.$/, "")}: the same result.`
+            : `Re-checked ${day(again.at)}: ${again.line.replace(/^No longer holds: /, "")} The case is back with you; the sealed file stays as it was.`}
+        </p>
+      )}
       {c.leftOpen.length > 0 && (
         <p className="note-line">{c.leftOpen.length === 1 ? "One suggestion was" : `${c.leftOpen.length} suggestions were`} left open with a note.</p>
       )}

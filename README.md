@@ -487,6 +487,19 @@ can rebuild a case file and its seal from scratch, so the seal only proves somet
 office handed over separately (the closing letter): pass it with `--expect`. And a fingerprint shows the file is
 the one sealed; it does not show the records were right when they were copied.
 
+### A closed case checks itself again when a record it rested on changes
+
+A sealed case keeps every record it rested on. When the office store receives an amendment to one of them (an
+amended return, a reversed invoice, a corrected director record, a moved bank account), the case runs its checks
+again on a throwaway copy with the change applied. The worklist then says "Still holds", or "No longer holds" with
+what changed, on which date and which finding it removed; the sealed file never changes.
+
+```bash
+python -m tracelink.recheck --apply-all --demo   # close NV-T-047 or NV-T-048 on its case page first
+```
+
+How it works, and what it does not do yet: [docs/RECHECK.md](docs/RECHECK.md).
+
 ### The agent suggests links on the case copy; the checks say what they would change
 
 The case copy is the only place the agent may write, and only guesses, through two narrow tools:
@@ -565,6 +578,7 @@ Try it: open NV-T-047 and press "Test the explanations".
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
 - A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint.
 - A closed case anyone can check again: `python -m tracelink.verify_case` reruns the same checks on the sealed file.
+- Sealed cases that re-check themselves: one Cypher over the office store (`review/amended.cypher`) finds the amendments touching any sealed case; each touched case reruns its checks on an in-memory copy with the change applied.
 - Throwaway in-memory Relate graphs (`:memory:`, and `new RelateDb()` in the browser) to test what an agent's guess would change.
 - Cypher for the nine checks (`checks/R*.cypher`), including `CALL {}` subqueries and `shortestPath`.
 - The checks' findings as `Finding` nodes linked to their firms and records; `checks/worklist.cypher` groups them into cases and sets the queue order. `checks/recheck.cypher` compares a sealed case file's result with the checks run again.

@@ -960,7 +960,9 @@ export async function reclose(ref: string): Promise<CopyResult | null> {
 }
 
 /** `GET /api/closed`: every closed case, for the worklist ({ref: outcome, who, when}). */
-export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; sealSha256?: string | null }
+/** rc1: the latest re-check of a sealed case after an amendment to a record it rested on (python -m tracelink.recheck). */
+export interface Recheck { holds: boolean; line: string; at: string }
+export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; sealSha256?: string | null; recheck?: Recheck | null }
 export async function closedCases(): Promise<Record<string, ClosedRow>> {
   if (isStaticSite) return localClosed();
   const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);

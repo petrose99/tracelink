@@ -83,6 +83,12 @@ export function AboutPage() {
               links there, as guesses, never records; Tracelink reruns the nine checks as if each were true and shows what would change.
               The officer opens the records, accepts or rejects each guess with a reason, and a rejected guess cannot be suggested again.
             </p>
+            <p className="small">
+              A sealed case keeps every record it rested on. When the office store receives an amendment to one of them (an amended return,
+              a reversed invoice, a corrected director record, a moved bank account), Tracelink runs the case&rsquo;s checks again on a
+              throwaway copy with the change applied. The worklist then marks the case &ldquo;Still holds&rdquo; or &ldquo;No longer holds&rdquo;
+              with the reason; the sealed file never changes.
+            </p>
           </li>
           <li className="panel stack-sm">
             <h3>The officer decides</h3>

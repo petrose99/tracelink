@@ -779,6 +779,8 @@ details .blind-notes { margin-top: 6px; }
 .closed-line { background: var(--green-wash); border-color: var(--green-line); display: grid; gap: 6px; }
 .closed-line p { margin: 0; overflow-wrap: anywhere; }
 .closed-status { color: var(--green); font-weight: 500; }
+.closed-status .badge { margin-left: 6px; font-weight: 500; }
+.recheck-line .badge { margin-right: 4px; }
 
 /* 4zv part 2: the letter stage in Next step (draft → signed off → sent), its four checks and the text editors */
 .letter-stages { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); }

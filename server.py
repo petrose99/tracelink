@@ -52,7 +52,8 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   change (clears the sign-off), mark it sent; ask a colleague for a second look, their
                                   look (agree, change, stop: a typed name, not the signer), or "No second look: {reason}";
                                   on the copy's note and in the ledger
-  GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint}
+  GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint, and its latest
+                                  re-check after an amendment (rc1, python -m tracelink.recheck): holds, line, when}
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
                                   never written again (python -m tracelink.verify_case checks it)
@@ -123,6 +124,7 @@ from tracelink.agentqueue import AgentQueue, Busy  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
 from tracelink import letter as Letter  # noqa: E402
+from tracelink import recheck as Recheck  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
 from agent import explain as EX  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
@@ -315,10 +317,14 @@ class World:
     def closed(self):
         """GET /api/closed: every closed case, for the worklist."""
         out = {}
-        for ref, e in Review.closings(self.ledger.entries()).items():
+        entries = self.ledger.entries()
+        again = Recheck.latest(entries)     # rc1: the latest re-check of a sealed case, when an amendment touched it
+        for ref, e in Review.closings(entries).items():
             seal = self.copies.status(ref).get("seal") if FIRM.match(ref) else None
+            r = again.get(ref)
             out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent")},
-                        "sealSha256": (seal or {}).get("sealSha256")}
+                        "sealSha256": (seal or {}).get("sealSha256"),
+                        "recheck": {k: r.get(k) for k in ("holds", "line", "at")} if r else None}
         return 200, {"closed": out}
 
     def guesses(self, ref, cutoff=None):

@@ -31,6 +31,13 @@ function statusOf(r: Row, closed: Record<string, ClosedRow>): string {
   return r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "";
 }
 
+/** rc1: a sealed case re-checked after an amendment to a record it rested on says whether it still holds. */
+function RecheckPill({ c }: { c?: ClosedRow }) {
+  const r = c?.recheck;
+  if (!r) return null;
+  return <> <span className={`badge ${r.holds ? "green" : "amber"}`}>{r.holds ? "Still holds" : "No longer holds"}</span></>;
+}
+
 export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -156,7 +163,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
                   <td><RefCell r={r} /></td>
                   <td><CheckChips rel={r.rel} relNames={relNames} /></td>
                   <td className="reason">{reasonOf(r, relNames)}</td>
-                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}</td>
+                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}<RecheckPill c={closed[closingFirm(r)]} /></td>
                 </tr>
               ))}
             </tbody>
@@ -168,7 +175,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
             <li key={r.ref} className="wl-card">
               <div className="wl-card-head">
                 <RefCell r={r} />
-                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}</span>
+                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}<RecheckPill c={closed[closingFirm(r)]} /></span>
               </div>
               <div className="reason small">{reasonOf(r, relNames)}</div>
               <CheckChips rel={r.rel} relNames={relNames} />
