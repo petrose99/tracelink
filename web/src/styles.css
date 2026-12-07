@@ -893,3 +893,8 @@ details .blind-notes { margin-top: 6px; }
 .no-flag-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
 .ask-needs { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
 .ask-needs p { margin: 0; }
+/* "Check this case again" in the closed line (sh1 part 5) */
+.check-again { gap: 6px; }
+.check-again p { margin: 0; overflow-wrap: anywhere; }
+.verify-problems { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.see-fail summary { cursor: pointer; }

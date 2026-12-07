@@ -59,6 +59,9 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
                                   the officer's result and the ledger's decisions in cases/<ref>.seal.json;
                                   never written again (python -m tracelink.verify_case checks it)
+  POST /api/case/<ref>/verify {altered?}  "Check this case again" (sh1): the same as python -m tracelink.verify_case
+                                  cases/<ref>.seal.json --expect <its seal fingerprint>; {altered: true} checks the
+                                  shipped altered demo copy instead (examples/case-file/NV-T-047-altered), to see one fail
   GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
                                   would find if it were true, worked out by this server, never by the agent
   POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
@@ -130,6 +133,7 @@ from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
 from tracelink import letter as Letter  # noqa: E402
 from tracelink import recheck as Recheck  # noqa: E402
+from tracelink import verify_case as Verify  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
 from tracelink import routes as Routes  # noqa: E402
 from concurrent.futures import TimeoutError as FutureTimeout  # noqa: E402
@@ -274,6 +278,48 @@ class World:
             return bad
         s = self.copies.seal(ref, self.ledger.entries())
         return (409, {"error": "this case has no copy to seal yet"}) if s is None else (200, s)
+
+    _verifying = threading.Lock()   # one re-check of a seal at a time: each opens a Relate file and runs nine checks
+
+    def verify_case(self, ref, body):
+        """POST /api/case/<ref>/verify: "Check this case again" on a closed case (sh1). The same code as
+        `python -m tracelink.verify_case cases/<ref>.seal.json --expect <seal fingerprint>`: the seal, both files'
+        fingerprints, the model in the file, the decisions and the nine checks on a copy of the Relate file and on the
+        export. Nothing is written. {altered: true} checks the shipped altered demo copy instead ("See a check fail")."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        if body.get("altered") is True:
+            seal_path = Verify.DEMO / "NV-T-047-altered" / "NV-T-047.seal.json"
+            if not seal_path.is_file():
+                return 404, {"error": "the altered demo copy is not in this repository"}
+            expect = None
+        else:
+            st = self.copies.status(ref)
+            if st["state"] != "sealed":
+                return 409, {"error": "this case is not closed and sealed, so there is nothing to check again"}
+            seal_path = self.copies.folder / f"{ref}.seal.json"
+            expect = (st.get("seal") or {}).get("sealSha256")
+        try:
+            seal = json.loads(seal_path.read_text())
+        except (OSError, ValueError) as e:
+            return 500, {"error": f"the seal could not be read ({type(e).__name__})"}
+        try:
+            rel = seal_path.relative_to(ROOT).as_posix()
+        except ValueError:
+            rel = seal_path.as_posix()
+        command = f"python -m tracelink.verify_case {rel}" + (f" --expect {expect}" if expect else "")
+        with self._verifying:
+            try:
+                r = Verify.verify(seal_path, expect)
+            except SystemExit as e:     # a damaged or older seal: verify_case says why
+                return 200, {"ok": False, "error": str(e), "lines": [], "problems": [str(e)], "command": command}
+        found = [{"check": h.get("check"), "title": h.get("title", ""), "members": h.get("members", [])}
+                 for h in seal.get("result", [])]
+        pn = getattr(self.cases, "party_names", {}) or {}
+        names = {m: pn[m] for h in found for m in h["members"] if m in pn}
+        return 200, {**r, "case": seal.get("case"), "found": found, "names": names, "command": command,
+                     "altered": body.get("altered") is True}
 
     def close_case(self, ref, body):
         """POST /api/case/<ref>/close: the officer closes the case (step 4zv). One action: the outcome goes to the
@@ -977,7 +1023,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|guesses|decide|refresh|explanations|pull|match|letter)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|verify|guesses|decide|refresh|explanations|pull|match|letter)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -1004,6 +1050,8 @@ def handler(world):
                     return self.json(*world.decide(cm.group(1), body))
                 if cm and cm.group(2) == "close":
                     return self.json(*world.close_case(cm.group(1), body))
+                if cm and cm.group(2) == "verify":
+                    return self.json(*world.verify_case(cm.group(1), body))
                 if cm and cm.group(2) == "letter":
                     return self.json(*world.letter_step(cm.group(1), body))
                 if cm and cm.group(2) == "match":

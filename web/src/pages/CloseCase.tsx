@@ -3,10 +3,12 @@ import { caseGuesses, closeCase, closedCases, type CaseGuess, type Recheck } fro
 import { CLOSE_REASON_MAX, OUTCOMES, OUTCOME_KEYS, type Closed, type OutcomeKey } from "../closing";
 import { useCaseClosed } from "../caseClosed";
 import type { LetterState } from "../letterStage";
+import { CheckAgain } from "./CheckAgain";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-/** Open the copy card's details and its fingerprints, and take the officer there ("Check it again"). */
+/** Open the copy card's details and its fingerprints, and take the officer there (the static site, which cannot run
+ * verify_case yet). */
 function toSeal(e: React.MouseEvent) {
   e.preventDefault();
   const card = document.getElementById("copy-details") as HTMLDetailsElement | null;
@@ -38,10 +40,6 @@ export function ClosedLine() {
       <p className="small">
         Closed {day(c.at)} by {c.officer}: <strong>{c.outcomeLabel}</strong>. {c.reason.replace(/\.?$/, ".")}
       </p>
-      <p className="small">
-        Sealed, fingerprint <span className="mono">{fp.slice(0, 12)}</span>.{" "}
-        <a href={`#/case/${st.firm}`} onClick={toSeal}>Check it again</a>
-      </p>
       {st.copy?.seal?.letter?.line && <p className="small">{st.copy.seal.letter.line.replace(/^Letter: /, "The letter: ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d))}.</p>}
       {again && (
         <p className="small recheck-line">
@@ -54,6 +52,11 @@ export function ClosedLine() {
       {c.leftOpen.length > 0 && (
         <p className="note-line">{c.leftOpen.length === 1 ? "One suggestion was" : `${c.leftOpen.length} suggestions were`} left open with a note.</p>
       )}
+      <p className="small">
+        Sealed, fingerprint <span className="mono">{fp.slice(0, 12)}</span>.
+        {st.copy?.inBrowser && <>{" "}<a href={`#/case/${st.firm}`} onClick={toSeal}>See its fingerprints</a></>}
+      </p>
+      {!st.copy?.inBrowser && <CheckAgain firm={st.firm} />}
       {st.copy?.inBrowser && <p className="note-line">Kept in this browser&rsquo;s local storage, not on a server.</p>}
     </section>
   );

@@ -1212,3 +1212,13 @@ export async function caseRoutes(ref: string, from: string, to?: string): Promis
     return ctl.signal.aborted ? { ok: false, timeout: true, message: "timeout" } : { ok: false, message: "The server did not answer. Is python server.py running?" };
   } finally { clearTimeout(t); }
 }
+
+// ---------- "Check this case again" on a closed case (sh1 part 5): python -m tracelink.verify_case on the server ----------
+
+export interface VerifyResult {
+  ok: boolean; case: string; seal?: string; lines: string[]; problems: string[]; error?: string; command: string; altered?: boolean;
+  found?: { check: string; title: string; members: string[] }[]; names?: Record<string, string>;
+}
+/** `POST /api/case/<ref>/verify` ({altered: true}: the shipped altered demo copy). Server only. */
+export const verifyCase = (ref: string, altered = false) =>
+  send<VerifyResult>("POST", `case/${encodeURIComponent(ref)}/verify`, altered ? { altered: true } : {});
