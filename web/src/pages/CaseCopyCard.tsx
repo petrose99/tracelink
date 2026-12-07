@@ -6,6 +6,7 @@ import { CASE_CLOSED, OFFICE_CHANGED, caseCopy, officeSince, pullSince, type Cas
 export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Partial<Record<string, string>> }) {
   const [c, setC] = useState<CaseCopy | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [pullErr, setPullErr] = useState<string | null>(null);
   const [since, setSince] = useState<OfficeSince | null>(null);
   const [pulling, setPulling] = useState(false);
   const [pulled, setPulled] = useState<string | null>(null);
@@ -34,15 +35,21 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
   useEffect(() => { if (ctx?.firm === firm && ctx.copy?.state === "sealed") setC(ctx.copy); }, [ctx, firm]);
 
   const pullIn = async () => {
-    setPulling(true);
+    setPulling(true); setPullErr(null); setPulled(null);
     const r = await pullSince(firm);
     setPulling(false);
-    if (!r.ok) { setErr(r.message); return; }
+    if (!r.ok) { setPullErr(r.message); return; }
     setC(r.data.copy);
     const n = r.data.pulled.length + r.data.updated.length;
-    setPulled(`${n === 1 ? "One record" : `${n.toLocaleString("en-GB")} records`} pulled in from the office store and marked as pulled.`);
+    const nA = r.data.amended?.length ?? 0;
+    const what = [nA ? (nA === 1 ? "one amendment" : `${nA} amendments`) : "", n ? (n === 1 ? "one record" : `${n.toLocaleString("en-GB")} records`) : ""].filter(Boolean).join(" and ");
+    const checks = nA && r.data.line ? ` The nine checks on the copy, with ${nA === 1 ? "this change" : "these changes"}: ${r.data.line}.` : "";
+    setPulled(`${what ? what[0].toUpperCase() + what.slice(1) + " p" : "P"}ulled in and marked as pulled.${checks}`);
     setSince(await officeSince(firm));
   };
+  const amds = since?.amendments ?? [];
+  const nRec = (since?.new.length ?? 0) + (since?.changed.length ?? 0);
+  const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
   const where = c?.inBrowser ? "" : <>, <span className="mono">{c?.file?.split("/").slice(-2).join("/")}</span></>;
   const nFirms = c?.firms?.length ?? 0;
@@ -58,16 +65,24 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
       {c && since && since.count > 0 && (
         <div className="stack-sm" role="status">
           <p className="small">
-            <strong>{since.count === 1 ? "One new or changed record" : `${since.count.toLocaleString("en-GB")} new or changed records`}</strong> in the office
+            <strong>{[
+              amds.length ? (amds.length === 1 ? "1 amendment" : `${amds.length} amendments`) : "",
+              nRec ? (nRec === 1 ? "1 new or changed record" : `${nRec.toLocaleString("en-GB")} new or changed records`) : "",
+            ].filter(Boolean).join(" and ")}</strong> in the office
             since the copy{since.new.length > 0 && since.changed.length > 0 ? ` (${since.new.length} new, ${since.changed.length} changed)` : ""}.
-            {since.sealed ? " The copy is sealed, so they stay out of it." : ""}
+            {since.sealed ? ` The copy is sealed, so ${since.count === 1 ? "it stays" : "they stay"} out of it.` : ""}
           </p>
+          {amds.map((a) => <p key={a.id} className="small">{(a.what.charAt(0).toUpperCase() + a.what.slice(1)).replace(/\.?$/, "")} ({day(a.on)}).</p>)}
           {!since.sealed && c.state === "open" && (
-            <div className="row"><button type="button" className="btn" onClick={pullIn} disabled={pulling}>{pulling ? "Pulling them in…" : "Pull them in"}</button></div>
+            <div className="row"><button type="button" className="btn" onClick={pullIn} disabled={pulling}>
+              {pulling ? "Pulling in…" : since.count === 1 ? "Pull it in" : "Pull them in"}
+            </button></div>
           )}
         </div>
       )}
+      {since?.amendmentsError && <p className="small" role="status">The office&rsquo;s amendments could not be read: {since.amendmentsError}</p>}
       {pulled && <p className="small" role="status">{pulled}</p>}
+      {pullErr && <p className="small" role="alert">It was not pulled in: {pullErr.replace(/\.?$/, "")}. Try again.</p>}
       {c && c.state !== "none" && (
         <details id="copy-details">
           <summary>

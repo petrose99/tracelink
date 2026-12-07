@@ -393,12 +393,18 @@ class World:
         out = {}
         entries = self.ledger.entries()
         again = Recheck.latest(entries)     # rc1: the latest re-check of a sealed case, when an amendment touched it
+        every = {}                          # sh1 part 6: every re-check line, for "After the seal" on the case page
+        for x in entries:
+            if x.get("decision") == "recheck":
+                every.setdefault(x["case"], []).append({k: x.get(k) for k in ("holds", "line", "at")})
         for ref, e in Review.closings(entries).items():
             seal = self.copies.status(ref).get("seal") if FIRM.match(ref) else None
             r = again.get(ref)
             out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent")},
                         "sealSha256": (seal or {}).get("sealSha256"),
-                        "recheck": {k: r.get(k) for k in ("holds", "line", "at")} if r else None}
+                        "recheck": {**{k: r.get(k) for k in ("holds", "line", "at")},
+                                    "changes": r.get("changes") or [], "differences": r.get("differences") or [],
+                                    "history": every.get(ref, [])} if r else None}
         return 200, {"closed": out}
 
     def guesses(self, ref, cutoff=None):

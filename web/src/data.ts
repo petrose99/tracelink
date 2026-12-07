@@ -861,9 +861,14 @@ export interface CaseCopy {
   /** The version of Tracelink's model Relate holds this file to (tm1); null with modelProblem when it could not be stored. */
   model?: string | null;
   modelProblem?: string | null;
-  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string } };
+  seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string }; decisions?: SealDecision[] };
   /** Just closed (POST close): the ledger's close line. */
   closed?: Closed;
+}
+/** One decision kept in the seal (sh1 part 6): a suggestion accepted or rejected, or a letter step. */
+export interface SealDecision {
+  decision: string; at: string; officer?: string; kind?: string; type?: string | null; a?: string; b?: string; aName?: string; bName?: string;
+  reason?: string; step?: string; due?: string; line?: string;
 }
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };
@@ -970,7 +975,13 @@ export async function reclose(ref: string): Promise<CopyResult | null> {
 
 /** `GET /api/closed`: every closed case, for the worklist ({ref: outcome, who, when}). */
 /** rc1: the latest re-check of a sealed case after an amendment to a record it rested on (python -m tracelink.recheck). */
-export interface Recheck { holds: boolean; line: string; at: string }
+export interface RecheckChange { id: string; on: string; what: string; cause: boolean; supersedes?: string | null; replacement?: string | null; source?: string | null; label?: string | null }
+export interface RecheckDiff { what: "gone" | "new" | "changed"; finding: string; check?: string | null; members?: string[] | null }
+export interface Recheck {
+  holds: boolean; line: string; at: string;
+  /** sh1 part 6: the amendments the re-check applied, what it found different, and every re-check line on the case. */
+  changes?: RecheckChange[]; differences?: RecheckDiff[]; history?: { holds: boolean; line: string; at: string }[];
+}
 export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; sealSha256?: string | null; recheck?: Recheck | null }
 export async function closedCases(): Promise<Record<string, ClosedRow>> {
   if (isStaticSite) return localClosed();
@@ -1109,7 +1120,12 @@ export async function refreshCopy(ref: string): Promise<{ ok: true } | { ok: fal
 
 /** `GET /api/case/<ref>/since`: records added or changed in the office store since the case copy was made (4zu).
  * The static site's office file never changes: `fixed` says so. */
-export interface OfficeSince { count: number; new: string[]; changed: string[]; sealed: boolean; from?: string; fixed?: boolean }
+export interface OfficeAmendment { id: string; kind?: string; on: string; source?: string; supersedes?: string; replacement?: string; what: string }
+export interface OfficeSince {
+  count: number; new: string[]; changed: string[]; sealed: boolean; from?: string; fixed?: boolean;
+  /** sh1 part 4: amendments in the office that supersede a record in the copy, not pulled in yet. */
+  amendments?: OfficeAmendment[]; amendmentsError?: string;
+}
 export async function officeSince(ref: string): Promise<OfficeSince | null> {
   if (isStaticSite) return { count: 0, new: [], changed: [], sealed: false, fixed: true };
   const res = await fetch(`api/case/${encodeURIComponent(ref)}/since`, { cache: "no-store" }).catch(() => null);
@@ -1117,9 +1133,10 @@ export async function officeSince(ref: string): Promise<OfficeSince | null> {
 }
 
 /** `POST /api/case/<ref>/pull`: "Pull them in": the office's new and changed records come into the case copy. */
-export async function pullSince(ref: string): Promise<{ ok: true; data: { pulled: string[]; updated: string[]; left: number; copy: CaseCopy } } | { ok: false; message: string }> {
+export interface PullResult { pulled: string[]; updated: string[]; left: number; copy: CaseCopy; amended?: string[]; amendments?: OfficeAmendment[]; same?: boolean; line?: string | null }
+export async function pullSince(ref: string): Promise<{ ok: true; data: PullResult } | { ok: false; message: string }> {
   const res = await fetch(`api/case/${encodeURIComponent(ref)}/pull`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => null);
-  const b = res ? ((await res.json().catch(() => null)) as ({ error?: string; pulled: string[]; updated: string[]; left: number; copy: CaseCopy }) | null) : null;
+  const b = res ? ((await res.json().catch(() => null)) as (PullResult & { error?: string }) | null) : null;
   return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer." };
 }
 

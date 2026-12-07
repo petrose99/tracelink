@@ -21,7 +21,7 @@ import { LetterStage } from "./LetterStage";
 import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
 import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
-import { ClosedLine, CloseCase } from "./CloseCase";
+import { ClosedLine, CloseCase, useRecheck } from "./CloseCase";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -113,7 +113,8 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
         </div>
         <aside className="rail" aria-label="Next step and decision">
           <ClosedLine />
-          <NextStep c={c} firm={briefFirm} />
+          {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. */}
+          {!closing.sealed && <NextStep c={c} firm={briefFirm} />}
           <BriefMap firm={briefFirm} />
           <CaseCopyCard firm={briefFirm} names={relNames} />
         </aside>
@@ -160,8 +161,9 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
           </span>
           <h3 id={`hit-${h.id}`}><span className="mono">{h.id}</span> {name}</h3>
         </div>
-        <span className="badge amber"><span className="dot" aria-hidden="true" />Open question</span>
+        <HitBadge />
       </div>
+      <GoneLine check={h.id} />
       {rc?.asks && <p>{rc.asks}</p>}
       <dl className="kv">
         <dt>What the records show</dt>
@@ -172,6 +174,28 @@ function RelHitCard({ h, name, rc, caseRef }: { h: Hit; name: string; rc?: RelCh
       <ProofTable h={h} />
       {h.cypher && <ShowCypher id={h.id} cy={h.cypher} caseRef={caseRef} />}
     </article>
+  );
+}
+
+/** The hit card's badge: an open question, or on a closed case what became of it (sh1 §4.2). */
+function HitBadge() {
+  const shut = useCaseClosed();
+  if (!shut?.sealed || !shut.closed) return <span className="badge amber"><span className="dot" aria-hidden="true" />Open question</span>;
+  return <span className="badge outline">{shut.closed.outcome === "request-sent" ? "Asked · case closed" : "Case closed"}</span>;
+}
+
+/** On a closed case whose re-check found this check's finding gone, one line says so (sh1 §4.2). */
+function GoneLine({ check }: { check: string }) {
+  const again = useRecheck();
+  if (!again || again.holds) return null;
+  const gone = (again.differences ?? []).some((d) => d.what === "gone" && d.check === check);
+  if (!gone) return null;
+  const on = (again.changes ?? []).find((a) => a.cause)?.on ?? again.at;
+  const when = new Date(on).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <p className="small gone-line">
+      Gone after an amendment on {when}: see <a href="#closed-h" onClick={(e) => { e.preventDefault(); document.getElementById("closed-h")?.scrollIntoView({ block: "start" }); }}>Case closed</a>.
+    </p>
   );
 }
 
