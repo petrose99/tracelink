@@ -2,3 +2,5 @@
 # The app, the agent and the browser demo read the stored results and never need these.
 -r requirements.txt
 splink==5.0.0   # MIT licence; brings duckdb, pyarrow, sqlglot
+# Build and test only: the model check (python -m tracelink.model, step tm1).
+pyshacl==0.30.1   # Apache-2.0; brings rdflib (BSD-3-Clause)

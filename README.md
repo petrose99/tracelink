@@ -573,6 +573,19 @@ show as missing, so lawful explanations that rest on them can look weaker than t
 
 Try it: open NV-T-047 and press "Test the explanations".
 
+## The model
+
+Every store Tracelink writes follows one model: 18 record types (firms, people, parties abroad, agents,
+addresses, bank accounts, customs entries, invoices, payments, three kinds of return, ledger entries, the
+linkage layer and amendments) and 23 link types. A script builds the seed-7 world, reads back every type, field,
+value type and code value the code wrote, and writes `model/tracelink.ttl` (OWL), `model/tracelink.shapes.ttl`
+(SHACL) and [docs/MODEL.md](docs/MODEL.md), which lists them in plain words. The files are never edited by hand,
+and a test fails when the code writes or names a type they lack.
+
+```bash
+python -m tracelink.model --validate examples/case-file/NV-T-047/NV-T-047.rl   # check a case file against it
+```
+
 ## Relate features used
 
 - Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
