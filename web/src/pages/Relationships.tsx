@@ -2,10 +2,12 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import {
   DEAL_KINDS, loadCase, loadDealings, loadDrawing, loadRelationships, loadRows, loadSchema,
   type CaseRelationships, type Dealings, type DrawEdge, type DrawNode, type Drawing, type ExpandFilter, type GNode, type GraphAnswer,
-  type CypherAnswer, type RelGroup, type RelQuestion,
+  type CypherAnswer, type RelGroup, type RelQuestion, caseRoutes, type CaseRoutes,
 } from "../data";
+import { RouteJourney, type RouteAsk } from "./RouteJourney";
+import { routeInDrawing } from "../routeDrawing";
 import { Term } from "../components";
-import { GraphPanel, Overview, RelDrawing, RelTable, SelDetail, StyleEditor, loadStyles, nodeText, saveStyles, selNodes, visiblePart, withoutTypes, type Placement, type Sel, type TypeSwitches } from "./RelDrawing";
+import { GraphPanel, Overview, RelDrawing, RelTable, SelDetail, StyleEditor, loadStyles, nodeText, saveStyles, selNodes, visiblePart, withoutTypes, type Part, type Placement, type Sel, type TypeSwitches } from "./RelDrawing";
 import { PHONE_MEDIA, type KindKey, type StyleRules } from "../graphStyle";
 import type { LayoutMode, NeoGraphView } from "../graphView";
 import { CLOSED, expandNode, fromCypher, graphId, keyOfId, localNeighbours, opens, toDrawNode } from "../graphSource";
@@ -109,7 +111,7 @@ function RelBody({ r, proof }: { r: CaseRelationships; proof?: ReadonlySet<strin
       {d === null ? (
         <p className="muted small" role="status">Drawing this firm's links…</p>
       ) : drawn ? (
-        <DrawingBlock d={(d as { data: Drawing }).data} proof={proof} />
+        <DrawingBlock d={(d as { data: Drawing }).data} proof={proof} caseRef={r.ref} />
       ) : d.state === "ok" ? (
         <p className="muted small">The records hold no shared bank account, address, director or trading partner for this firm yet, so there is nothing to draw.</p>
       ) : (
@@ -266,8 +268,10 @@ async function firstPicture(): Promise<[GraphAnswer<Drawing>, string | null]> {
   return [{ state: "ok", data: { ...d, total: d.edges.length } }, words];
 }
 
-export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null, proof }: {
+export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search", fill0 = null, caption = null, proof, caseRef }: {
   d: Drawing; cypher?: boolean; startWith?: "search" | "cypher";
+  /** A one-firm case page (4zy): routes are asked of Relate on this case's copy. Absent on group and graph pages. */
+  caseRef?: string;
   /** Case pages: the fired checks' proof record ids; the table lists their links first and shows 8 rows at a time (4zq). */
   proof?: ReadonlySet<string>;
   /** One line saying what the opening drawing shows and why (the graph page's first picture). */
@@ -320,6 +324,9 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const [moreOpen, setMoreOpen] = useState(false);
   const [at, setAt] = useState(-1);                // index into the timeline's months; -1 = the last
   const [place] = useState<Placement | null>(null);
+  // A route (4zy): what was asked, Relate's answer, the route and step shown, and whether the officer clicked away.
+  const [route, setRoute] = useState<{ ask: RouteAsk; res: CaseRoutes | null; busy: boolean; timeout: boolean;
+    pick: number; cur: number; away: boolean; added: number; undoAt: number } | null>(null);
   const engine = useRef<NeoGraphView | null>(null);
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
@@ -328,7 +335,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
-  useEffect(() => { setUpTo(0); setSel(null); setExtra([]); setHidden([]); setUndo([]); setGrewFrom(null); setAdded({ nodes: [], edges: [] }); setReplay([]); setTimeOpen(false); setAt(-1); }, [base]);
+  useEffect(() => { setUpTo(0); setSel(null); setExtra([]); setHidden([]); setUndo([]); setGrewFrom(null); setAdded({ nodes: [], edges: [] }); setReplay([]); setTimeOpen(false); setAt(-1); setRoute(null); }, [base]);
   useEffect(() => { setOff([]); }, [base]);
   useEffect(() => { setQbase(null); setQtable(null); }, [caseBase]);
   const extraSet = useMemo(() => new Set(extra), [extra]);
@@ -350,9 +357,31 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     setNote(words);
   };
   const switches: TypeSwitches = { types, off: offSet, set: setTypes };
-  const { nodes, edges } = part;
-  const shown = useMemo(() => new Set(nodes.map((n) => n.key)), [nodes]);
   const byKey = useMemo(() => new Map(d.nodes.map((n) => [n.key, n])), [d]);
+  // The open route's dots and lines in this drawing, per step (routeDrawing.ts).
+  const shownRoute = route && !route.busy ? route.res?.routes[route.pick] ?? null : null;
+  const onRoute = useMemo(() => (shownRoute && route?.res
+    ? routeInDrawing(d, shownRoute, route.res.kinds ?? {}, route.res.names ?? {}) : null), [d, shownRoute, route?.res]);
+  const routeKeys = useMemo(() => new Set(onRoute ? onRoute.steps.flatMap((s) => [...s.dots, ...s.lines]) : []), [onRoute]);
+  // While a route is open its dots and lines show even if hidden or their link type is switched off (i2's hidden items).
+  const viewPart = useMemo<Part>(() => {
+    if (!onRoute) return part;
+    const have = new Set([...part.nodes.map((n) => n.key), ...part.edges.map((e) => e.key)]);
+    const more = d.nodes.filter((n) => routeKeys.has(n.key) && !have.has(n.key));
+    const moreE = d.edges.filter((e) => routeKeys.has(e.key) && !have.has(e.key));
+    return more.length || moreE.length ? { nodes: [...part.nodes, ...more], edges: [...part.edges, ...moreE] } : part;
+  }, [part, onRoute, routeKeys, d]);
+  const routeUses = useMemo(() => {
+    if (!onRoute) return [];
+    const kinds = new Set<string>();
+    for (const e of d.edges) if (routeKeys.has(e.key) && offSet.has(e.label)) kinds.add(`${e.label} lines`);
+    if (onRoute.steps.some((s) => s.dots.some((k) => hiddenSet.has(k)))) kinds.add("dots you hid");
+    return [...kinds];
+  }, [onRoute, routeKeys, d, offSet, hiddenSet]);
+  const { nodes, edges } = viewPart;
+  const shown = useMemo(() => new Set(nodes.map((n) => n.key)), [nodes]);
+  const dim = useMemo(() => (onRoute ? new Set([...nodes.map((n) => n.key), ...edges.map((e) => e.key)].filter((k) => !routeKeys.has(k))) : undefined), [onRoute, nodes, edges, routeKeys]);
+  const stepOf = useMemo(() => (onRoute ? new Map(onRoute.steps.flatMap((s, i) => s.lines.map((k) => [k, i + 1] as [string, number]))) : undefined), [onRoute]);
 
   /** The neighbours a double-click would add: linked in the whole answer, not on screen; never through a hub. */
   const expandable = (k: string) => localNeighbours(d, k, shown).length;
@@ -494,6 +523,14 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const onKey = (ev: KeyboardEvent<HTMLDivElement>) => {
     const mod = ev.metaKey || ev.ctrlKey, key = ev.key.toLowerCase();
     const inDrawing = (ev.target as HTMLElement).classList.contains("rel-drawing");
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((ev.target as HTMLElement).tagName);
+    // A route (4zy): [ and ] step back and on while the drawing or the panel has focus; Esc closes it.
+    if (route && onRoute && !typing && !mod && (ev.key === "[" || ev.key === "]")) {
+      stepTo(route.cur + (ev.key === "]" ? 1 : -1));
+      ev.preventDefault();
+      return;
+    }
+    if (route && !typing && ev.key === "Escape") { closeRoute(); return; }
     // Bloom's scene shortcuts while the drawing has focus (research 86 §8): hide, hide others, invert, inspect.
     if (mod && inDrawing && key === "h") {
       const keep = new Set([...selNodes(sel), ...nodes.filter((n) => n.seed).map((n) => n.key)]);
@@ -519,11 +556,87 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const outside = useMemo(() => (atMonth ? outsideAt(nodes, edges, atMonth) : null), [atMonth, nodes, edges]);
   const outSet = useMemo(() => new Set(outside ? [...outside.nodes, ...outside.edges] : []), [outside]);
 
-  /* ---------- Shortest path (research 86 §7; research 73 §8) between the two selected dots ---------- */
+  /* ---------- Routes (4zy): how a dot is linked to the case firm, asked of Relate on the case copy ---------- */
+  const caseNode = d.nodes.find((n) => n.seed);
+  const caseName = caseNode ? nodeName(caseNode) : d.ref;
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Light one step: the yellow ring on its dots and lines; the panel marks it current. */
+  const lightStep = (i: number, r = onRoute) => {
+    const st = r?.steps[i];
+    if (st) setSel(st.dots.length + st.lines.length ? { t: "many", nodes: st.dots, edges: st.lines } : null);
+  };
+  const askRoute = async (fromKey: string, toKey?: string) => {
+    if (!caseRef) return;
+    let a = fromKey, b = toKey;
+    if (b && byKey.get(a)?.seed) [a, b] = [b, a];          // the case firm is always the far end
+    if (b && byKey.get(b)?.seed) b = undefined;
+    const fa = byKey.get(a), fb = b ? byKey.get(b) : caseNode;
+    const ask: RouteAsk = { from: graphId(a), to: b ? graphId(b) : undefined, fromName: fa ? nodeName(fa) : graphId(a),
+      toName: fb ? nodeName(fb) : caseName, two: !!b };
+    setTimeOpen(false); setAt(-1);                          // a route closes the time strip: the two fades never mix
+    setRoute({ ask, res: null, busy: true, timeout: false, pick: 0, cur: 0, away: false, added: 0, undoAt: -1 });
+    const x = await caseRoutes(caseRef, ask.from, ask.to);
+    if (!x.ok && !x.timeout && toKey) {                     // the API did not answer: the drawn dots' own search
+      setRoute(null);
+      findPathLocal(fromKey, toKey);
+      return;
+    }
+    const res = x.ok ? x.data : null;
+    setRoute({ ask, res, busy: false, timeout: !x.ok && !!x.timeout, pick: 0, cur: 0, away: false, added: 0, undoAt: -1 });
+    if (res?.routes.length) showRoute(res, 0);
+    else setNote(x.ok ? "No route shown." : "Relate did not answer in time.");
+  };
+  /** Put a route on the drawing: add the dots it needs (undoable), light step 1, fit the camera to it. */
+  const showRoute = (res: CaseRoutes, pick: number) => {
+    const r = res.routes[pick];
+    const m = routeInDrawing(d, r, res.kinds ?? {}, res.names ?? {});
+    const want = [...new Set(m.steps.flatMap((s) => s.dots))];
+    const fresh = want.filter((k) => !shown.has(k) && !extra.includes(k));
+    if (m.nodes.length || m.edges.length || fresh.length) {
+      setAdded((p) => ({ nodes: [...p.nodes, ...m.nodes], edges: [...p.edges, ...m.edges] }));
+      setExtra((y) => [...y, ...fresh]);
+      setUndo((u) => [...u, { kind: "expand", keys: fresh, nodes: m.nodes.map((n) => n.key), edges: m.edges.map((e) => e.key) }]);
+    }
+    setRoute((cur) => cur && { ...cur, res, pick, cur: 0, away: false, added: fresh.length, undoAt: fresh.length ? undo.length : -1 });
+    const st = m.steps[0];
+    setSel(st ? { t: "many", nodes: st.dots, edges: st.lines } : null);
+    setNote(`${r.name}: ${r.steps.length === 1 ? "1 step" : `${r.steps.length} steps`}. Step 1: ${r.steps[0]?.text ?? ""}`);
+    setTimeout(() => engine.current?.fit(!reduced, want), 60);
+  };
+  const stepTo = (i: number) => {
+    if (!route || !onRoute || i < 0 || i >= onRoute.steps.length) return;
+    setRoute({ ...route, cur: i, away: false });
+    lightStep(i);
+  };
+  const closeRoute = () => { setRoute(null); setSel(null); setNote("Route closed."); };
+  const undoRoute = () => { undoLast(); if (route) setRoute({ ...route, added: 0, undoAt: -1 }); };
+  /** A click on the drawing while a route is open: a route dot or line makes its step current; anything else shows its
+   * own inspector, with "Back to the route" first. */
+  const onPick = (s2: Sel) => {
+    if (!route || !onRoute) { setSel(s2); return; }
+    const k = s2?.t === "node" || s2?.t === "edge" ? s2.key : null;
+    const i = k ? onRoute.steps.findIndex((st) => st.dots.includes(k) || st.lines.includes(k)) : -1;
+    if (i >= 0 && s2?.t === "edge") { setRoute({ ...route, cur: i, away: false }); lightStep(i); return; }
+    if (i >= 0 && s2?.t === "node" && !(byKey.get(k!)?.seed)) {
+      const j = onRoute.steps.findIndex((st) => st.dots.includes(k!) && st.dots.indexOf(k!) > 0);
+      const at = j >= 0 ? j : i;
+      setRoute({ ...route, cur: at, away: false }); lightStep(at); return;
+    }
+    setSel(s2);
+    setRoute({ ...route, away: !!s2 });
+    if (!s2) setRoute(null);
+  };
+
+  /* ---------- "How are these two linked?" between the two selected dots: a route from Relate on a case page; on
+     the graph and group pages (no case copy), the drawn dots' own shortest path (research 86 §7) ---------- */
   const two = selNodes(sel).length === 2 ? selNodes(sel) : null;
   const findPath = () => {
     if (!two) return;
-    const [a, b] = two;
+    if (caseRef) { void askRoute(two[0], two[1]); return; }
+    findPathLocal(two[0], two[1]);
+  };
+  const findPathLocal = (a0: string, b0: string) => {
+    const [a, b] = [a0, b0];
     const words = (k: string) => { const n = byKey.get(k); return n ? (n.seed ? `${n.ref ?? d.ref} (this case)` : nodeName(n)) : "?"; };
     const p = shortestPath(nodes.filter((n) => !outSet.has(n.key)), edges, a, b, outSet);
     if (!p) { setNote(`No path within ${PATH_MAX} steps between ${words(a)} and ${words(b)} among the dots drawn${outside ? " in this time window" : ""}. A path never runs through a hub.`); return; }
@@ -531,7 +644,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     const walk = p.nodes.map((k, i) => (i ? ` – ${byE.get(p.edges[i - 1])?.label ?? "linked"} – ${words(k)}` : words(k))).join("");
     setSel({ t: "many", nodes: p.nodes, edges: p.edges });
     setBehind({ text: queryForPath(p.nodes.map(graphId)), what: "the shortest path" });
-    setNote(`Shortest path, ${p.edges.length === 1 ? "1 step" : `${p.edges.length} steps`}: ${walk}.${p.possible ? ` It uses ${p.possible === 1 ? "a possible link" : `${p.possible} possible links`}: a question to ask, not a finding.` : ""}`);
+    setNote(`Among the dots drawn, the shortest path is ${p.edges.length === 1 ? "1 step" : `${p.edges.length} steps`}: ${walk}.${p.possible ? ` It uses ${p.possible === 1 ? "a possible link" : `${p.possible} possible links`}: a question to ask, not a finding.` : ""}`);
   };
 
   const next = d.steps.find((s) => s.step === upTo + 1);
@@ -553,18 +666,27 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
   const drawing = showDrawing && (
     <div className="rel-graph">
       <div className="rel-scene">
-        <RelDrawing d={d} part={part} sel={sel} onSelect={setSel} onExpand={expand} label={label} narrow={phone} styles={styles} mode={mode} grewFrom={grewFrom} out={outSet} handle={engine} place={place} />
+        <RelDrawing d={d} part={viewPart} sel={sel} onSelect={onPick} onExpand={expand} label={label} narrow={phone} styles={styles} mode={mode} grewFrom={grewFrom} out={outSet} dim={dim} stepOf={stepOf} handle={engine} place={place} />
         {!withCypher && <GraphSearch mode={d.mode} onPick={pick} />}
       </div>
       {phone && strip}
       <aside className="rel-inspector stack-sm" aria-label="Inspector" tabIndex={-1}>
-        {sel ? (
-          <SelDetail d={d} sel={sel} onSelect={setSel} me={d.ref} styles={styles} actions={{ expand, hide, canExpand: expandable, expandBy: expandWith, drawDealings }} />
+        {route && !route.away ? (
+          <RouteJourney ask={route.ask} res={route.res} busy={route.busy} timeout={route.timeout}
+            pick={route.pick} onPick={(i) => route.res && showRoute(route.res, i)} cur={route.cur} onStep={stepTo}
+            onClose={closeRoute} onRetry={() => void askRoute(keyOfId(d, route.ask.from) ?? route.ask.from, route.ask.to ? keyOfId(d, route.ask.to) ?? undefined : undefined)}
+            added={route.added} onUndo={undoRoute} uses={routeUses} />
+        ) : sel ? (
+          <>
+            {route && <p className="small"><button type="button" className="btn" onClick={() => { setRoute({ ...route, away: false }); lightStep(route.cur); }}>Back to the route</button></p>}
+            <SelDetail d={d} sel={sel} onSelect={onPick} me={d.ref} styles={styles} actions={{ expand, hide, canExpand: expandable, expandBy: expandWith, drawDealings,
+              ...(caseRef ? { route: { to: caseName, ask: (k: string) => void askRoute(k), busy: !!route?.busy } } : {}) }} />
+          </>
         ) : (
           <>
             <Overview part={part} styles={styles} editing={editing} onEdit={setEditing} onSelect={setSel} sw={switches} />
             {editing && <StyleEditor k={editing} styles={styles} onChange={changeStyles} onClose={() => setEditing(null)} part={part} />}
-            <p className="note-line">Pick a dot or a line to see why it is here. Double-click a dot to expand it; drag to pin it; Shift-click or Shift-drag to pick several. Pick two dots for the shortest path between them.</p>
+            <p className="note-line">Pick a dot or a line to see why it is here. Double-click a dot to expand it; drag to pin it; Shift-click or Shift-drag to pick several. Pick two dots to ask how they are linked.</p>
           </>
         )}
         <GraphPanel target={target} part={part} styles={styles} expandBy={expandWith} />
@@ -572,7 +694,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
     </div>
   );
   // One table: shown, or kept as a visually hidden copy for screen readers when closed, so its rows are never read twice.
-  const table = <RelTable d={d} part={part} sel={sel} onSelect={setSel} interactive={showTable} proof={qbase ? undefined : proof} />;
+  const table = <RelTable d={d} part={part} sel={sel} onSelect={onPick} interactive={showTable} proof={qbase ? undefined : proof} />;
   const offNote = showTable && off.length > 0 && (
     <p className="note-line">{off.length === 1 ? `The ${off[0]} lines are` : `Lines of ${off.length} link types are`} switched off in the side panel and left out of the table.</p>
   );
@@ -596,7 +718,7 @@ export function DrawingBlock({ d: caseBase, cypher = false, startWith = "search"
             Show {hidden.length === 1 ? "1 hidden dot" : `${hidden.length} hidden dots`}
           </button>
         )}
-        {two && <button type="button" className="btn" onClick={findPath}>Shortest path</button>}
+        {two && <button type="button" className="btn" onClick={findPath} disabled={!!route?.busy}>{route?.busy ? "Asking Relate…" : "How are these two linked?"}</button>}
         {hasMore && (
           <button type="button" className="btn" aria-expanded={moreOpen} aria-controls={`${loneId}-more`} onClick={() => setMoreOpen((o) => !o)}>
             {moreOpen ? "Fewer tools" : "More tools"}

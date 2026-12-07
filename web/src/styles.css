@@ -815,3 +815,42 @@ details .blind-notes { margin-top: 6px; }
 .second-look-review:focus { outline: none; }
 .second-look-review:focus-visible { outline: 2px solid var(--line-strong); outline-offset: 2px; }
 .second-look-review ul { margin: 4px 0 0 18px; padding: 0; display: grid; gap: 2px; }
+
+/* ---------- Routes (4zy; path-journey-ux.md): the route panel in the drawing's side column ---------- */
+.route-panel { display: grid; gap: 10px; min-width: 0; }
+.route-panel > *, .route-step > * { min-width: 0; }
+.route-title { font: 600 17px/1.3 var(--slab); color: var(--ink); margin: 0; }
+.route-switch { display: flex; flex-wrap: wrap; max-width: 100%; }
+.route-switch button { min-height: 36px; text-align: left; white-space: normal; line-height: 1.25; padding: 6px 10px; flex: 1 1 auto; }
+.route-stepper { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.route-stepper .small { margin-right: auto; color: var(--muted); }
+.route-stepper .btn { min-height: 36px; }
+.route-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.route-step { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 8px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+.route-step.current { background: var(--signal-wash); border-color: var(--signal-line); }
+.route-num { font: 600 13px/22px var(--sans); color: var(--signal); text-align: center; }
+.route-text { all: unset; cursor: pointer; font: 400 14px/1.45 var(--sans); color: var(--ink); overflow-wrap: anywhere; }
+.route-text:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+.route-sources { font-size: 12.5px; line-height: 1.5; color: var(--ink-2); display: grid; gap: 2px; }
+.route-src { font-size: 12.5px; }
+.route-src:disabled { color: var(--muted); text-decoration: none; cursor: default; }
+.route-ids { margin: 2px 0 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.route-pays summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
+.route-pays ul { margin: 4px 0; display: grid; gap: 2px; }
+.route-pays li { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; font-variant-numeric: tabular-nums; }
+.route-pays li > span:nth-child(2) { grid-column: 1 / -1; grid-row: 2; color: var(--muted); }
+.route-pay-amt { text-align: right; }
+.route-why { border-top: 1px solid var(--line); padding-top: 10px; }
+.route-why h4 { margin: 0; font: 600 13px/1.3 var(--sans); color: var(--ink); }
+.route-lawful { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.route-skel { height: 44px; border-radius: 6px; background: var(--surface-3); }
+.rel-route-ask .btn { white-space: normal; text-align: left; min-height: 36px; }
+.rel-route-ask .btn[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
+@media (max-width: 640px) {
+  .route-switch { display: grid; }
+  .route-switch button { border-right: 0; border-bottom: 1px solid var(--line); }
+  .route-stepper .btn { min-height: 44px; }
+}
+.route-panel { overflow-wrap: anywhere; }
+.route-why > * { min-width: 0; }
+.route-why .badge { white-space: normal; display: inline; line-height: 1.6; }

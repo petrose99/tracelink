@@ -40,6 +40,9 @@ const FIT_MAX = 1.5;
 const CALLOUT_MAX = 3;
 /** How faint an item outside the time window is drawn (fainter than hover's fade, so the two read apart). */
 const OUT_ALPHA = 0.08;
+/** How faint the rest of the drawing is while a route is open (4zy, owner 4 Dec; Bloom greys the rest the same way).
+ * Still clickable. A route closes the time strip, so this and OUT_ALPHA are never on at once. */
+const DIM_ALPHA = 0.25;
 const FIT_TOP = 56;              // px kept clear at the top of the frame for the floating search bar
 /** Touch (step 14): a double-tap is a second finger down up to DOUBLE_TAP_MS after the first lift, within
  * DOUBLE_TAP_MOVE px of it; a tap moves less than TAP_MOVE px; a tap takes the nearest dot within TAP_SLOP px. */
@@ -78,6 +81,7 @@ export class NeoGraphView {
   private focusKey: string | null = null;
   /** Outside the time slider's window: drawn faint and not clickable (Neo4j's filtered items). */
   private out = new Set<string>();
+  private dim = new Set<string>();
   private hover: { t: "node" | "edge"; key: string } | null = null;
   private drag: { key: string; x0: number; y0: number; moving: boolean } | null = null;
   private boxSel: { a: Pt; b: Pt; additive: boolean } | null = null;
@@ -211,6 +215,8 @@ export class NeoGraphView {
   getPinned() { return [...this.pinned]; }
   /** Node and line keys outside the time window (step 11): faint, and the pointer passes through them. */
   setOut(keys: string[]) { this.out = new Set(keys); this.request(); }
+  /** Dots and lines drawn at 25% while a route is open (everything not on the route). */
+  setDim(keys: string[]) { this.dim = new Set(keys); this.request(); }
   /** Every dot's place in layout units, for a saved view. */
   positions(): Record<string, [number, number]> {
     const out: Record<string, [number, number]> = {};
@@ -652,7 +658,7 @@ export class NeoGraphView {
     const near = hn ? new Set([hn, ...(this.neighbours.get(hn) ?? [])]) : null;
     const he = this.hover?.t === "edge" ? this.links.find((l) => l.key === this.hover!.key) : null;
     const nearE = he ? new Set([he.from, he.to]) : null;
-    const faded = (k: string) => (this.out.has(k) ? OUT_ALPHA : 1);
+    const faded = (k: string) => (this.out.has(k) ? OUT_ALPHA : this.dim.has(k) ? DIM_ALPHA : 1);
     const nodeAlpha = (k: string) => Math.min(faded(k), near ? (near.has(k) ? 1 : FADED_ALPHA) : nearE ? (nearE.has(k) ? 1 : FADED_ALPHA) : 1);
 
     const light = PERF.motion && this.camMoving;            // camera moving: no captions, no heads

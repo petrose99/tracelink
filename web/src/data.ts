@@ -1158,3 +1158,46 @@ export async function caseExplanations(ref: string, run = false, ticket?: string
   if (res.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
 }
+
+/* ---------- Routes (4zy): how a record is linked to the case firm, asked of Relate on the case copy ---------- */
+export interface RouteSource { label: string; who: string; ids: string[]; prefix: string }
+export interface RoutePayment { id: string; date: string | null; amount: number; from: string | null; to: string | null; fromName: string; toName: string; note: string | null }
+export interface RouteStep {
+  n: number; kind: string; possible: boolean; text: string; stops: string[]; nodes: string[]; records: string[];
+  sources: RouteSource[]; links: { type: string; from: string; to: string }[];
+  payments?: RoutePayment[]; totals?: { from: string; fromName: string; to: string; toName: string; amount: number }[];
+}
+export interface RouteFinding { check: string; name: string; why: string; ask: string | null; lawful: string[] }
+export interface Route {
+  name: string; steps: RouteStep[]; stops: string[]; links: number; possible: boolean; outside: boolean;
+  nodes: string[]; records: string[]; closing: { findings: RouteFinding[]; lines: string[] };
+}
+export interface CaseRoutes {
+  from: string; to: string; case: string; state: "found" | "none" | "hubs" | "hub" | "timeout";
+  routes: Route[]; hubs: { id: string; name: string; why: string; routes: number }[];
+  hub?: { id: string; name: string; why: string }; names?: Record<string, string>; kinds?: Record<string, string>;
+  cypher?: string; maxLinks?: number; ms?: number; store?: string; error?: string;
+}
+export type RoutesResult = { ok: true; data: CaseRoutes } | { ok: false; message: string; timeout?: boolean };
+const ROUTE_WAIT_MS = 5000;
+
+/** `GET /api/case/<ref>/routes?from=&to=`; on the static site the browser's worker answers from its case copy. */
+export async function caseRoutes(ref: string, from: string, to?: string): Promise<RoutesResult> {
+  if (!FIRM_REF.test(ref)) return { ok: false, message: "Routes are asked on one firm's case (NV-T-nnn)." };
+  if (isStaticSite) {
+    const r = await relateCall("routes", [ref, from, to ?? ""]);
+    return r.status === 200 ? { ok: true, data: r.body as unknown as CaseRoutes } : { ok: false, message: String(r.body.error ?? r.status) };
+  }
+  const q = new URLSearchParams({ from, ...(to ? { to } : {}) });
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ROUTE_WAIT_MS + 1500);
+  try {
+    const res = await fetch(`api/case/${encodeURIComponent(ref)}/routes?${q}`, { cache: "no-store", signal: ctl.signal });
+    const b = (await res.json().catch(() => null)) as CaseRoutes | null;
+    if (res.status === 504 || b?.state === "timeout") return { ok: false, timeout: true, message: "timeout" };
+    if (res.ok && b) return { ok: true, data: b };
+    return { ok: false, message: b?.error ?? `The server refused it (${res.status}).` };
+  } catch {
+    return ctl.signal.aborted ? { ok: false, timeout: true, message: "timeout" } : { ok: false, message: "The server did not answer. Is python server.py running?" };
+  } finally { clearTimeout(t); }
+}

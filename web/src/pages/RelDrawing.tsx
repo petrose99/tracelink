@@ -88,11 +88,15 @@ const SR_WINDOW = 300, SR_ROWS = 500;
 /** Dots' places to put back (a saved view): applied once per `n`, after the data it belongs to is drawn. */
 export interface Placement { n: number; positions: Record<string, [number, number]>; pinned: string[] }
 
-export function RelDrawing({ d, part, sel, onSelect, onExpand, label, narrow, styles, mode, grewFrom, out, handle, place }: {
+export function RelDrawing({ d, part, sel, onSelect, onExpand, label, narrow, styles, mode, grewFrom, out, dim, stepOf, handle, place }: {
   d: Drawing; part: Part; sel: Sel; onSelect: (s: Sel) => void; onExpand: (key: string) => void; label: string;
   narrow: boolean; styles: StyleRules; mode: LayoutMode; grewFrom: string | null;
   /** Dots and lines outside the time window: faint and not clickable. */
   out?: ReadonlySet<string>;
+  /** While a route is open (4zy): everything not on it, drawn at 25% and still clickable. */
+  dim?: ReadonlySet<string>;
+  /** While a route is open: the route's lines and their step number, put before the caption ("1 · Director"). */
+  stepOf?: ReadonlyMap<string, number>;
   /** The view engine, for the panel around it (saved views read positions and pins). */
   handle?: MutableRefObject<NeoGraphView | null>;
   place?: Placement | null;
@@ -148,11 +152,13 @@ export function RelDrawing({ d, part, sel, onSelect, onExpand, label, narrow, st
         return { key: n.key, caption: captionFor(n, st.caption), r: radiusOf(st, n.count, maxCount), swatch: swatchOf(styles, k), title: nodeText(n),
           icon: iconOf(k), kind: kindOfNode(n).replace(/\s*\(.*\)$/, "").toLowerCase(), isCase: n.seed };
       }),
-      edges.map((e) => ({ key: e.key, from: e.from, to: e.to, caption: lineCaption(e), arrow: hasDirection(e) })),
+      edges.map((e) => ({ key: e.key, from: e.from, to: e.to, caption: stepOf?.has(e.key) ? `${stepOf.get(e.key)} · ${lineCaption(e)}` : lineCaption(e), arrow: hasDirection(e) })),
       grewFrom,
     );
     if (place && placed.current !== place.n) { placed.current = place.n; v.place(place.positions, place.pinned); }
-  }, [d, nodes, edges, styles, maxCount, grewFrom, narrow, place]);
+  }, [d, nodes, edges, styles, maxCount, grewFrom, narrow, place, stepOf]);
+  const dimKeys = useMemo(() => [...(dim ?? [])], [dim]);
+  useEffect(() => { view.current?.setDim(dimKeys); }, [dimKeys, narrow]);
   const outKeys = useMemo(() => [...(out ?? [])], [out]);
   useEffect(() => { view.current?.setOut(outKeys); }, [outKeys, narrow]);
   useEffect(() => { view.current?.setSelection(selNodes(sel), selEdges(sel)); }, [sel, narrow]);
@@ -635,7 +641,9 @@ function Props({ rows }: { rows: [string, ReactNode][] }) {
 export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
   d: Drawing; sel: Sel; onSelect: (s: Sel) => void; me: string; styles: StyleRules;
   actions: { expand: (k: string) => void; hide: (keys: string[]) => void; canExpand: (k: string) => number; expandBy?: (k: string, f: ExpandFilter, what: string) => void;
-    drawDealings?: (k: string, a: Dealings) => void };
+    drawDealings?: (k: string, a: Dealings) => void;
+    /** Door 1 (4zy): "How is this linked to <case firm>?" on any dot but the case's own; absent where there is no case. */
+    route?: { to: string; ask: (k: string) => void; busy: boolean } };
 }) {
   const byKey = new Map(d.nodes.map((n) => [n.key, n]));
   if (!sel) return null;
@@ -676,6 +684,9 @@ export function SelDetail({ d, sel, onSelect, me, styles, actions }: {
           ...(n.group.length ? [["Group case", n.group.join(", ")] as [string, ReactNode]] : []),
           ["Lines", String(lines.length)],
         ]} />
+        {actions.route && !n.seed && (n.hub
+          ? <p className="small rel-route-ask"><button type="button" className="btn" aria-disabled="true" aria-describedby="rd-hubwhy">How is this linked to {actions.route.to}?</button> <span id="rd-hubwhy" className="muted">{nodeName(n)} is shared by {n.count ?? "many"} firms, so routes are not traced from it.</span></p>
+          : <p className="small rel-route-ask"><button type="button" className="btn" disabled={actions.route.busy} onClick={() => actions.route!.ask(n.key)}>{actions.route.busy ? "Asking Relate…" : `How is this linked to ${actions.route.to}?`}</button></p>)}
         <p className="small">{nodeAbout(n, hub)}</p>
         {dealsWith(n) && <DealingsPanel n={n} me={me} drawn={(id) => d.nodes.some((m) => graphId(m.key) === id)}
           onDraw={actions.drawDealings ? (a) => actions.drawDealings!(n.key, a) : undefined} />}

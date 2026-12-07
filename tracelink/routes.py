@@ -28,7 +28,7 @@ QUERY = (pathlib.Path(__file__).resolve().parent / "routes.cypher").read_text()
 HUBS = """UNWIND $ids AS i MATCH (h {id: i})
 OPTIONAL MATCH (h)-[:HOLDS|LOCATED_AT|LIVES_AT]-(t:Taxpayer)
 RETURN h.id AS id, labels(h) AS kinds, h.label AS name, h.knownShared AS shared, count(DISTINCT t) AS firms"""
-NAMES = "UNWIND $ids AS i MATCH (t {id: i}) RETURN t.id AS id, t.label AS name"
+NAMES = "UNWIND $ids AS i MATCH (t {id: i}) RETURN t.id AS id, t.label AS name, labels(t) AS kinds"
 MAX_ROUTES = 3
 MAX_LINKS = 4
 PARTIES = ("Taxpayer", "Person", "ForeignParty", "ClearingAgent")
@@ -434,7 +434,9 @@ def routes(db, a, b, case, hits, check_names=None):
         elif len(shown) < MAX_ROUTES:
             shown.append(r)
     ids = sorted({n for r in shown for s in r["steps"] for n in s["nodes"]} | {a, b, case})
-    names = {x["id"]: x["name"] or x["id"] for x in db.execute(NAMES, {"ids": ids})}
+    found = list(db.execute(NAMES, {"ids": ids}))
+    names = {x["id"]: x["name"] or x["id"] for x in found}
+    out["kinds"] = {x["id"]: kind(x) for x in found}
     for r in shown:
         r["name"] = route_name(r, names) + (" (possible link)" if r["possible"] else "")
         r["outside"] = any(src["prefix"] not in FILED_BY_FIRM and src["prefix"] != "record-linkage"

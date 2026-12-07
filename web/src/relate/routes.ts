@@ -275,12 +275,12 @@ function routeName(r: Route, names: Record<string, string>): string {
 type Hub = { id: string; kinds: string[]; name: string | null; shared: string | null; firms: number };
 function hubWhy(h: Hub): string {
   if (h.kinds.includes("ClearingAgent")) return `${name(h)}, a clearing agent that lodges customs entries for many firms. Sharing a clearing agent says little on its own`;
-  if (h.shared) return `${name(h)}, a known shared address (${String(h.shared).replaceAll("_", " ")}). Sharing it says little on its own`;
+  if (h.shared) return `${name(h)}, a known shared address (${String(h.shared).split("_").join(" ")}). Sharing it says little on its own`;
   const what = h.kinds.includes("BankAccount") ? "bank account" : "address";
   return `${name(h)}, a ${what} shared by ${h.firms} firms. Sharing it says little on its own`;
 }
 const isHub = (c: RouteConf, h: Hub) => h.kinds.includes("ClearingAgent") || !!h.shared || (h.firms || 0) >= c.hubAt;
-const fmt = (t: string, who: string) => t.replaceAll("{others}", who);
+const fmt = (t: string, who: string) => t.split("{others}").join(who);
 
 function closing(c: RouteConf, r: Route, kase: string, names: Record<string, string>, others: Route[]) {
   const used = new Set(r.steps.flatMap((s) => s.records));
@@ -326,7 +326,9 @@ export function routes(exec: Exec, c: RouteConf, a: string, b: string, kase: str
     if (via.length) counted.set(via[0], (counted.get(via[0]) ?? 0) + 1);
     else if (shown.length < c.maxRoutes) shown.push(r);
   }
-  const names = namesOf(sortedSet([...shown.flatMap((r) => r.steps.flatMap((s) => s.nodes)), a, b, kase]));
+  const found = rows(exec, c.names, { ids: sortedSet([...shown.flatMap((r) => r.steps.flatMap((s) => s.nodes)), a, b, kase]) });
+  const names = Object.fromEntries(found.map((x) => [x.id as string, (x.name as string) || (x.id as string)]));
+  out.kinds = Object.fromEntries(found.map((x) => [x.id as string, kind({ kinds: (x.kinds as string[]) ?? [] } as N)]));
   for (const r of shown) {
     r.name = routeName(r, names) + (r.possible ? " (possible link)" : "");
     r.outside = r.steps.some((s) => s.sources.some((x) => !c.filedByFirm.includes(x.prefix) && x.prefix !== "record-linkage"));
