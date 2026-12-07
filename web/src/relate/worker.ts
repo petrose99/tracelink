@@ -6,7 +6,7 @@
  *
  * Messages in:  {id, op: "health"|"schema"|"search"|"node"|"expand"|"dealings"|"sources"|"cypher"|
  *                     "copy"|"copyOpen"|"copySeal"|"copyClose"|"guesses"|"propose"|"decide"|"refresh"|"match"|
- *                     "explanations"|"explain"|"writing", args, base}
+ *                     "explanations"|"explain"|"writing"|"routes", args, base}
  * The review ledger (the officer's decisions) is kept by the page in local storage; it passes the rejections in,
  * and they are carried into the case copy as NOT_SAME / NOT_LINKED links before the agent proposes.
  *
@@ -22,6 +22,7 @@ import * as GS from "./guesses";
 import * as RV from "./review";
 import * as EX from "./explain";
 import * as WR from "./writing";
+import * as RT from "./routes";
 import { checkClose, type CloseBody } from "../closing";
 import { sealPart, type LetterState } from "../letterStage";
 
@@ -30,7 +31,7 @@ interface Ready {
   exec: X.Exec; explorer: X.Explorer; box: X.CypherBox; health: Record<string, unknown>;
   dump: X.Dump; hits: X.Hit[]; files: X.CheckFile[]; copyQ: CC.CopyQueries | null; copies: Map<string, Copy>;
   guessConf: GS.GuessConf | null; explainConf: EX.ExplainConf | null; explained: Map<string, Record<string, unknown>>;
-  writing: WR.WritingConf | null;
+  writing: WR.WritingConf | null; routeConf: RT.RouteConf | null;
 }
 let ready: Promise<Ready> | null = null;
 
@@ -39,7 +40,7 @@ async function boot(base: string): Promise<Ready> {
   const [, dump, checks] = await Promise.all([
     init({ module_or_path: wasmUrl }),
     fetch(new URL("graph.json", base)).then((r) => { if (!r.ok) throw new Error(`graph.json: ${r.status}`); return r.json() as Promise<X.Dump>; }),
-    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf; explain?: EX.ExplainConf; writing?: WR.WritingConf }>; }),
+    fetch(new URL("checks.json", base)).then((r) => { if (!r.ok) throw new Error(`checks.json: ${r.status}`); return r.json() as Promise<{ dataAsAt: string | null; files: X.CheckFile[]; hits: X.Hit[]; copy?: CC.CopyQueries; guess?: GS.GuessConf; explain?: EX.ExplainConf; writing?: WR.WritingConf; routes?: RT.RouteConf }>; }),
   ]);
   let db = new RelateDb();
   const exec: X.Exec = (cy, p) => JSON.parse(db.execute(cy, p ? JSON.stringify(p) : null)) as X.Envelope;
@@ -62,7 +63,8 @@ async function boot(base: string): Promise<Ready> {
   };
   return { exec, explorer, box: new X.CypherBox(exec, restore), health, dump, hits: checks.hits, files: checks.files,
            copyQ: checks.copy ?? null, copies: new Map(), guessConf: checks.guess ?? null,
-           explainConf: checks.explain ?? null, explained: new Map(), writing: checks.writing ?? null };
+           explainConf: checks.explain ?? null, explained: new Map(), writing: checks.writing ?? null,
+           routeConf: checks.routes ?? null };
 }
 
 const FIRM = /^NV-T-\d{1,6}$/;
@@ -278,6 +280,17 @@ async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
     if (op === "copyOpen") return copyOpen(r, ref);
     if (op === "copyClose") return copyClose(r, ref, (a[1] ?? {}) as CloseBody);
     return copySeal(r, ref);
+  }
+  if (op === "routes") {      // 4zy: how a record is linked to the case firm, asked of Relate on the case copy
+    const ref = String(a[0] ?? ""), from = String(a[1] ?? ""), to = String(a[2] || ref);
+    if (!FIRM.test(ref)) return [400, { error: "case references here are firms, NV-T-nnn" }];
+    if (!r.explorer.node(ref)) return [404, { error: "no such case" }];
+    if (!/^[A-Za-z0-9:._-]{1,120}$/.test(from) || !/^[A-Za-z0-9:._-]{1,120}$/.test(to)) return [400, { error: "from (and to, if given) must be record ids" }];
+    if (!r.routeConf) return [503, { error: "this build of the site has no routes" }];
+    if (!r.copies.has(ref)) { const [st, body] = copyOpen(r, ref); if (st !== 200) return [st, body]; }
+    const t0 = performance.now();
+    const out = RT.routes(copyExec(r.copies.get(ref)!), r.routeConf, from, to, ref);
+    return [200, { ...out, ms: Math.round(performance.now() - t0), store: "case copy" }];
   }
   if (op === "writing") {     // 4zs: the brief's wording, checked on a throwaway Relate graph of its own
     if (!r.writing) return [503, { error: "this site was built without the writing rules" }];

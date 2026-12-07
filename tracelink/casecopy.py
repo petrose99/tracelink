@@ -676,10 +676,11 @@ class Desk:
             pool.submit(lambda: L.write(cc.open(), new)).result()
             return new
 
-    def run(self, ref, fn):
-        """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd)."""
+    def run(self, ref, fn, timeout=None):
+        """fn(connection) on the case copy's own thread (for the agent's tools, step 4zd). With a timeout in seconds,
+        concurrent.futures.TimeoutError when the copy does not answer in time (the work still runs to its end)."""
         pool, cc, _ = self._desk(ref)
-        return pool.submit(lambda: fn(cc.open())).result()
+        return pool.submit(lambda: fn(cc.open())).result(timeout=timeout)
 
     def close(self):
         with self.lock:

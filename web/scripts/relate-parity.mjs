@@ -14,6 +14,7 @@ const GS = await import(path.join(here, "..", "src", "relate", "guesses.ts"));
 const RV = await import(path.join(here, "..", "src", "relate", "review.ts"));
 const EX = await import(path.join(here, "..", "src", "relate", "explain.ts"));
 const WR = await import(path.join(here, "..", "src", "relate", "writing.ts"));
+const RT = await import(path.join(here, "..", "src", "relate", "routes.ts"));
 initSync({ module: fs.readFileSync(path.join(pkg, "relate_bg.wasm")) });
 
 const [graphFile, checksFile, reqFile] = process.argv.slice(2);
@@ -36,6 +37,16 @@ for (const { op, args } of JSON.parse(fs.readFileSync(reqFile, "utf8"))) {
         const [status, body] = WR.check((cy, p) => JSON.parse(wdb.execute(cy, p ? JSON.stringify(p) : null)), checks.writing, args[0]);
         out.push({ status, body });
       } finally { wdb.free(); }
+      continue;
+    }
+    if (op === "routes") {     // 4zy: [ref, from, to?] on the case copy, as the worker answers it
+      const [ref, from, to] = args;
+      const sel = CC.select(exec, checks.copy, ref, checks.hits);
+      const part = CC.cut(dump, sel, ref, "2026-01-01T00:00:00Z");
+      const cdb = new RelateDb();
+      const cx = (cy, p) => JSON.parse(cdb.execute(cy, p ? JSON.stringify(p) : null));
+      X.load(cx, part);
+      try { out.push({ status: 200, body: RT.routes(cx, checks.routes, from, to || ref, ref) }); } finally { cdb.free(); }
       continue;
     }
     if (op === "casecopy") {

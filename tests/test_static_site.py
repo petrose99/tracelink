@@ -24,6 +24,8 @@ from tracelink import casecopy as CC  # noqa: E402
 from tracelink.site import guess_conf  # noqa: E402
 from tracelink.site import copy_queries  # noqa: E402
 from tracelink.site import explain_conf  # noqa: E402
+from tracelink.site import route_conf  # noqa: E402
+from tracelink import routes as RT  # noqa: E402
 from agent import style as S  # noqa: E402
 
 WEB = ROOT / "web"
@@ -43,11 +45,13 @@ def db():
 def files(db, tmp_path_factory):
     d = tmp_path_factory.mktemp("wasm")
     (d / "graph.json").write_text(json.dumps(D.dump(db)))
-    hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in checks.run(db)]
+    full = checks.run(db)
+    hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in full]
     (d / "checks.json").write_text(json.dumps({
         "dataAsAt": None, "hits": hits,
         "files": [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS],
-        "copy": copy_queries(), "guess": guess_conf(), "explain": explain_conf(), "writing": S.conf()}))
+        "copy": copy_queries(), "guess": guess_conf(), "explain": explain_conf(), "writing": S.conf(),
+        "routes": route_conf(full)}))
     return d
 
 
@@ -232,6 +236,30 @@ def test_case_copy_in_the_browser_matches_python(db, files, tmp_path):
         theirs = sorted((h["check"], tuple(h["members"]), h["value"]) for h in CC.case_hits(hits, ref))
         assert mine == theirs
         cc.close()
+
+
+def test_routes_in_the_browser_match_python(db, files, tmp_path):
+    """Routes (4zy): the browser folds Relate's chains on its case copy into the same routes, steps, words, hubs and
+    closing blocks as tracelink/routes.py on the server's case copy."""
+    hits = checks.run(db)
+    names = {i: checks.load(i)[0] for i in checks.IDS}
+    pairs = [("NV-T-047", "NV-T-048", None), ("NV-T-047", "NV-P-047", None), ("NV-T-043", "NV-T-044", None),
+             ("NV-T-051", "NV-T-052", None), ("NV-T-041", "FP-atlasholdingsltd", None), ("NV-T-067", "NV-T-067", None),
+             ("NV-T-037", "NV-T-038", None), ("NV-T-047", "PAY-00077", "NV-T-048"), ("NV-T-055", "NV-T-057", None),
+             ("NV-T-043", "NV-A-002", None), ("NV-T-072", "NV-T-073", None), ("NV-T-047", "NOPE-1", None)]
+    got = browser(files, [{"op": "routes", "args": [ref, a, b]} for ref, a, b in pairs])
+    copies = {}
+    try:
+        for (ref, a, b), g in zip(pairs, got):
+            if ref not in copies:
+                copies[ref] = CC.CaseCopy(ref, tmp_path)
+                copies[ref].make(db, "demo file", hits)
+            want = RT.routes(copies[ref].open(), a, b or ref, ref, [h for h in hits if ref in h["members"]], names)
+            assert g["status"] == 200
+            assert g["body"] == json.loads(json.dumps(want)), (ref, a, b)
+    finally:
+        for c in copies.values():
+            c.close()
 
 
 def test_guesses_in_the_browser_match_python(db, files, tmp_path):

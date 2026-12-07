@@ -15,6 +15,8 @@ The case API answers in demo mode (one synthetic world, "norvale"):
   /api/case/<ref>/relationships   its group cases with each check's proof records, and the data-gap list
   /api/case/<ref>/drawing         the Relationships drawing: dots, lines with their records, steps of 25; for a
                                   group key (refs joined by +) one drawing seeded on every member
+  /api/case/<ref>/routes?from=<id>[&to=<id>]  how a record is linked to the case firm: up to 3 routes of record
+                                  links (4 links at most) asked of Relate on the case copy, read as numbered steps
   /api/case/<ref>/outcomes        how the case was closed, if it was (the ledger's close line), else empty
   /api/groups                     every case in queue order, without proofs
   /api/group/<key>                one case (key = member refs joined by +) with proofs
@@ -126,6 +128,8 @@ from tracelink import review as Review  # noqa: E402
 from tracelink import letter as Letter  # noqa: E402
 from tracelink import recheck as Recheck  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
+from tracelink import routes as Routes  # noqa: E402
+from concurrent.futures import TimeoutError as FutureTimeout  # noqa: E402
 from agent import explain as EX  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
 
@@ -520,6 +524,32 @@ class World:
             return 404, {"error": "no such case"}
         return None
 
+    ROUTE_ID = re.compile(r"[A-Za-z0-9:._-]{1,120}")
+    ROUTE_WAIT = 5.0      # seconds: past this the page says Relate did not answer and changes nothing
+
+    def routes(self, ref, qs):
+        """GET /api/case/<ref>/routes?from=<id>[&to=<id>]: how a record is linked to the case firm (or to `to`), asked
+        of Relate on the case copy (made now if there is none), record links only (tracelink/routes.py, step 4zy)."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        a, b = qs.get("from") or "", qs.get("to") or ref
+        if not (self.ROUTE_ID.fullmatch(a) and self.ROUTE_ID.fullmatch(b)):
+            return 400, {"error": "from (and to, if given) must be record ids"}
+        if self.copies.status(ref)["state"] == "none":
+            self._carry(ref, self.copies.open(ref))
+        hits = [h for h in self.cases.hits if ref in h["members"]]
+        names = {iid: checks.load(iid)[0] for iid in checks.IDS}
+        t0 = time.perf_counter()
+        try:
+            out = self.copies.run(ref, lambda db: Routes.routes(db, a, b, ref, hits, names), timeout=self.ROUTE_WAIT)
+        except FutureTimeout:
+            return 504, {"from": a, "to": b, "case": ref, "state": "timeout", "routes": [], "hubs": [],
+                         "error": f"Relate did not answer within {self.ROUTE_WAIT:g} seconds"}
+        out["ms"] = round((time.perf_counter() - t0) * 1000)
+        out["store"] = "case copy"
+        return 200, out
+
     def case(self, ref):
         bad = self._firm(ref)
         if bad:
@@ -884,6 +914,9 @@ def handler(world):
             m = re.fullmatch(r"/api/case/([^/]+)/guesses", path)
             if m:
                 return world.guesses(m.group(1), qs.get("cutoff"))
+            m = re.fullmatch(r"/api/case/([^/]+)/routes", path)
+            if m:
+                return world.routes(m.group(1), qs)
             for pat, fn in ((r"/api/case/([^/]+)/relationships", world.relationships),
                             (r"/api/case/([^/]+)/copy", world.copy_status),
                             (r"/api/case/([^/]+)/since", world.since),

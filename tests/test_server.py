@@ -208,3 +208,16 @@ def test_nothing_from_the_answer_key(site):
         assert "lookalike" not in low and "planted" not in low, path
         for n in notes:
             assert n not in body, (path, n)
+
+
+def test_routes_are_asked_of_the_case_copy(site):
+    """GET /api/case/<ref>/routes (4zy): up to 3 routes from Relate on the case copy, made if there is none."""
+    base, world, _ = site
+    code, _, body = get(base, "/api/case/NV-T-047/routes?from=NV-T-048")
+    out = json.loads(body)
+    assert code == 200 and out["store"] == "case copy" and out["state"] == "found"
+    assert [r["name"] for r in out["routes"]][:2] == ["Through Rosa Lima", "Through bank payments"]
+    assert world.copies.status("NV-T-047")["state"] in ("open", "sealed")
+    assert get(base, "/api/case/NV-T-047/routes?from=bad%20id!")[0] == 400
+    assert get(base, "/api/case/NV-T-047/routes")[0] == 400
+    assert get(base, "/api/case/NV-X-1/routes?from=NV-T-048")[0] == 400

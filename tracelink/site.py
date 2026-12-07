@@ -48,7 +48,15 @@ def checks_file(world):
     files = [{"id": i, "title": checks.load(i)[0], "cypher": checks.load(i)[2]} for i in checks.IDS]
     hits = [{"check": h["check"], "members": h["members"], "value": h["value"]} for h in world.cases.hits]
     return {"dataAsAt": world.loaded, "files": files, "hits": hits, "copy": copy_queries(), "guess": guess_conf(),
-            "explain": explain_conf(), "writing": S.conf()}
+            "explain": explain_conf(), "writing": S.conf(), "routes": route_conf(world.cases.hits)}
+
+
+def route_conf(hits):
+    """Routes (step 4zy) for the browser's worker: the query, the words, and each hit's records and why line, so the
+    route's closing block is built from the same findings as on the server."""
+    from tracelink import routes as R
+    return {**R.conf(), "checkNames": {i: checks.load(i)[0] for i in checks.IDS},
+            "hits": [{"check": h["check"], "members": h["members"], "refs": h["refs"], "why": h["why"]} for h in hits]}
 
 
 def explain_conf():
