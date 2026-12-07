@@ -455,10 +455,13 @@ class Desk:
     `read(fn)` runs fn(source_db, source_name) where the office store is read: the server's own worker thread for
     data/demo.rl, or a fresh Bolt connection to the office graph server. `hits` are the office store's findings.
     `cli()` gives the relate CLI's path when a case may be copied with `relate pull` (the office store is a graph server
-    and the CLI is there), else None; a failed pull falls back to our Bolt copy, with the reason in the copy's info."""
+    and the CLI is there), else None; a failed pull falls back to our Bolt copy, with the reason in the copy's info.
+    `amended(keys)` gives the office's amendments that supersede any of `keys` (review/amended.cypher on wherever the
+    later batch is kept); none by default."""
 
-    def __init__(self, folder, read, hits, cli=None):
+    def __init__(self, folder, read, hits, cli=None, amended=None):
         self.folder, self.read, self.hits, self.cli = pathlib.Path(folder), read, hits, cli or (lambda: None)
+        self.amended = amended or (lambda keys: [])
         self.lock = threading.Lock()
         self.desks = {}      # ref -> (pool, CaseCopy, lock)
 
@@ -556,9 +559,13 @@ class Desk:
             runs = pool.submit(lambda: T.read_runs(cc.open())).result()    # Brief me runs (4zo) come back too
             pulled = pool.submit(lambda: P.pulled_ids(cc.open())).result()  # and the records they pulled in (4zr)
             letter = pool.submit(lambda: L.read(cc.open())).result()        # the letter as signed or sent (4zv)
+            amds = pool.submit(lambda: kept_amendments(cc.open())).result()  # and the amendments pulled in (sh1)
             self._make(ref, pool, cc)
             if pulled:      # read again from the office store as it is now, before the runs' READ links are made
                 self.pull(ref, pulled)
+            if amds:
+                src = (cc.info() or {}).get("source") or "office store"
+                pool.submit(lambda: apply_amendments(cc.open(), amds, src)).result()
 
             def put_back():
                 db = cc.open()
@@ -622,23 +629,57 @@ class Desk:
         pool, cc, busy = self._desk(ref)
         if not cc.exists() or cc.info() is None:
             return None
-        ids, now, name = self.read(lambda db, name: (lambda ids: (ids, view(db, ids), name))(
-            select(db, ref, self.hits)[0]))
+        kept = self.run(ref, kept_amendments)
+        if kept:    # the copy holds amendments the office store keeps apart: compare with the office as amended
+            ids, now, name = self.read(lambda db, name: _amended_view(db, select(db, ref, self.hits)[0], kept, name))
+        else:
+            ids, now, name = self.read(lambda db, name: (lambda ids: (ids, view(db, ids), name))(
+                select(db, ref, self.hits)[0]))
         mine = self.run(ref, lambda db: view(db, ids))
         new = sorted(i for i in now if i not in mine)
         changed = sorted(i for i in now if i in mine and now[i] != mine[i])
-        return {"new": new, "changed": changed, "count": len(new) + len(changed), "from": name, "sealed": cc.sealed}
+        out = {"new": new, "changed": changed, "from": name, "sealed": cc.sealed}
+        try:
+            out["amendments"] = [plain_amendment(a) for a in self.waiting(ref)]
+        except Exception as e:      # noqa: BLE001 - the later batch could not be read: say so, count the rest
+            out["amendments"], out["amendmentsError"] = [], str(e)[:300]
+        out["count"] = len(new) + len(changed) + len(out["amendments"])
+        return out
+
+    def waiting(self, ref, keys=None):
+        """The office's amendments that supersede a record in the case copy and are not pulled in yet (sh1 part 4),
+        in date order. With `keys`, only those superseding one of them."""
+        have, kept = self.run(ref, lambda db: (copy_keys(db), {a["id"] for a in kept_amendments(db)}))
+        if keys is not None:
+            have &= set(keys)
+        if not have:
+            return []
+        return [a for a in self.amended(sorted(have)) if a["id"] not in kept]
+
+    def amended_refs(self, ref, refs):
+        """For a decision citing `refs` (sh1 part 4): {"waiting": [amendments not pulled in that supersede one of them],
+        "pulled": {the superseded keys among refs whose amendment the copy holds}}."""
+        kept = self.run(ref, kept_amendments)
+        pulled = {a["supersedes"] for a in kept} & set(refs)
+        return {"waiting": self.waiting(ref, set(refs) - pulled), "pulled": pulled}
 
     def pull_changes(self, ref):
         """"Pull them in": the records new in the office since the copy come in (with what P.gather brings), and the
         changed ones are written over as the office holds them now; each is stamped as pulled. ValueError if sealed.
-        Returns {"pulled": ids, "updated": ids, "from": name, "left": records still differing after the pull}."""
+        Amendments that supersede a record in the copy are applied to it (apply_amendments), and the nine checks on
+        the copy run before and after them (sh1 part 4).
+        Returns {"pulled": ids, "updated": ids, "from": name, "left": records still differing after the pull,
+                 "amended": amendment ids applied, "amendments": [them, plain], "same": the checks on the copy find
+                 the same as before the amendments, "line": what they find now in words, "check": the copy's check}."""
         pool, cc, busy = self._desk(ref)
         if cc.sealed:
             raise ValueError("this case copy is sealed")
         ch = self.changes(ref)
         if ch is None:
             return None
+        if ch.get("amendmentsError"):
+            raise RuntimeError(f"the office's amendments could not be read: {ch['amendmentsError']}")
+        amds = self.waiting(ref) if ch["amendments"] else []
         with busy:
             got = self.pull(ref, ch["new"]) if ch["new"] else {"pulled": []}
             if ch["changed"]:
@@ -646,10 +687,27 @@ class Desk:
                                                                  rows(db, Q_LINKS, {"ids": select(db, ref, self.hits)[0]}),
                                                                  name))
                 pool.submit(lambda: _overwrite(cc.open(), nodes, links, ch["changed"], name)).result()
+            out = {"amended": [], "amendments": [], "same": True, "line": None}
+            if amds:
+                def go():
+                    db = cc.open()
+                    before = case_hits(checks.run(db), ref)
+                    done = apply_amendments(db, amds, ch["from"])
+                    after = case_hits(checks.run(db), ref)
+                    names = {r["id"]: r["label"] for r in rows(db, "MATCH (t:Taxpayer) RETURN t.id AS id, "
+                                                                   "t.label AS label")}
+                    used = [a for a in amds if a["id"] in done]
+                    same, line = amendment_line(before, after, used, names, ref)
+                    return {"amended": done, "amendments": [plain_amendment(a) for a in used], "same": same,
+                            "line": line}
+                out = pool.submit(go).result()
+                chk = pool.submit(cc.check, self.hits).result()
+                pool.submit(cc.note, check=chk).result()
         if got.get("nodes"):
             pool.submit(cc.note, records=(cc.info() or {}).get("records", 0) + got["nodes"]).result()
         left = self.changes(ref)
-        return {"pulled": got["pulled"], "updated": ch["changed"], "from": ch["from"], "left": left["count"]}
+        return {"pulled": got["pulled"], "updated": ch["changed"], "from": ch["from"], "left": left["count"], **out,
+                "check": (cc.info() or {}).get("check")}
 
     def fingerprint(self, ref):
         """sha256 of the copy's records and links as a brief sees them (agent/fingerprint.cypher), or None when there
@@ -726,6 +784,35 @@ def view(db, ids):
     return out
 
 
+def view_rows(nodes, links, ids):
+    """view() worked out in Python from rows (Q_NODES, Q_LINKS), for a graph that is not a store: the office as the
+    copy's kept amendments make it."""
+    ids, out, by = set(ids), {}, {}
+    for lk in links:
+        if lk["s"] in ids and lk["e"] in ids and lk["type"] not in ("NOT_SAME", "NOT_LINKED"):
+            by.setdefault(lk["s"], []).append([lk["type"], lk["e"], dict(lk["props"])])
+    for n in nodes:
+        i = n["props"].get("id")
+        if i in ids:
+            props = {k: v for k, v in dict(n["props"]).items() if k not in PULL_STAMPS}
+            ls = sorted((json.dumps(x, sort_keys=True, default=str) for x in by.get(i, [])), key=str)
+            out[i] = P.fingerprint({"props": props, "out": ls})
+    return out
+
+
+def _amended_view(db, ids, amendments, name):
+    """(ids, view, name) of the office store's records among `ids` with `amendments` applied (world/corrections.py),
+    each superseded id named by its replacement."""
+    from world import corrections as K
+    nodes, links = rows(db, Q_NODES, {"ids": ids}), rows(db, Q_LINKS, {"ids": ids})
+    nodes = [{"labels": list(n["labels"]), "props": dict(n["props"])} for n in nodes]
+    links = [{**lk, "props": dict(lk["props"])} for lk in links]
+    nodes, links, _ = K.apply_all(nodes, links, amendments)
+    swap = {a["supersedes"]: a["replacement"] for a in amendments if a["record"] == "node"}
+    ids = [swap.get(i, i) for i in ids]
+    return ids, view_rows(nodes, links, ids), name
+
+
 def since_copy(office, copy, ref, hits):
     """Records the office store holds now, by the copy's own rule (two steps out plus what the matches reach), that
     the copy lacks (new) or holds otherwise (changed): {"new": ids, "changed": ids}."""
@@ -733,6 +820,127 @@ def since_copy(office, copy, ref, hits):
     now, mine = view(office, ids), view(copy, ids)
     return {"new": sorted(i for i in now if i not in mine),
             "changed": sorted(i for i in now if i in mine and now[i] != mine[i])}
+
+
+# ---------- amendments since the copy (sh1, part 4) ----------
+# The office store's later batch names the records it supersedes (world/corrections.py, review/amended.cypher). An
+# open copy that holds such a record has a change waiting; "Pull them in" applies the amendment to the copy as
+# world/corrections.py `apply` does to rows (the record renamed to its replacement with the new values, every link
+# property that named it names the new one), stamps it as pulled and keeps the Amendment beside it, so "Get changes"
+# can apply it again and a decision knows the record it cites was amended.
+
+Q_KEYS = ("MATCH (n) WHERE n.id IS NOT NULL AND NOT n:Amendment RETURN n.id AS k "
+          "UNION MATCH ()-[r]->() WHERE r.sourcePk IS NOT NULL RETURN r.sourcePk AS k")
+Q_KEPT_AMENDMENTS = ("MATCH (a:Amendment) RETURN a.id AS id, a.kind AS kind, a.on AS on, a.source AS source, "
+                     "a.record AS record, a.label AS label, a.supersedes AS supersedes, "
+                     "a.replacement AS replacement, a.what AS what, a.change AS change ORDER BY a.on, a.id")
+SAFE_NAME = re.compile(r"[A-Z][A-Za-z_]*")
+
+
+def copy_keys(db):
+    """Every record key a case copy holds, by the key an amendment names: node ids and register rows' sourcePk."""
+    return {r["k"] for r in rows(db, Q_KEYS)}
+
+
+def kept_amendments(db):
+    """The amendments already pulled into a case copy (each kept as an Amendment node), in date order."""
+    from world import corrections as K
+    return [K.from_row(r) for r in rows(db, Q_KEPT_AMENDMENTS)]
+
+
+def _safe(name):
+    if not SAFE_NAME.fullmatch(str(name or "")):
+        raise ValueError(f"not a safe label or link type: {name!r}")
+    return name
+
+
+def _typed(current, values):
+    """The amendment's new values typed as the copy holds the old ones (a date stays a date, as the load script types
+    it), so Relate's model on the copy takes them."""
+    out = {}
+    for k, v in values.items():
+        cur = current.get(k)
+        if isinstance(v, str) and isinstance(cur, dt.datetime):
+            v = dt.datetime.fromisoformat(v)
+        elif isinstance(v, str) and isinstance(cur, dt.date):
+            v = dt.date.fromisoformat(v[:10])
+        out[k] = v
+    return out
+
+
+def _swap_mentions(db, old, new):
+    """Every link property that names `old` (a value or a list item) names `new` (as corrections.apply does)."""
+    from world import corrections as K
+    for r in rows(db, "MATCH ()-[r]->() RETURN type(r) AS t, properties(r) AS p"):
+        p = dict(r["p"])
+        if p.get("supersedes") == old:      # the amended row itself keeps the key it supersedes
+            continue
+        q = {k: K._swap(v, old, new) for k, v in p.items()}
+        if q != p:
+            db.execute(f"MATCH ()-[r:{_safe(r['t'])}]->() WHERE properties(r) = $p SET r = $q", {"p": p, "q": q})
+
+
+def apply_amendments(db, amendments, source, at=None):
+    """Apply `amendments` to a case copy in place, in date order; each one applied is stamped as pulled from `source`
+    and kept as an Amendment node (no link: the drawing and the checks never read it). Returns the ids applied (an
+    amendment whose record the copy does not hold is skipped)."""
+    from world import corrections as K
+    at = at or dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    done = []
+    for a in sorted(amendments, key=lambda a: (a["on"], a["id"])):
+        old, new = a["supersedes"], a["replacement"]
+        if a["record"] == "node":
+            cur = rows(db, "MATCH (n {id: $old}) WHERE NOT n:Amendment RETURN properties(n) AS p", {"old": old})
+            if not cur:
+                continue
+            db.execute("MATCH (n {id: $old}) WHERE NOT n:Amendment SET n += $set, n.id = $new, n.supersedes = $old, "
+                       "n.amendedOn = $on, n.pulledFrom = $src, n.pulledAt = $at",
+                       {"old": old, "new": new, "set": _typed(dict(cur[0]["p"]), a["set"]), "on": a["on"],
+                        "src": source, "at": at})
+            props = rows(db, "MATCH (n {id: $new}) RETURN properties(n) AS p", {"new": new})[0]["p"]
+            db.execute("MATCH (n {id: $new}) SET n.pulledSha256 = $sha",
+                       {"new": new, "sha": P.fingerprint({k: v for k, v in dict(props).items()
+                                                          if k not in PULL_STAMPS})})
+            for x in a.get("adds", ()):
+                db.execute(f"MATCH (n {{id: $new}}), (o {{id: $to}}) CREATE (n)-[r:{_safe(x['type'])}]->(o) "
+                           "SET r = $props", {"new": new, "to": x["to"], "props": dict(x["props"])})
+        else:
+            label = _safe(a["label"])
+            cur = rows(db, f"MATCH ()-[r:{label} {{sourcePk: $old}}]->() RETURN properties(r) AS p", {"old": old})
+            if not cur:
+                continue
+            db.execute(f"MATCH ()-[r:{label} {{sourcePk: $old}}]->() SET r += $set, r.sourcePk = $new, "
+                       "r.supersedes = $old, r.amendedOn = $on",
+                       {"old": old, "new": new, "set": _typed(dict(cur[0]["p"]), a["set"]), "on": a["on"]})
+        _swap_mentions(db, old, new)
+        db.execute(K.WRITE, {"rows": K.rows([a])})
+        db.execute("MATCH (x:Amendment {id: $id}) SET x.pulledFrom = $src, x.pulledAt = $at",
+                   {"id": a["id"], "src": source, "at": at})
+        done.append(a["id"])
+    db.flush()
+    return done
+
+
+def amendment_line(before, after, amendments, names, ref):
+    """What the nine checks on the copy say after the amendments, against what they said before: "the same findings"
+    or what changed, in recheck's words."""
+    from checks import findings as F
+    from tracelink import recheck as RC
+    swaps = {a["replacement"]: a["supersedes"] for a in amendments}
+    diffs = F.recheck(before, [RC._back(h, swaps) for h in after])
+    parts = []
+    for d in diffs:
+        if d["what"] == "gone":
+            parts.append(f"the finding {RC._finding(d['officer'], names, ref)} is gone")
+        elif d["what"] == "new":
+            parts.append(f"there is a new finding, {RC._finding(d['now'], names, ref)}")
+        else:
+            parts.append(f"the finding {RC._finding(d['officer'], names, ref)} changed")
+    return not diffs, ("the same findings" if not diffs else "; ".join(parts))
+
+
+def plain_amendment(a):
+    return {k: a.get(k) for k in ("id", "kind", "on", "source", "supersedes", "replacement", "what")}
 
 
 FINGERPRINT = pathlib.Path(__file__).resolve().parents[1] / "agent" / "fingerprint.cypher"

@@ -75,9 +75,12 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   to cases/ledger.jsonl and the guess is marked on the copy
   POST /api/case/<ref>/refresh {} "Get changes": the copy made again from the office store, its guesses kept
   GET /api/case/<ref>/since       records added or changed in the office store since the copy was made (by the
-                                  copy's own rule: two steps out plus what the matches reach); Brief me answers
-                                  the same count as `officeChanges`
-  POST /api/case/<ref>/pull {}    "Pull them in": those records come into the copy, stamped as pulled (sealed: 409)
+                                  copy's own rule: two steps out plus what the matches reach), and the amendments
+                                  in the later batch that supersede a record in the copy (`amendments`); Brief me
+                                  answers the same count as `officeChanges`
+  POST /api/case/<ref>/pull {}    "Pull them in": those records come into the copy, stamped as pulled (sealed: 409);
+                                  amendments are applied to the copy and the nine checks run before and after
+                                  (`same`, `line`); a decision citing an amended record waits until they are in
   GET /api/ledger                 the review ledger, every decision, oldest first
   POST /api/case/<ref>/explanations {}
                                   the agent names 3-5 lawful and unlawful explanations (agent/explain.py; scripted
@@ -189,7 +192,9 @@ class World:
         # With Neo4j as the office store and the relate CLI on PATH, Relate's own `relate pull` makes the copy (4zx);
         # else our Bolt code (any Bolt server) or the demo file. The CLI is never required.
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits,
-                           cli=lambda: relate_cli() if self.office["engine"] == "Neo4j" else None)
+                           cli=lambda: relate_cli() if self.office["engine"] == "Neo4j" else None,
+                           amended=self._amended)
+        self.amend_lock = threading.Lock()
         self.explained = {}
         self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
         # Every rejection, on any case, as a NOT_SAME / NOT_LINKED link in the office's review file (one writer thread).
@@ -225,6 +230,25 @@ class World:
                 finally:
                     db.close()
         return self.pool.submit(fn, self.db, "demo file").result()
+
+    def _amended(self, keys):
+        """The amendments in the office's later batch that supersede any of `keys` (review/amended.cypher, sh1 part 4):
+        in the office graph server when the worklist came from it, and in cases/office-amendments.rl, the Relate file
+        that stands in for the later batch on the demo file (opened read-only for the one read, then closed)."""
+        found = {}
+        if self.office["engine"] != "demo file":
+            for a in self._read_office(lambda db, _name: Recheck.amendments_for(db, keys)):
+                found[a["id"]] = a
+        path = self.cases_dir / Recheck.STORE_NAME
+        if path.is_file():
+            with self.amend_lock:
+                db = relate.connect(str(path), read_only=True)
+                try:
+                    for a in Recheck.amendments_for(db, keys):
+                        found.setdefault(a["id"], a)
+                finally:
+                    db.close()
+        return sorted(found.values(), key=lambda a: (a["on"], a["id"]))
 
     def copy_status(self, ref):
         return self._firm(ref) or (200, self.copies.status(ref))
@@ -378,8 +402,11 @@ class World:
             return 400, {"error": str(e)}
         mine = self.copies.run(ref, lambda db: Review.versions(db, g["refs"]))
         office = self._read_office(lambda db, _name: Review.versions(db, g["refs"]))
+        amd = self.copies.amended_refs(ref, g["refs"])     # sh1: an amendment waits on, or was pulled for, a record
         changed = [{"id": r, "state": "gone" if office.get(r) is None else "changed"}
-                   for r in g["refs"] if office.get(r) != mine.get(r)]
+                   for r in g["refs"] if r not in amd["pulled"] and office.get(r) != mine.get(r)]
+        changed += [{"id": a["supersedes"], "state": "amended", "what": a["what"], "on": a["on"]}
+                    for a in amd["waiting"]]
         if changed:
             return 409, {"error": "records changed since the copy", "changed": changed,
                          "note": "The decision waits. Get changes, look at the records again, then decide."}
@@ -702,6 +729,8 @@ class World:
             got = self.copies.pull_changes(ref)
         except ValueError as e:
             return 409, {"error": str(e)}
+        except RuntimeError as e:
+            return 503, {"error": str(e)}
         if got is None:
             return 409, {"error": "this case has no copy yet"}
         return 200, {"ref": ref, **got, "copy": self.copies.status(ref)}
