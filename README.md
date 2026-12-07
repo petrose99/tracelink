@@ -130,6 +130,11 @@ Without Docker, `python server.py` starts the app alone. It prints "No office se
 The app image on its own does the same: `docker build -t tracelink . && docker run --rm -p 127.0.0.1:8000:8000
 tracelink`. When `tracelink.up` cannot start Neo4j, it says why and starts the app on the demo file.
 
+On its first start with an empty `cases/` folder, the server writes a demo starting state through the case page's
+own functions (`tracelink/demo_state.py`, about 5 seconds). NV-T-048 is closed and comes back after an amendment,
+NV-T-067 is closed and still holds, and NV-T-044 is open with one change waiting. Each is marked "demo setup".
+`--fresh-demo` writes it again; `--no-demo-state` skips it.
+
 The server answers only requests addressed to this machine. The Codespace start script also allows that Codespace's
 own forwarded name (`--allow-host`), and the Docker image listens on all addresses inside the container only.
 

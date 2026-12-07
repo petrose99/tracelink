@@ -107,6 +107,9 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
           {!c.inBrowser && !c.model && c.modelProblem && (
             <p className="small muted">Tracelink&rsquo;s model could not be stored in this file, so Relate does not hold it to the model: {c.modelProblem}</p>
           )}
+          {c.madeBy === "demo setup" && c.state === "open" && (
+            <p className="note-line">This copy was made by the demo setup when this server first started.</p>
+          )}
           {c.pullFailed && (
             <p className="small muted">Relate&rsquo;s own <span className="mono">relate pull</span> did not work ({c.pullFailed.replace(/^relate pull (failed|did not run): /, "")}), so Tracelink&rsquo;s own copier made the copy over Bolt.</p>
           )}

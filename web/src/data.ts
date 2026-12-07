@@ -861,6 +861,8 @@ export interface CaseCopy {
   /** The version of Tracelink's model Relate holds this file to (tm1); null with modelProblem when it could not be stored. */
   model?: string | null;
   modelProblem?: string | null;
+  /** "demo setup" when tracelink/demo_state.py made this copy (sh1 part 8), never an officer's work. */
+  madeBy?: string | null;
   seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string }; decisions?: SealDecision[] };
   /** Just closed (POST close): the ledger's close line. */
   closed?: Closed;
@@ -982,7 +984,7 @@ export interface Recheck {
   /** sh1 part 6: the amendments the re-check applied, what it found different, and every re-check line on the case. */
   changes?: RecheckChange[]; differences?: RecheckDiff[]; history?: { holds: boolean; line: string; at: string }[];
 }
-export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; sealSha256?: string | null; recheck?: Recheck | null }
+export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; madeBy?: string | null; sealSha256?: string | null; recheck?: Recheck | null }
 export async function closedCases(): Promise<Record<string, ClosedRow>> {
   if (isStaticSite) return localClosed();
   const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);

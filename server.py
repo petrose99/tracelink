@@ -402,7 +402,8 @@ class World:
         for ref, e in Review.closings(entries).items():
             seal = self.copies.status(ref).get("seal") if FIRM.match(ref) else None
             r = again.get(ref)
-            out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent")},
+            out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent",
+                                                        "madeBy")},
                         "sealSha256": (seal or {}).get("sealSha256"),
                         "recheck": {**{k: r.get(k) for k in ("holds", "line", "at")},
                                     "changes": r.get("changes") or [], "differences": r.get("differences") or [],
@@ -1134,11 +1135,30 @@ def main(argv=None):
                     "container only)")
     ap.add_argument("--allow-host", action="append", default=[], metavar="NAME",
                     help="also answer requests addressed to NAME (repeatable; or $TRACELINK_ALLOW_HOSTS, comma list)")
+    ap.add_argument("--fresh-demo", action="store_true", help="move the cases folder aside to <folder>.old-<time>/ "
+                    "and write the demo's starting state again (tracelink/demo_state.py)")
+    ap.add_argument("--no-demo-state", action="store_true", help="start with an empty cases folder: no closed or "
+                    "changed demo cases")
     a = ap.parse_args(argv)
     if not (DIST / "index.html").is_file():
         sys.exit("web/dist is missing: run `npm run build` in web/ first")
+    from tracelink import demo_state as Demo
+    cases = pathlib.Path(a.cases)
+    if a.fresh_demo:
+        moved = Demo.move_aside(cases)
+        if moved:
+            print(f"Moved {cases} aside to {moved}", flush=True)
+    setup = not a.no_demo_state and Demo.is_empty(cases)
     srv, world = serve(a.store, a.port, office_uri=a.office, cases_dir=pathlib.Path(a.cases), bind=a.bind,
                        allow_hosts=allowed_hosts(a.allow_host))
+    if setup:
+        print("Writing the demo's starting state (once, on an empty cases folder; --no-demo-state skips it) ...",
+              flush=True)
+        try:
+            Demo.run(world)
+        except Exception as e:      # noqa: BLE001 - the app still works without the demo state
+            print(f"*** The demo setup did not finish ({type(e).__name__}: {e}); the server starts without it. "
+                  "Run `python server.py --fresh-demo` to try again.", file=sys.stderr, flush=True)
     print(f"Tracelink on Relate: http://127.0.0.1:{a.port}/ (store {a.store}, {len(world.cases.hits)} hits, "
           f"{len(world.cases.groups)} cases; office store: {world.office['name']})", flush=True)
     if world.office_db is None:

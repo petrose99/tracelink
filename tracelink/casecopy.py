@@ -496,7 +496,7 @@ class Desk:
         out = {"ref": ref, "state": "sealed" if cc.sealed else "open", "file": self.shown(ref),
                **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
                                            "writeMs", "check", "matchedIn", "copiedWith", "pullFailed",
-                                           "model", "modelProblem")}}
+                                           "model", "modelProblem", "madeBy")}}
         if cc.sealed:
             out["seal"] = cc.seal_info()
         return out
@@ -511,6 +511,14 @@ class Desk:
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
         return self.status(ref)
+
+    def note(self, ref, **extra):
+        """Add to an existing copy's note (e.g. the demo setup's `madeBy`), on the case's thread and under its lock."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            return pool.submit(cc.note, **extra).result()
 
     def _make(self, ref, pool, cc):
         """Copy the case out of the office store: with `relate pull` when it may be used, else our Bolt code."""
