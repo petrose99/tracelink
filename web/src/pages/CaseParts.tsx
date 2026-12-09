@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Hit } from "../data";
-import { usePart, whenShort, who, whoCap, type PartState } from "../parts";
+import { andWords, copyFires, usePart, whenShort, who, whoCap, type PartState } from "../parts";
 import { CloseCase } from "./CloseCase";
 
 /** Step pd1 (two-part-case-ux.md §2–§4, §11.4): the part strip, Hand over in Prepare, and Decide's first question. */
@@ -166,6 +166,7 @@ export function FirstLook({ hits, firm, checkNames }: { hits: Hit[]; firm: strin
       <h2 id="look-h" style={{ fontSize: 20 }}>Is there a risk to address?</h2>
       <p className="small">
         {hits.length ? <>{checkNames} found a pattern on this case. Look at the records before anything else.</>
+          : copyFires(pc.st).length ? <>{andWords(copyFires(pc.st))} fires on this case's copy with the link judged in Prepare. Look at the records it rests on before anything else.</>
           : <>No check fired on this case. Look at its records before anything else.</>}
       </p>
       {recs.length > 0 && (

@@ -23,7 +23,7 @@ import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
 import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
 import { ClosedLine, CloseCase, useRecheck } from "./CloseCase";
-import { PartCtx, usePart, usePartState } from "../parts";
+import { PartCtx, andWords, copyFires, usePart, usePartState } from "../parts";
 import { DecideWaits, FirstLook, HandOver, NewLookWaits, PartStrip, PrepareBriefNote, PreparedLine } from "./CaseParts";
 
 type Names = Partial<Record<RelId, string>>;
@@ -63,7 +63,9 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
   const isGroup = c.kind === "group";
   const nMembers = (c.members ?? []).length;
   const ordered = orderHits(c.hits);
-  const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id));
+  const fires = copyFires(pc.st);
+  // A check that fires on the copy only through an accepted link is not "no flag" (pd1 part 3).
+  const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id) && !fires.includes(id));
   const briefFirm = isGroup ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref;
   // Which part's view: none on a copy without parts (made before pd1, the static site) or a sealed case.
   const parted = !!pc.st?.part && !closing.sealed;
@@ -88,7 +90,7 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
       {inPart("decide") && <NewLookWaits />}
       {inPart("decide") && <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />}
       {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. pd1: Next step waits for the first look. */}
-      {!closing.sealed && (!parted || (inPart("decide") && lookDone)) && <NextStep c={c} firm={briefFirm} />}
+      {!closing.sealed && pc.loaded && (!parted || (inPart("decide") && lookDone)) && <NextStep c={c} firm={briefFirm} />}
       <BriefMap firm={briefFirm} />
       <CaseCopyCard firm={briefFirm} names={relNames} />
     </aside>
@@ -104,7 +106,9 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
       </nav>
       <div className="case-head">
         {c.demo === "ordinary" && <div className="row"><span className="badge outline">An ordinary firm</span></div>}
-        {c.demo === "linkage" && <div className="row"><span className="badge outline">No check fired: two register entries may be one person</span></div>}
+        {c.demo === "linkage" && <div className="row"><span className="badge outline" style={{ whiteSpace: "normal" }}>{fires.length
+          ? `Two register entries judged one person · ${andWords(fires)} fires on the copy`
+          : "No check fired: two register entries may be one person"}</span></div>}
         {isGroup ? (
           <h1>
             Group case <span className="muted" style={{ fontWeight: 400 }}>·</span> {nMembers === 1 ? "1 firm" : `${nMembers} firms`}
@@ -131,7 +135,9 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
           </>
         ) : (
           <p className="lede">
-            {ordered.length === 0
+            {ordered.length === 0 && fires.length
+              ? `No relationship check fired on the office's records when the worklist ran. With a link accepted in Prepare, ${andWords(fires)} fires on this case's copy.`
+              : ordered.length === 0
               ? "No relationship check fired on this firm, and no other firm shares a director, address or account with it."
               : `${ordered.length === 1 ? "One relationship check" : `${ordered.length} relationship checks`} fired: a question about this firm's links with others, with no money counted as tax.`}{" "}
             A flag is a question, not a finding.
@@ -456,7 +462,8 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
         {!lead ? (
           part?.judged?.some((j) => j.adds) ? (
             <p className="small">
-              No check fired on the office's records when the worklist ran. A link accepted in Prepare makes a check fire on
+              No check fired on the office's records when the worklist ran. A link accepted in Prepare makes{" "}
+              {copyFires(part).length ? andWords(copyFires(part)) : "a check"} fire on
               this case's copy: see {usePartView === "decide" ? "“Judged before hand-over”" : "“Links the register may be missing”"}.
             </p>
           ) : <p className="small">No check fired. No action.</p>

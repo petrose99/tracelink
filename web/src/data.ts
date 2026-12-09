@@ -54,6 +54,9 @@ export interface Row {
   addressee?: string | null;
   relStatus?: RelStatus;
   relPos?: number;
+  /** pd1: the part the case opens in (from its checks' routes), and the checks that send it to Prepare. */
+  relPart?: "prepare" | "decide";
+  relPrepare?: string[];
 }
 
 export interface ProofRef {
@@ -1017,6 +1020,20 @@ export async function closedCases(): Promise<Record<string, ClosedRow>> {
   const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);
   const b = res?.ok ? ((await res.json().catch(() => null)) as { closed: Record<string, ClosedRow> } | null) : null;
   return b?.closed ?? {};
+}
+
+/** pd1 part 3: the part each open case copy is in, and each Prepare check's worklist line. */
+export interface CasePartsAnswer {
+  parts: Record<string, { part: "prepare" | "decide"; line: string | null; firstLook: boolean }>;
+  routes: Record<string, string | null>;
+}
+
+/** `GET /api/parts`. Null on the static site (its cases have no parts) or when the server has none. */
+export async function caseParts(): Promise<CasePartsAnswer | null> {
+  if (isStaticSite) return null;
+  const res = await fetch("api/parts", { cache: "no-store" }).catch(() => null);
+  const b = res?.ok ? ((await res.json().catch(() => null)) as CasePartsAnswer | null) : null;
+  return b && b.parts ? b : null;
 }
 
 /** `GET /api/waiting` (sh1): for each open case copy, how many office records and amendments are new or changed since

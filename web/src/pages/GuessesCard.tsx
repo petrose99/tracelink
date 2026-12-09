@@ -295,7 +295,7 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
     if (!id) { setWorking(false); return; }
     const r = await decideGuess(firm, { guessId: id, decision, reason, seen });
     setWorking(false);
-    if (r.ok) { setChanged(null); onData(r.data); return; }
+    if (r.ok) { setChanged(null); onData(r.data); partCtx?.reload(); return; }   // pd1: Hand over's counts follow
     setErr(r.message);
     setChanged(r.changed ?? null);
   };

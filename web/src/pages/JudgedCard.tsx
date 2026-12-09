@@ -61,6 +61,7 @@ function SendBack({ guessId, label, onDone, onCancel }: { guessId?: string; labe
   };
   return (
     <form className="stack-sm send-back" onSubmit={(e) => { e.preventDefault(); if (ready) void go(); }} aria-label={label}>
+      {guessId && <p className="small">This returns the whole case to Prepare, with this link open to be judged again.</p>}
       <label htmlFor={id} className="small"><strong>Why send it back? (required)</strong></label>
       <input id={id} ref={box} type="text" value={reason} maxLength={240} onChange={(e) => setReason(e.target.value)} disabled={busy}
         placeholder="e.g. the other entry gives a different date of birth" />
@@ -88,7 +89,7 @@ function Judgment({ g, records, onSent }: { g: CaseGuess; records: Record<string
       {look && (
         <p className="small new-look-line">
           <strong>Needs a new look:</strong> {look.records.length === 1 ? "the record " : "the records "}
-          {look.records.map((r, i) => <span key={r}>{i ? (i === look.records.length - 1 ? " and " : ", ") : ""}<span className="mono">{r}</span></span>)}
+          {look.records.map((r, i) => <span key={r}>{i ? (i === look.records.length - 1 ? " and " : ", ") : ""}{records[r] ? <>{recWords(records[r])} <span className="mono muted">({r})</span></> : <span className="mono">{r}</span>}</span>)}
           {" "}changed in the office since the hand-over. Send it back so Prepare judges it again.
         </p>
       )}

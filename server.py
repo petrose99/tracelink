@@ -56,6 +56,8 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint, and its latest
                                   re-check after an amendment (rc1, python -m tracelink.recheck): holds, line, when}
+  GET /api/parts                  the part (Prepare or Decide) each open case copy is in, and each Prepare check's
+                                  worklist line (pd1 part 3)
   GET /api/waiting                for each open case copy, how many office records and amendments are new or changed
                                   since it was made: {waiting: {ref: count}} (sh1; cases without a copy are not compared)
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
@@ -297,7 +299,9 @@ class World:
         gs = self.copies.run(ref, Guess.listing)
         judged = [{**{k: g.get(k) for k in ("guessId", "kind", "a", "b", "aName", "bName", "status", "decisionReason",
                                             "decidedBy", "decidedAt", "sentBackReason", "refs")},
-                   "adds": g.get("status") == "accepted" and bool((g.get("whatIf") or {}).get("added"))}
+                   "adds": g.get("status") == "accepted" and bool((g.get("whatIf") or {}).get("added")),
+                   "addsChecks": sorted({f.get("check") for f in (g.get("whatIf") or {}).get("added") or () if f.get("check")})
+                   if g.get("status") == "accepted" else []}
                   for g in gs if g.get("status") in ("accepted", "rejected")]
         open_ = [g["guessId"] for g in gs if g.get("status") == "proposed"]
         # The strip's "{n} left to judge" in Prepare: suggestions waiting, plus record-matching pairs not yet judged
@@ -528,6 +532,31 @@ class World:
                                     "changes": r.get("changes") or [], "differences": r.get("differences") or [],
                                     "history": every.get(ref, [])} if r else None}
         return 200, {"closed": out}
+
+    def parts(self):
+        """GET /api/parts: the part each open case copy is in, for the worklist's status (pd1 part 3), and the
+        worklist line of each check routed to Prepare, for cases not opened yet (they open in the part their row's
+        `relPart` gives). A copy whose part cannot be read is left out."""
+        out = {}
+        for ref in self.copies.open_copies():
+            if not FIRM.match(ref):
+                continue
+            try:
+                st = self.copies.part(ref)
+            except Exception:   # noqa: BLE001 - one unreadable copy does not hide the others
+                continue
+            if not st or not st.get("part"):
+                continue
+            line = None
+            if st["part"] == "prepare":
+                if st.get("sentBack"):
+                    line = "Sent back from Decide"
+                else:
+                    line = next((w.get("line") for w in (st.get("route") or {}).get("why") or () if w.get("line")), None)
+            out[ref] = {"part": st["part"], "line": line, "firstLook": bool(st.get("firstLook"))}
+        lines = {r["check"]: Routing.worklist_line(r) for r in (self.routing or {}).get("routes", [])
+                 if r.get("part") == "prepare"}
+        return 200, {"parts": out, "routes": lines}
 
     def waiting(self):
         """GET /api/waiting: for each open case copy, how many records and amendments in the office store are new or
@@ -1134,6 +1163,8 @@ def handler(world):
                 return world.closed()
             if path == "/api/waiting":
                 return world.waiting()
+            if path == "/api/parts":
+                return world.parts()
             if path == "/api/agent/queue":
                 return world.agent_queue(qs)
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)

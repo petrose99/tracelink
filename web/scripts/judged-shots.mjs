@@ -57,6 +57,13 @@ for (const w of [390, 1440]) {
   for (const words of ["are one person", "Accepted by", "raises", "What would show this is wrong"])
     if (!text.includes(words)) fail(`card lacks "${words}"`);
   if (await page.locator("#guess-h").count() && !(await page.locator(".not-judged #guess-h").count())) fail("suggestions card still in Decide's main column");
+  // pd1 part 3: beside a judgment that makes a check fire, nothing says "no check fired" alone.
+  const said = await page.evaluate(() => [".case-head", "section[aria-labelledby='why-h'] .band-top", ".first-look", "section[aria-labelledby='rel-h']"]
+    .map((q) => document.querySelector(q)?.textContent?.replace(/\s+/g, " ") ?? ""));
+  console.log(w, "head/band/look/rel:", said.map((x) => x.slice(0, 160)));
+  if (said[0].match(/No check fired:/)) fail("the tag still says no check fired");
+  if (said[2] && !said[2].includes("fires on this case's copy")) fail("the first question does not name the check on the copy");
+  if (!said[3].includes("also fires")) fail("Relationships does not say the check fires on the copy");
   // The card comes before the brief.
   const before = await page.evaluate(() => {
     const a = document.getElementById("judged-h"), b = document.getElementById("brief-me");
@@ -107,7 +114,7 @@ await api("part", { action: "handover", wrong: "Different dates of birth on the 
     await axe(page, "not yet judged open");
     await page.locator(".judged-card").screenshot({ path: `${out}/not-judged-${ref}-1440.png` });
     // Asking the agent from Decide: one confirmation, then the case is in Prepare and the agent is asked there.
-    await page.locator(".not-judged").getByRole("button", { name: "Ask the AI agent for missing links" }).click();
+    await page.locator(".judged-card").getByRole("button", { name: "Ask the AI agent for missing links" }).click();
     await page.getByText("This returns the case to Prepare").waitFor();
     await axe(page, "agent confirm");
     await page.locator(".agent-return").screenshot({ path: `${out}/agent-return-${ref}-1440.png` });

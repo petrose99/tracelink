@@ -790,6 +790,7 @@ details .blind-notes { margin-top: 6px; }
 .closed-status { color: var(--ink); }
 .status-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .status-badges .badge { font-weight: 500; }
+.part-line { display: block; margin-top: 2px; }
 .strip-head { font-size: 15px; margin-top: 8px; }
 .recheck-line .badge { margin-right: 4px; }
 /* sh1 part 6: the closed case's folds (the amendment, decisions) and the gone-finding line on a hit card */
@@ -942,5 +943,6 @@ details .blind-notes { margin-top: 6px; }
 .not-judged > .card { margin-top: 8px; box-shadow: none; }
 .send-back input, .judged-card input { width: 100%; }
 .agent-return p { margin: 0; }
+.judged-card .row > .agent-return { flex-basis: 100%; padding-top: 8px; border-top: 1px solid var(--line); }
 .case-brief > .judged-card { margin-bottom: 16px; }
 #judged-h { scroll-margin-top: 96px; }

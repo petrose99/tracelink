@@ -6,6 +6,7 @@
 //   node scripts/look-shots.mjs <base> <outdir> <ref at 1440> <ref at 390>
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { toNextStep } from "./first-look.mjs";
 const req = createRequire(new URL("../package.json", import.meta.url));
 const { chromium } = req("playwright-core");
 const axeSrc = readFileSync(req.resolve("axe-core/axe.min.js"), "utf8");
@@ -47,7 +48,7 @@ for (const [i, w] of [1440, 390].entries()) {
   const errs = [];
   page.on("pageerror", (e) => errs.push(String(e)));
   await page.goto(`${base}/#/case/${r}`);
-  await page.waitForSelector("#next-h");
+  await toNextStep(page);
   await page.click("#brief-me");
   await page.waitForSelector(".brief-out", { timeout: 60000 }).catch(() => errs.push("no brief"));
   await signOff(page, errs);

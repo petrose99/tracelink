@@ -9,6 +9,7 @@ import { routeInDrawing } from "../routeDrawing";
 import { PLAIN_VIEW, routeList, type RouteView } from "../routeMoney";
 import { ROUTE_EVENT, routeParam, dropRouteParam } from "../routeLink";
 import { Term } from "../components";
+import { andWords, copyFires, usePart } from "../parts";
 import { GraphPanel, Overview, RelDrawing, RelTable, SelDetail, StyleEditor, loadStyles, nodeText, saveStyles, selNodes, visiblePart, withoutTypes, type Part, type Placement, type Sel, type TypeSwitches } from "./RelDrawing";
 import { PHONE_MEDIA, type KindKey, type StyleRules } from "../graphStyle";
 import type { LayoutMode, NeoGraphView } from "../graphView";
@@ -109,9 +110,15 @@ function RelBody({ r, proof }: { r: CaseRelationships; proof?: ReadonlySet<strin
   }, [r.ref]);
   const drawn = d?.state === "ok" && d.data.nodes.length > 1;
   const questions = [...r.questions].sort((x, y) => x.id.localeCompare(y.id));   // a fixed order, never by rank (Graph Interaction Rule 6)
+  const fires = copyFires(usePart()?.st);   // pd1: a link accepted in Prepare made a check fire on the copy
   return (
     <>
-      <p className="band-main">{relSentence(r)}</p>
+      <p className="band-main">{fires.length ? relSentence(r).replace(", and no possible link names it.", " in the office's records.") : relSentence(r)}</p>
+      {fires.length > 0 && (
+        <p className="small">
+          On this case's copy, with the link accepted in Prepare, {andWords(fires)} also fires. The drawing does not draw accepted links.
+        </p>
+      )}
       {d === null ? (
         <p className="muted small" role="status">Drawing this firm's links…</p>
       ) : drawn ? (

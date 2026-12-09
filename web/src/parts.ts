@@ -13,7 +13,9 @@ export interface PartMove { action: string; at: string; officer: string | null; 
 export interface PartJudged { guessId: string; kind: string; a: string; b: string; aName?: string; bName?: string; status: string;
   decisionReason?: string; decidedBy?: string; decidedAt?: string; sentBackReason?: string; refs?: string[];
   /** What the nine checks find with it, on this case's copy (the real finding, not a what-if, once accepted). */
-  adds?: boolean }
+  adds?: boolean;
+  /** The checks that accepted link makes fire on this case's copy (R4, …). */
+  addsChecks?: string[] }
 export interface PartState {
   ref: string;
   copy: "none" | "open" | "sealed";
@@ -82,6 +84,9 @@ function loadSeen(firm: string): string[] {
 export interface PartCtxValue {
   firm: string;
   st: PartState | null;
+  /** False until the first read of the part answered (null or not): Next step waits for it, so it never flashes on
+   * a case whose first question is still unanswered. */
+  loaded: boolean;
   /** The part on screen: `?part=` when given, else the part the case is in. */
   view: PartName | null;
   /** The records of the case the officer opened on this page (kept for this browser tab). */
@@ -96,6 +101,7 @@ export interface PartCtxValue {
 
 export function usePartState(firm: string, asked: string | null): PartCtxValue {
   const [st, setSt] = useState<PartState | null>(null);
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [seen, setSeen] = useState<string[]>(() => loadSeen(firm));
   const [said, say] = useState("");
   const reload = useCallback(() => { casePart(firm).then(setSt); }, [firm]);
@@ -108,8 +114,8 @@ export function usePartState(firm: string, asked: string | null): PartCtxValue {
     // one copy), so the case has its part.
     casePart(firm).then(async (s) => {
       if (s && s.copy === "none" && (await caseCopy(firm, "open")).ok) s = await casePart(firm);
-      if (live) setSt(s);
-    });
+      if (live) { setSt(s); setLoadedFor(firm); }
+    }, () => { if (live) setLoadedFor(firm); });
     const again = (e: Event) => { if ((e as CustomEvent).detail === firm) casePart(firm).then((s) => { if (live) setSt(s); }); };
     window.addEventListener(CASE_CLOSED, again);
     return () => { live = false; window.removeEventListener(CASE_CLOSED, again); };
@@ -129,8 +135,23 @@ export function usePartState(firm: string, asked: string | null): PartCtxValue {
   }, [firm]);
   const part = st?.part ?? null;
   const view = part && (asked === "prepare" || asked === "decide") ? asked : part;
-  return { firm, st, view, seen, markSeen, move, reload, said, say };
+  // Keyed to the firm: on the first render after the case changes, the old case's answer does not count.
+  const loaded = !!firm && loadedFor === firm;
+  return { firm, st, loaded, view, seen, markSeen, move, reload, said, say };
 }
 
 export const PartCtx = createContext<PartCtxValue | null>(null);
 export const usePart = () => useContext(PartCtx);
+
+/** The checks that fire on this case's copy only because of links accepted in Prepare (none before a judgment).
+ * The worklist ran on the office's records before them, so the page says both, never "no check fired" alone. */
+export function copyFires(st: PartState | null | undefined): string[] {
+  const out = new Set<string>();
+  for (const j of st?.judged ?? []) if (j.status === "accepted" && j.adds) (j.addsChecks ?? []).forEach((c) => out.add(c));
+  return [...out].sort();
+}
+
+/** "R4", "R4 and R7", "R2, R4 and R7". */
+export function andWords(xs: string[]): string {
+  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+}

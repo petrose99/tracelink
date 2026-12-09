@@ -251,3 +251,49 @@ def test_decide_page_puts_the_judgments_first_and_folds_what_is_open():
     assert "Return to Prepare and ask" in gc and 'action: "agent"' in gc
     assert "Made before the hand-over; run it again to include the judged links." in (web / "pages" / "BriefPanel.tsx").read_text()
     assert "Handed over to Decide by" in (web / "pages" / "CloseCase.tsx").read_text()
+
+
+def test_the_worklist_reads_each_open_cases_part_and_the_prepare_lines(site):
+    """pd1 part 3 (spec §11.3): GET /api/parts gives each open copy's part (it moves on hand-over and send back) and
+    the worklist line of each check routed to Prepare, for cases not opened yet."""
+    base, world, folder = site
+    st, p = call(base, "/api/parts")
+    assert st == 200 and p["parts"] == {}
+    assert p["routes"] == {"R3": "R3 has too few blind results", "R5": "R5 has too few blind results",
+                           "R6": "R6 has too few blind results", "R9": "R9 often raises lawful firms"}
+    ref = "NV-T-043"
+    assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
+    assert call(base, "/api/parts")[1]["parts"][ref] == {"part": "prepare", "line": "R3 has too few blind results",
+                                                        "firstLook": False}
+    assert call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "Two suppliers"})[0] == 200
+    assert call(base, "/api/parts")[1]["parts"][ref] == {"part": "decide", "line": None, "firstLook": False}
+    assert call(base, f"/api/case/{ref}/part", "POST", {"action": "sendback", "reason": "Look again"})[0] == 200
+    assert call(base, "/api/parts")[1]["parts"][ref]["line"] == "Sent back from Decide"
+
+
+def test_an_accepted_link_names_the_checks_it_makes_fire_and_the_page_says_so():
+    """pd1 part 3: GET /part's judged lines carry `addsChecks`; the case page's tag, lede, band, first question and
+    Relationships card read them, so none says "no check fired" alone beside a judgment that makes one fire."""
+    src = (ROOT / "server.py").read_text()
+    assert '"addsChecks"' in src
+    web = ROOT / "web" / "src"
+    assert "copyFires" in (web / "parts.ts").read_text()
+    for f in ("pages/CasePage.tsx", "pages/CaseParts.tsx", "pages/Relationships.tsx"):
+        assert "copyFires(" in (web / f).read_text(), f
+    wl = (web / "pages" / "Worklist.tsx").read_text()
+    assert "ready to decide" in wl and "preparing" in wl and "caseParts()" in wl
+
+
+def test_judged_lines_name_the_checks_an_accepted_link_makes_fire(site):
+    base, world, folder = site
+    ref = "NV-T-043"
+    assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
+    wi = json.dumps({"added": [{"check": "R4", "title": "", "members": [], "names": []}], "gone": []})
+
+    def put(db):
+        db.execute("CREATE (x:Guess {guessId: 'g-90', kind: 'same', a: 'NV-P-001', b: 'NV-P-002', refs: [], "
+                   "status: 'accepted', decidedBy: 'Ana', decidedAt: '2026-12-09T09:00:00Z', whatIf: $w})", {"w": wi})
+        db.flush()
+    world.copies.run(ref, put)
+    j = next(x for x in call(base, f"/api/case/{ref}/part")[1]["judged"] if x["guessId"] == "g-90")
+    assert j["adds"] is True and j["addsChecks"] == ["R4"]
