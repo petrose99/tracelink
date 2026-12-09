@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/petrose99/tracelink/actions/workflows/ci.yml/badge.svg)](https://github.com/petrose99/tracelink/actions/workflows/ci.yml)
 
+## Use case
+
 A worklist for tax officers: links that firms did not declare, found in records the tax office already holds, and
 worked case by case in Relate. It is for the officer who has to decide which firm to write to this month, and for the
 reviewer who later has to check that decision.
@@ -51,7 +53,17 @@ given as many picks on the same plants, reach fewer schemes: largest turnover 12
 rotation 4, random draw 5. Every family, every miss and why: [docs/BLIND-RESULTS.md](docs/BLIND-RESULTS.md). What
 the numbers cannot show, with two worked cases where the checks are wrong: [docs/LIMITS.md](docs/LIMITS.md).
 
-## What Relate does here
+## How it uses Relate
+
+**Mode: single file.** The office store ships as one Relate file, `data/demo.rl`, and every case gets its own file,
+`cases/<ref>.rl`. A single file suits casework: a judge needs no server, a case can be copied, handed over and sealed
+by its sha256, and checked again with one command. An optional Neo4j server can stand in for the office
+store; the nine checks give the same rows on both.
+
+**What the graph models.** Norvale's tax records as the office holds them: firms, people and parties abroad; returns,
+customs entries, invoices, bank accounts and payments; the register links between them (who directs, owns, holds or
+shares an address); and the work done on them: the checks' findings, record-linkage matches, the agent's steps and the
+officer's decisions. 18 record types and 23 link types, listed in [docs/MODEL.md](docs/MODEL.md).
 
 - **The office store and the checks.** The nine checks are plain Cypher files (`checks/R1.cypher` to `R9.cypher`).
   They run over Bolt on the office graph server (Neo4j Community in Docker), or on the single-file Relate store
@@ -73,7 +85,7 @@ More: [the office store and the case file](docs/CASE-FILE.md) ·
 [every Relate feature used, the CLI and the no-install demo](docs/RELATE.md) · [MCP](docs/MCP.md) ·
 [the model](docs/MODEL.md)
 
-## Run it
+## Setup and run
 
 You need Python 3.12. The front-end ships built in `web/dist`, so Node is not needed. From a fresh clone to the first
 screen took 16 seconds on a 2-core server (clone, `pip install` without a cache, start).
@@ -93,6 +105,15 @@ We ran it on Google AI Studio's OpenAI-compatible endpoint
 (`LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`) with `LLM_MODEL=gemma-4-31b-it`; when Gemma
 is busy, Tracelink falls back to `gemini-3.5-flash-lite`. Any OpenAI-compatible endpoint works. `.env` is
 git-ignored; never commit a key.
+
+## Where the data lives
+
+- `data/demo.rl`: the office store, one Relate file in the repo (1.6 MB), rebuilt by `world/generate.py`. With
+  `docker compose up`, the same records load into a Neo4j volume on your machine.
+- `cases/<ref>.rl`: each opened case's own Relate copy, with its seal `cases/<ref>.seal.json` once closed, and the
+  officer's rejections in `cases/review.rl`. The folder is git-ignored and stays on your machine.
+- `examples/case-file/`: one sealed demo case and an altered copy, for `verify_case`. The no-install demo keeps
+  nothing; it works in the browser's memory.
 
 ## Read more
 
