@@ -297,16 +297,59 @@ def case_hits(hits, ref):
     return [h for h in hits if ref in h["members"]]
 
 
+# ---------- a second review (step ro2) ----------
+# A sealed case is never written again. When its re-check says the decision no longer holds, the officer can open a
+# second review: a new case copy of the same firm, made from the office store as it is now (amendments included),
+# under its own file name. Review 1 is cases/<ref>.rl; review n (n >= 2) is cases/<ref>.r<n>.rl with its .json,
+# .seal.json and .info.json beside it, and cases/<ref>.r<n>.reopen.json saying which sealed review it follows and why.
+# The case's current review is the highest n with a .reopen.json.
+
+STEM = re.compile(r"^(?P<ref>.+?)(?:\.r(?P<n>[2-9]|[1-9]\d+))?$")
+
+
+def stem(ref, review=1):
+    """The file name stem of a case's review: <ref> for the first, <ref>.r<n> after."""
+    return ref if review <= 1 else f"{ref}.r{review}"
+
+
+def split_stem(name):
+    """(ref, review) from a file name stem: "NV-T-048.r2" -> ("NV-T-048", 2)."""
+    m = STEM.match(name)
+    return m["ref"], int(m["n"] or 1)
+
+
+def this_review(entries, ref):
+    """The ledger lines on case `ref` that belong to its current review: those after its last "reopen" line, that line
+    included (all of them while the case has had one review)."""
+    mine = [e for e in entries if e.get("case") == ref]
+    last = max((i for i, e in enumerate(mine) if e.get("decision") == "reopen"), default=0)
+    return mine[last:]
+
+
+def current_review(folder, ref):
+    """The case's current review number: 1, or the highest n with cases/<ref>.r<n>.reopen.json."""
+    n = 1
+    while (pathlib.Path(folder) / f"{stem(ref, n + 1)}.reopen.json").is_file():
+        n += 1
+    return n
+
+
 class CaseCopy:
     """One case's Relate file. The caller keeps every call on one thread (the server: the case's own worker)."""
 
-    def __init__(self, ref, folder=CASES):
-        self.ref, self.folder = ref, pathlib.Path(folder)
-        self.path = self.folder / f"{ref}.rl"
-        self.export = self.folder / f"{ref}.json"
-        self.seal_path = self.folder / f"{ref}.seal.json"
-        self.info_path = self.folder / f"{ref}.info.json"
+    def __init__(self, ref, folder=CASES, review=1):
+        self.ref, self.folder, self.review = ref, pathlib.Path(folder), review
+        self.stem = stem(ref, review)
+        self.path = self.folder / f"{self.stem}.rl"
+        self.export = self.folder / f"{self.stem}.json"
+        self.seal_path = self.folder / f"{self.stem}.seal.json"
+        self.info_path = self.folder / f"{self.stem}.info.json"
+        self.reopen_path = self.folder / f"{self.stem}.reopen.json"     # review 2 on: the review it follows (ro2)
         self.db = None
+
+    def reopened(self):
+        """For a second (or later) review: {review, after: {review, file, seal, sealSha256, ...}, why, ...}; else None."""
+        return json.loads(self.reopen_path.read_text()) if self.review > 1 and self.reopen_path.is_file() else None
 
     @property
     def sealed(self):
@@ -432,10 +475,11 @@ class CaseCopy:
                 "checks": checks_version(), "relate": relate.__version__,
                 "model": doc["version"] if doc else None,
                 "result": [{k: h[k] for k in ("check", "title", "members", "value", "why", "refs")} for h in result],
-                "decisions": [e for e in decisions if e.get("case") == self.ref and e.get("decision") != "close"],
+                "decisions": [e for e in this_review(decisions, self.ref) if e.get("decision") != "close"],
                 **({"outcome": outcome} if outcome else {}),
                 **({"letter": letter} if letter else {}),
                 **({"parts": parts} if parts else {}),
+                **({"review": self.review, "follows": (self.reopened() or {}).get("after")} if self.review > 1 else {}),
                 "sealedAt": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
         seal["sealSha256"] = seal_sha256(seal)
         self.seal_path.write_text(json.dumps(seal, indent=1))
@@ -475,37 +519,50 @@ class Desk:
         with self.lock:
             if ref not in self.desks:
                 pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix=f"case-{ref}")
-                self.desks[ref] = (pool, CaseCopy(ref, self.folder), threading.Lock())
+                self.desks[ref] = (pool, CaseCopy(ref, self.folder, current_review(self.folder, ref)),
+                                   threading.Lock())
             return self.desks[ref]
+
+    def review(self, ref):
+        """The case's current review number (1, or 2 and on after a reopen, step ro2)."""
+        return self._desk(ref)[1].review
+
+    def stem(self, ref):
+        """The file name stem of the case's current review (cases/<stem>.rl)."""
+        return self._desk(ref)[1].stem
 
     def summary(self):
         """How many case files exist and how many are sealed (for the header line)."""
         total = sealed = 0
         for f in sorted(self.folder.glob("*.info.json")):
-            ref = f.name[: -len(".info.json")]
-            if (self.folder / f"{ref}.rl").is_file():
+            name = f.name[: -len(".info.json")]
+            if (self.folder / f"{name}.rl").is_file():
                 total += 1
-                if (self.folder / f"{ref}.seal.json").is_file():
+                if (self.folder / f"{name}.seal.json").is_file():
                     sealed += 1
         return {"total": total, "sealed": sealed}
 
     def open_copies(self):
-        """The refs of the case copies in the folder that are not sealed (sh1 part 7: only these are compared with
+        """The refs of the cases whose current review's copy is not sealed (sh1 part 7: only these are compared with
         the office for the worklist's "New records since the copy")."""
         out = []
         for f in sorted(self.folder.glob("*.info.json")):
-            ref = f.name[: -len(".info.json")]
-            if (self.folder / f"{ref}.rl").is_file() and not (self.folder / f"{ref}.seal.json").is_file():
+            name = f.name[: -len(".info.json")]
+            ref, n = split_stem(name)
+            if n != current_review(self.folder, ref):
+                continue
+            if (self.folder / f"{name}.rl").is_file() and not (self.folder / f"{name}.seal.json").is_file():
                 out.append(ref)
         return out
 
     def shown(self, ref):
         """The file's path as the page shows it: from the repo root when it is inside it."""
-        p = (self.folder / f"{ref}.rl").resolve()
+        p = (self.folder / f"{self.stem(ref)}.rl").resolve()
         return str(p.relative_to(ROOT)) if p.is_relative_to(ROOT) else str(p)
 
     def status(self, ref):
-        """What the case page shows: no copy yet, an open copy (its size, source, checks), or a sealed one."""
+        """What the case page shows: no copy yet, an open copy (its size, source, checks), or a sealed one. A second
+        review (ro2) also says which review it is and the sealed review it follows."""
         pool, cc, _ = self._desk(ref)
         info = cc.info() if cc.exists() else None
         if info is None:
@@ -514,9 +571,76 @@ class Desk:
                **{k: info.get(k) for k in ("source", "copiedAt", "firms", "why", "records", "links", "readMs",
                                            "writeMs", "check", "matchedIn", "copiedWith", "pullFailed",
                                            "model", "modelProblem", "madeBy")}}
+        if cc.review > 1:
+            out["review"], out["reopened"] = cc.review, cc.reopened()
         if cc.sealed:
             out["seal"] = cc.seal_info()
         return out
+
+    def earlier(self, ref):
+        """The case's earlier, sealed reviews, oldest first: [{review, file, seal}] (ro2: read only)."""
+        out = []
+        for n in range(1, self.review(ref)):
+            cc = CaseCopy(ref, self.folder, n)
+            if cc.sealed:
+                out.append({"review": n, "file": cc.path.name, "seal": cc.seal_info()})
+        return out
+
+    def reopen(self, ref, why):
+        """Open the next review of a sealed case (step ro2): a new copy of the case made from the office store as it
+        is now, with the office's amendments to its records applied, under its own file name. The sealed review's
+        files are never written again. `why`: what the .reopen.json keeps besides the link (who, when, the re-check
+        line). Returns the new copy's status; None if there is no copy; ValueError if the current review is open."""
+        pool, cc, busy = self._desk(ref)
+        with busy:
+            if not cc.exists() or cc.info() is None:
+                return None
+            if not cc.sealed:
+                raise ValueError("this case is open; only a closed and sealed case can get a second review")
+            first = cc.seal_info()
+            new = CaseCopy(ref, self.folder, cc.review + 1)
+            link = {"case": ref, "review": new.review,
+                    "after": {"review": cc.review, "file": cc.path.name, "seal": cc.seal_path.name,
+                              "sealSha256": first.get("sealSha256"), "sealedAt": first.get("sealedAt"),
+                              "outcome": first.get("outcome")}, **why}
+            if self.opened:
+                self._settling[ref] = threading.Event()
+            pool.submit(cc.close).result()
+            new.reopen_path.write_text(json.dumps(link, indent=1))
+            with self.lock:
+                self.desks[ref] = (pool, new, busy)
+            try:
+                self._make(ref, pool, new)
+                keys = pool.submit(lambda: copy_keys(new.open())).result()
+                amds = self.amended(sorted(keys)) if keys else []
+                if amds:
+                    src = (new.info() or {}).get("source") or "office store"
+                    pool.submit(lambda: apply_amendments(new.open(), amds, src)).result()
+
+                def follows(db):
+                    db.execute("MATCH (c:CaseCopy) SET c.review = $n, c.follows = $sha",
+                               {"n": new.review, "sha": first.get("sealSha256")})
+                    db.flush()
+                pool.submit(lambda: follows(new.open())).result()
+                chk = pool.submit(new.check, self.hits).result()
+                pool.submit(new.note, check=chk, review=new.review,
+                            amendmentsApplied=[a["id"] for a in amds]).result()
+            except BaseException:
+                pool.submit(new.close).result()
+                for p in (new.path, new.export, new.info_path, new.reopen_path):
+                    p.unlink(missing_ok=True)
+                with self.lock:
+                    self.desks[ref] = (pool, cc, busy)
+                ev = self._settling.pop(ref, None)
+                if ev:
+                    ev.set()
+                raise
+        if self.opened:
+            try:
+                self.opened(ref)
+            finally:
+                self._settling.pop(ref).set()
+        return self.status(ref)
 
     def open(self, ref):
         """Make the copy if there is none (a copy kept from an earlier run is opened as it is)."""

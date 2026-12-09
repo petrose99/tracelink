@@ -24,7 +24,7 @@ import { LetterStage } from "./LetterStage";
 import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
 import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
-import { ClosedLine, CloseCase, useRecheck } from "./CloseCase";
+import { ClosedLine, CloseCase, SecondReviewLine, useRecheck } from "./CloseCase";
 import { PartCtx, andWords, copyFires, usePart, usePartState } from "../parts";
 import { DecideWaits, FirstLook, HandOver, NewLookWaits, PartStrip, PrepareBriefNote, PreparedLine } from "./CaseParts";
 
@@ -91,6 +91,7 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
   );
   const rail = (
     <aside className="rail" aria-label={prep ? "Hand over and case file" : "Next step and decision"}>
+      <SecondReviewLine />
       <ClosedLine />
       {prep && lockFor("analyst", <HandOver caseRef={c.ref} />)}
       {prep && pc.st!.part !== "prepare" && <PreparedLine />}

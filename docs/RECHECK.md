@@ -57,12 +57,52 @@ five cases, and eleven stay quiet. The run takes about 0.6 seconds.
 `--demo` picks the first sealed case with a common-director finding and amends its latest company tax return to
 declare the other firm as related, which is the answer an information request hopes for.
 
+## Opening a second review
+
+When the latest re-check of a sealed case says "No longer holds", the case page shows "Open a second review" under
+the re-check line. Only the officer can press it; the analyst sees the button greyed out with a note saying whose
+part it is, and `POST /api/case/<ref>/reopen` sent as the analyst answers 403. A case that still holds, or that no
+re-check has touched, answers 409.
+
+The second review is a new case copy of the same firm, made from the office store as it is now. The amendments the
+office holds for the copy's records are applied to it, as "Pull them in" does on an open copy. Its files sit beside
+the first review's under a name of their own:
+
+| Review | Files in `cases/` |
+| --- | --- |
+| First | `<ref>.rl`, `<ref>.json`, `<ref>.seal.json`, `<ref>.info.json` |
+| Second | `<ref>.r2.rl`, `<ref>.r2.json`, `<ref>.r2.seal.json`, `<ref>.r2.info.json`, `<ref>.r2.reopen.json` |
+
+`<ref>.r2.reopen.json` says which review the second one follows: the first review's file, seal and seal fingerprint,
+its outcome, who opened the second review, when, and the re-check line that sent it back. The copy's `CaseCopy` note
+carries `review: 2` and `follows: <first seal fingerprint>`. A third review, if the second comes back too, is `.r3`.
+
+The first review's four files are never written again, so `python -m tracelink.verify_case cases/<ref>.seal.json`
+still passes on them. The review ledger gets one `reopen` line: who, when, why, the amendments, and the seal it
+follows.
+
+The second review is an ordinary open case. It opens in Prepare or Decide by the same rules as any case, needs its
+own case brief, and keeps its own moves: ledger lines from before the `reopen` line stay with the first review. At
+the top of the case page a "Second review" card says when and by whom the first review was closed, how it ended,
+its seal fingerprint and the amendment it no longer holds after. "Read the first review" opens the first review's
+outcome, letter, findings and re-checks read-only, with "Check this review again" on its seal. On the worklist the
+case's status reads "Second review" followed by its part, and the Status filter has a "Second review" option.
+
+Closing the second review seals `<ref>.r2.rl` with a seal of its own, which names the first: `review: 2` and
+`follows` (the first review's file, seal and fingerprint). From then on the re-check reads the second review's seal
+only; the first was answered when the second review opened.
+
+On the demo, NV-T-048 comes back after the setup and the button is there to press; the setup does not press it.
+`tests/test_reopen.py` opens and closes the second review on a fresh demo state.
+
 ## Not done yet
 
 - The office store's own worklist does not read amendments: the nine checks there still see the old records. The
   re-check applies amendments only on the case's throwaway copy.
-- A case that no longer holds goes back to the officer as a line, not as open work: the sealed case refuses new
-  steps, and the app has no way yet to start a second review of the same firm.
+- The no-install demo in the browser cannot open a second review: the button's place says it needs the server.
+- A second review still shows the office's finding at the top of the case page, because the office's worklist does
+  not read amendments. The "Second review" card says what the nine checks find on the new copy (on the demo:
+  nothing for NV-T-048), so the officer can weigh one against the other.
 - The no-install demo in the browser does not run re-checks. Its builder runs the demo setup once and ships the
   result, so a closed case that came back is there to read.
 - A real office needs its source systems to report changes with a date. If a system keeps only the latest

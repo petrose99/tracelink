@@ -73,10 +73,14 @@ def keys_of(script):
 
 
 def sealed(folder):
-    """[(seal, its folder)] for every sealed case file in `folder` (cases/, or a folder of case-file folders)."""
+    """[(seal, its folder)] for every sealed case file in `folder` (cases/, or a folder of case-file folders). A
+    review that a later review follows (step ro2) is left out: it was answered by opening the next one."""
     folder = pathlib.Path(folder)
     out = []
     for p in sorted(folder.glob("*.seal.json")) + sorted(folder.glob("*/*.seal.json")):
+        ref, n = C.split_stem(p.name[: -len(".seal.json")])
+        if C.current_review(p.parent, ref) != n:
+            continue
         try:
             s = json.loads(p.read_text())
             s["result"], s["export"]

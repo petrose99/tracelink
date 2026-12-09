@@ -60,14 +60,14 @@ function Result({ run, firm, altered }: { run: Run; firm: string; altered: boole
 /** "Check this case again" in the closed line (sh1 part 5): runs verify_case on the server; "See a check fail" checks the
  * shipped altered copy. On the static site (sh1 part 9) a case the build sealed is checked in the browser, and "See a
  * check fail" is left out (it needs the server's altered case file). */
-export function CheckAgain({ firm }: { firm: string }) {
+export function CheckAgain({ firm, review }: { firm: string; review?: number }) {
   const [run, setRun] = useState<Run>({ state: "idle" });
   const [bad, setBad] = useState<Run>({ state: "idle" });
   useEffect(() => { setRun({ state: "idle" }); setBad({ state: "idle" }); }, [firm]);
   const go = async (altered: boolean) => {
     const set = altered ? setBad : setRun;
     set({ state: "running" });
-    const r = await verifyCase(firm, altered);
+    const r = await verifyCase(firm, altered, review);
     set(r.ok ? { state: "done", r: r.data } : { state: "error", message: r.message });
   };
   return (
@@ -75,10 +75,10 @@ export function CheckAgain({ firm }: { firm: string }) {
       <p className="small">Make sure the sealed file has not changed since it was closed and still gives the officer&rsquo;s result.</p>
       <div className="row">
         <button type="button" className="btn" onClick={() => go(false)} disabled={run.state === "running"}
-          aria-describedby="check-again-out">{run.state === "running" ? "Checking…" : "Check this case again"}</button>
+          aria-describedby={`check-again-out${review ? `-${review}` : ""}`}>{run.state === "running" ? "Checking…" : review ? "Check this review again" : "Check this case again"}</button>
       </div>
-      <div id="check-again-out" className="stack-sm" aria-live="polite"><Result run={run} firm={firm} altered={false} /></div>
-      {!isStaticSite && <details className="see-fail">
+      <div id={`check-again-out${review ? `-${review}` : ""}`} className="stack-sm" aria-live="polite"><Result run={run} firm={firm} altered={false} /></div>
+      {!isStaticSite && !review && <details className="see-fail">
         <summary className="small">See a check fail</summary>
         <div className="stack-sm" style={{ marginTop: 6 }}>
           <p className="small">A copy of a sealed demo case with one register row taken out.</p>

@@ -366,8 +366,24 @@ def close_entry(case, c):
 
 
 def closings(entries):
-    """{case: its close line} from ledger lines (one close per case; a sealed case cannot close twice)."""
-    return {e["case"]: e for e in entries if e.get("decision") == "close"}
+    """{case: its close line} from ledger lines, for cases closed now: a sealed case cannot close twice, and a case
+    reopened for a second review after its close (step ro2) is open again until that review closes."""
+    out = {}
+    for e in entries:
+        if e.get("decision") == "close":
+            out[e["case"]] = e
+        elif e.get("decision") == "reopen":
+            out.pop(e["case"], None)
+    return out
+
+
+def reopen_entry(ref, review, officer, recheck, seal):
+    """The ledger line for a second review (step ro2): who opened it, when, why (the re-check line) and the seal of
+    the review it follows, which stays as it was."""
+    return {"at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "case": ref, "decision": "reopen",
+            "review": review, "officer": officer, "why": recheck.get("line"),
+            "amendments": recheck.get("amendments") or [], "follows": seal.get("sealSha256"),
+            "followsFile": seal.get("file")}
 
 
 def mark_closed(db, e):

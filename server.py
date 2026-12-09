@@ -56,6 +56,11 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint, and its latest
                                   re-check after an amendment (rc1, python -m tracelink.recheck): holds, line, when}
+  POST /api/case/<ref>/reopen {}  "Open a second review" (ro2, the officer only): when the latest re-check of the sealed
+                                  case says it no longer holds, a new copy of the case is made from the office store as
+                                  it is now, amendments included, as cases/<ref>.r2.rl; the sealed first review is never
+                                  written again. A "reopen" ledger line says who, when, why and which seal it follows
+  GET /api/case/<ref>/reviews     the case's earlier, sealed reviews (read only): each one's seal, close line and re-checks
   GET /api/parts                  the part (Prepare or Decide) each open case copy is in, and each Prepare check's
                                   worklist line (pd1 part 3)
   GET /api/waiting                for each open case copy, how many office records and amendments are new or changed
@@ -65,7 +70,8 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   never written again (python -m tracelink.verify_case checks it)
   POST /api/case/<ref>/verify {altered?}  "Check this case again" (sh1): the same as python -m tracelink.verify_case
                                   cases/<ref>.seal.json --expect <its seal fingerprint>; {altered: true} checks the
-                                  shipped altered demo copy instead (examples/case-file/NV-T-047-altered), to see one fail
+                                  shipped altered demo copy instead (examples/case-file/NV-T-047-altered), to see one fail;
+                                  {review: 1} checks an earlier review's seal (ro2)
   GET /api/case/<ref>/guesses     the agent's guesses on the copy (agent/propose.py), each with what the nine checks
                                   would find if it were true, worked out by this server, never by the agent
   POST /api/case/<ref>/guesses {} the agent reads the copy and proposes guesses (scripted for the demo cases when
@@ -131,7 +137,7 @@ from checks import run as checks  # noqa: E402
 from tracelink import drawing as D  # noqa: E402
 from tracelink import graphapi as G  # noqa: E402
 from tracelink import office as O  # noqa: E402
-from tracelink.casecopy import CASES, Desk, relate_cli  # noqa: E402
+from tracelink.casecopy import CASES, Desk, relate_cli, this_review  # noqa: E402
 from tracelink.agentqueue import AgentQueue, Busy  # noqa: E402
 from tracelink import guesses as Guess  # noqa: E402
 from tracelink import review as Review  # noqa: E402
@@ -316,7 +322,7 @@ class World:
             to_judge = len(open_) + sum(1 for m in ms.get("rows", []) if not m.get("guessId") and (
                 (m.get("whatIf") or {}).get("added") or (m.get("whatIf") or {}).get("gone")))
         closing = Review.closings(self.ledger.entries()).get(ref)
-        moves = [e for e in self.ledger.entries() if e.get("case") == ref and e.get("decision") == "part"]
+        moves = [e for e in this_review(self.ledger.entries(), ref) if e.get("decision") == "part"]
         return 200, {"ref": ref, "copy": "sealed" if sealed else "open", **st, "judged": judged, "open": open_,
                      "toJudge": to_judge,
                      "moves": moves, "closed": {k: closing.get(k) for k in ("outcome", "outcomeLabel", "at", "officer")}
@@ -437,11 +443,19 @@ class World:
                 return 404, {"error": "the altered demo copy is not in this repository"}
             expect = None
         else:
-            st = self.copies.status(ref)
-            if st["state"] != "sealed":
-                return 409, {"error": "this case is not closed and sealed, so there is nothing to check again"}
-            seal_path = self.copies.folder / f"{ref}.seal.json"
-            expect = (st.get("seal") or {}).get("sealSha256")
+            earlier = {r["review"]: r for r in self.copies.earlier(ref)}
+            if body.get("review") is not None and body.get("review") != self.copies.review(ref):
+                got = earlier.get(body.get("review"))      # ro2: an earlier review, sealed and never written again
+                if got is None:
+                    return 404, {"error": "this case has no such earlier review"}
+                seal_path = self.copies.folder / got["file"].replace(".rl", ".seal.json")
+                expect = (got["seal"] or {}).get("sealSha256")
+            else:
+                st = self.copies.status(ref)
+                if st["state"] != "sealed":
+                    return 409, {"error": "this case is not closed and sealed, so there is nothing to check again"}
+                seal_path = self.copies.folder / f"{self.copies.stem(ref)}.seal.json"
+                expect = (st.get("seal") or {}).get("sealSha256")
         try:
             seal = json.loads(seal_path.read_text())
         except (OSError, ValueError) as e:
@@ -497,6 +511,54 @@ class World:
         self.ledger.append(e)
         return 200, {**out, "closed": e}
 
+    def reopen(self, ref, body):
+        """POST /api/case/<ref>/reopen: "Open a second review" (step ro2). Only on a sealed case whose latest re-check
+        says it no longer holds; the role gate keeps it to the officer. A new copy of the case is made from the office
+        store as it is now (amendments included) under its own file name, and a "reopen" line goes to the ledger. The
+        sealed review stays as it was: its file, export and seal are never written again."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        st = self.copies.status(ref)
+        if st["state"] != "sealed":
+            return 409, {"error": "only a closed and sealed case can get a second review" if st["state"] == "open"
+                         else "this case has no copy yet"}
+        seal = st.get("seal") or {}
+        r = Recheck.latest(self.ledger.entries()).get(ref)
+        if not r or r.get("sealSha256") != seal.get("sealSha256"):
+            return 409, {"error": "no re-check has come back on this sealed case, so there is nothing to review again"}
+        if r.get("holds"):
+            return 409, {"error": "the re-check says the decision still holds, so there is nothing to review again"}
+        officer = " ".join(str(body.get("officer") or "").split())[:Review.OFFICER_MAX] or Review.DEFAULT_OFFICER
+        e = Review.reopen_entry(ref, self.copies.review(ref) + 1, officer, r, seal)
+        try:
+            out = self.copies.reopen(ref, {"at": e["at"], "officer": officer, "why": r.get("line"),
+                                           "amendments": e["amendments"]})
+        except ValueError as err:
+            return 409, {"error": str(err)}
+        if out is None:
+            return 409, {"error": "this case has no copy yet"}
+        self.ledger.append(e)
+        self._carry(ref, out)
+        return 200, {**out, "reopen": e}
+
+    def reviews(self, ref):
+        """GET /api/case/<ref>/reviews: the case's earlier reviews, sealed and read only (ro2): each one's seal (its
+        outcome, findings and decisions inside), its close line and the re-checks of that seal."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        entries = [x for x in self.ledger.entries() if x.get("case") == ref]
+        out = []
+        for r in self.copies.earlier(ref):
+            sha = (r["seal"] or {}).get("sealSha256")
+            close = next((x for x in entries if x.get("decision") == "close"
+                          and x.get("at") == ((r["seal"] or {}).get("outcome") or {}).get("at")), None)
+            out.append({**r, "closed": close or (r["seal"] or {}).get("outcome"),
+                        "rechecks": [{k: x.get(k) for k in ("holds", "line", "at", "changes", "differences")}
+                                     for x in entries if x.get("decision") == "recheck" and x.get("sealSha256") == sha]})
+        return 200, {"ref": ref, "review": self.copies.review(ref), "earlier": out}
+
     def letter(self, ref):
         """GET /api/case/<ref>/letter: the information request's state on the case copy (draft, signed, sent)."""
         bad = self._firm(ref)
@@ -542,16 +604,20 @@ class World:
         every = {}                          # sh1 part 6: every re-check line, for "After the seal" on the case page
         for x in entries:
             if x.get("decision") == "recheck":
-                every.setdefault(x["case"], []).append({k: x.get(k) for k in ("holds", "line", "at")})
+                every.setdefault(x["case"], []).append({k: x.get(k) for k in ("holds", "line", "at", "sealSha256")})
         for ref, e in Review.closings(entries).items():
             seal = self.copies.status(ref).get("seal") if FIRM.match(ref) else None
             r = again.get(ref)
+            if r and seal and r.get("sealSha256") and r.get("sealSha256") != seal.get("sealSha256"):
+                r = None        # ro2: a re-check of an earlier review's seal says nothing about this one
             out[ref] = {**{k: e.get(k) for k in ("outcome", "outcomeLabel", "reason", "officer", "at", "letterSent",
                                                         "madeBy")},
                         "sealSha256": (seal or {}).get("sealSha256"),
                         "recheck": {**{k: r.get(k) for k in ("holds", "line", "at")},
                                     "changes": r.get("changes") or [], "differences": r.get("differences") or [],
-                                    "history": every.get(ref, [])} if r else None}
+                                    "history": [{k: h[k] for k in ("holds", "line", "at")} for h in every.get(ref, [])
+                                                if h.get("sealSha256") in (None, r.get("sealSha256"))]} if r else None,
+                        "review": self.copies.review(ref) if FIRM.match(ref) else 1}
         return 200, {"closed": out}
 
     def parts(self):
@@ -574,7 +640,9 @@ class World:
                     line = "Sent back from Decide"
                 else:
                     line = next((w.get("line") for w in (st.get("route") or {}).get("why") or () if w.get("line")), None)
-            out[ref] = {"part": st["part"], "line": line, "firstLook": bool(st.get("firstLook"))}
+            n = self.copies.review(ref)
+            out[ref] = {"part": st["part"], "line": line, "firstLook": bool(st.get("firstLook")),
+                        **({"review": n} if n > 1 else {})}       # ro2: a second review says so
         lines = {r["check"]: Routing.worklist_line(r) for r in (self.routing or {}).get("routes", [])
                  if r.get("part") == "prepare"}
         return 200, {"parts": out, "routes": lines}
@@ -992,7 +1060,7 @@ class World:
             f.unlink(missing_ok=True)
 
     def _brief_file(self, ref):
-        return self.cases_dir / f"{ref}.brief.json"
+        return self.cases_dir / f"{self.copies.stem(ref)}.brief.json"     # each review has its own (ro2)
 
     def keep_brief(self, ref, out):
         """Keep the brief beside the case copy, with the copy's fingerprint after this run (pulled records included)."""
@@ -1209,6 +1277,7 @@ def handler(world):
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
                             (r"/api/case/([^/]+)/letter", world.letter),
                             (r"/api/case/([^/]+)/part", world.part),
+                            (r"/api/case/([^/]+)/reviews", world.reviews),
                             (r"/api/group/([^/]+)", world.group),
                             (r"/api/case/([^/]+)", world.case)):
                 m = re.fullmatch(pat, path)
@@ -1233,7 +1302,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|verify|guesses|decide|refresh|explanations|pull|match|letter|part)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|verify|guesses|decide|refresh|explanations|pull|match|letter|part|reopen)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -1259,7 +1328,7 @@ def handler(world):
                 body["as"] = self.headers.get(Staff.HEADER).strip().lower()
             try:
                 gate = cm or m
-                if gate and (m or cm.group(2) in ("decide", "match", "close", "letter", "part")):
+                if gate and (m or cm.group(2) in ("decide", "match", "close", "letter", "part", "reopen")):
                     refused = world.role_gate(gate.group(1), "brief" if m else cm.group(2), body)
                     if refused:
                         return self.json(*refused)
@@ -1267,6 +1336,8 @@ def handler(world):
                     return self.json(*world.decide(cm.group(1), body))
                 if cm and cm.group(2) == "close":
                     return self.json(*world.close_case(cm.group(1), body))
+                if cm and cm.group(2) == "reopen":
+                    return self.json(*world.reopen(cm.group(1), body))
                 if cm and cm.group(2) == "verify":
                     return self.json(*world.verify_case(cm.group(1), body))
                 if cm and cm.group(2) == "letter":

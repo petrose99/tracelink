@@ -61,11 +61,11 @@ export function otherPartLine(needed: Role, doing: string): string {
 /** Which role does each action (as tracelink/staff.py ACTION_ROLE); "agent" belongs to the part the case is in. */
 export const ACTION_ROLE: Record<string, Role> = {
   decide: "analyst", match: "analyst", handover: "analyst",
-  sendback: "officer", firstlook: "officer", brief: "officer", letter: "officer", close: "officer",
+  sendback: "officer", firstlook: "officer", brief: "officer", letter: "officer", close: "officer", reopen: "officer",
 };
 const DOING: Record<string, string> = {
   decide: "judge a link", match: "judge a link", handover: "hand the case over", sendback: "send the case back",
-  firstlook: "answer the first question", brief: "ask for a case brief", letter: "work on the letter", close: "close the case",
+  firstlook: "answer the first question", brief: "ask for a case brief", letter: "work on the letter", close: "close the case", reopen: "open a second review",
 };
 
 /** The refusal the server would give for `action` as the person working now, or null (the static site uses it too). */

@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
-import { caseGuesses, closeCase, closedCases, type CaseGuess, type Recheck, type RecheckChange, type SealDecision } from "../data";
+import { caseGuesses, caseReviews, closeCase, closedCases, reopenCase, type CaseGuess, type EarlierReview, type Recheck, type RecheckChange, type SealDecision } from "../data";
+import { isStaticSite } from "../relate/client";
+import { RoleNote } from "../roleSwitch";
+import { useRole } from "../staff";
 import { CLOSE_REASON_MAX, OUTCOMES, OUTCOME_KEYS, type Closed, type OutcomeKey } from "../closing";
 import { useCaseClosed } from "../caseClosed";
 import type { LetterState } from "../letterStage";
@@ -59,6 +62,7 @@ export function ClosedLine() {
             : `Re-checked ${day(again.at)}: ${again.line.replace(/^No longer holds: /, "")} The case is back with you; the sealed file stays as it was.`}
         </p>
         {(again.changes?.length ?? 0) > 0 && <AmendmentFold changes={again.changes!} />}
+        {!again.holds && <ReopenAsk firm={st.firm} />}
       </>)}
       {c.leftOpen.length > 0 && (
         <p className="note-line">{c.leftOpen.length === 1 ? "One suggestion was" : `${c.leftOpen.length} suggestions were`} left open with a note.</p>
@@ -70,6 +74,92 @@ export function ClosedLine() {
       {!st.copy?.inBrowser && <CheckAgain firm={st.firm} />}
       <DecisionsFold decisions={st.copy?.seal?.decisions ?? []} closed={c} after={again?.history ?? (again ? [again] : [])} />
       {st.copy?.inBrowser && <p className="note-line">Kept in this browser&rsquo;s local storage, not on a server.</p>}
+    </section>
+  );
+}
+
+/** ro2: on a sealed case that no longer holds, the officer opens a second review: a new copy of the case from the
+ * office's records as they are now. One confirm line says the sealed file stays as it was. Server only. */
+function ReopenAsk({ firm }: { firm: string }) {
+  const role = useRole();
+  const [ask, setAsk] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  if (isStaticSite)
+    return <p className="note-line">Opening a second review needs the server: run <span className="mono">python server.py</span> (see the README).</p>;
+  const officer = role === "officer";
+  const go = async () => {
+    setBusy(true);
+    setErr(null);
+    const r = await reopenCase(firm);
+    if (r.ok) { window.location.reload(); return; }
+    setBusy(false);
+    setErr(r.message);
+  };
+  return (
+    <div className="stack-sm reopen-ask">
+      {!ask
+        ? <div className="row"><button type="button" className="btn primary" disabled={!officer} aria-describedby={officer ? undefined : "reopen-role"}
+            onClick={() => setAsk(true)}>Open a second review</button></div>
+        : <>
+          <p className="small">A new copy of the case is made from the office&rsquo;s records as they are now, the amendment included. The sealed file stays as it was.</p>
+          <div className="row">
+            <button type="button" className="btn primary" onClick={go} disabled={busy}>{busy ? "Opening…" : "Open the second review"}</button>
+            <button type="button" className="btn" onClick={() => setAsk(false)} disabled={busy}>Cancel</button>
+          </div>
+        </>}
+      {!officer && <RoleNote id="reopen-role" needed="officer" doing="open a second review" />}
+      {err && <p className="small" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/** ro2: at the top of a second review, the review it follows: closed when, by whom, how, its seal and why it came
+ * back, with the first review to read (sealed, never written again) and "Check this case again" on its seal. */
+export function SecondReviewLine() {
+  const st = useCaseClosed();
+  const r = st?.copy?.reopened;
+  const [earlier, setEarlier] = useState<EarlierReview[] | null>(null);
+  const n = st?.copy?.review ?? 1;
+  useEffect(() => {
+    setEarlier(null);
+    if (!st || n < 2) return;
+    let live = true;
+    caseReviews(st.firm).then((e) => { if (live) setEarlier(e); }, () => undefined);
+    return () => { live = false; };
+  }, [st?.firm, n]);  // eslint-disable-line react-hooks/exhaustive-deps
+  if (!st || !r || n < 2) return null;
+  const first = earlier?.find((e) => e.review === r.after.review);
+  const out = r.after.outcome;
+  const fp = (r.after.sealSha256 ?? "").slice(0, 12);
+  const after = (r.why ?? "").replace(/^No longer holds: /, "").replace(/, so .*$/, "").replace(/\.$/, "");
+  const title = n === 2 ? "Second review" : `Review ${n}`;
+  return (
+    <section className="card second-review" aria-labelledby="second-review-h">
+      <h2 id="second-review-h" className="h-small">{title}</h2>
+      <p className="small">
+        The {r.after.review === 1 ? "first" : `review ${r.after.review}`} review was closed {out ? `${day(out.at)} by ${out.officer}: ` : ""}<strong>{out?.outcomeLabel ?? "sealed"}</strong>.
+        {" "}Sealed, fingerprint <span className="mono">{fp}</span>; it no longer holds after {after || "an amendment"}.
+      </p>
+      {st.copy?.check && !st.copy.check.same && (
+        <p className="small">On this new copy the nine checks find {st.copy.check.findings === 0 ? "nothing for this firm" : `${st.copy.check.findings} finding${st.copy.check.findings === 1 ? "" : "s"} for this firm`}. The main finding on this page is the officeThe finding below is the office&rsquo;s, which does not read amendments yet: weigh it against the amended records.rsquo;s, and the office does not read amendments yet: weigh it against the amended records.</p>
+      )}
+      <p className="note-line">Opened {day(r.at)} by {r.officer}. This copy was made from the office&rsquo;s records as they are now; the sealed file stays as it was.</p>
+      <details className="fold" id="first-review">
+        <summary>Read the {r.after.review === 1 ? "first" : `earlier`} review</summary>
+        {!first ? <p className="small muted">{earlier ? "The earlier review could not be read." : "Reading the sealed review…"}</p> : (
+          <div className="stack-sm">
+            <p className="small">Read only: <span className="mono">{first.file}</span>, sealed {day(first.seal?.sealedAt ?? r.after.sealedAt ?? r.at)}.</p>
+            {first.closed && <p className="small">Closed by {first.closed.officer}: <strong>{first.closed.outcomeLabel}</strong>. {first.closed.reason.replace(/\.?$/, ".")}</p>}
+            {first.seal?.letter?.line && <p className="small">{first.seal.letter.line.replace(/^Letter: /, "The letter: ").replace(/\d{4}-\d{2}-\d{2}/g, (d) => day(d))}.</p>}
+            {(first.seal?.result?.length ?? 0) > 0 && <p className="small">What the checks found then: {first.seal!.result!.map((h) => h.title).join("; ")}.</p>}
+            {first.rechecks.map((x) => (
+              <p key={x.at + x.line} className="small"><span className={`badge ${x.holds ? "green" : "amber"}`}>{x.holds ? "Still holds" : "No longer holds"}</span> Re-checked {day(x.at)}.</p>
+            ))}
+            <CheckAgain firm={st.firm} review={first.review} />
+          </div>
+        )}
+      </details>
     </section>
   );
 }

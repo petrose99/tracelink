@@ -502,6 +502,87 @@ for (const width of [1440, 390]) {
   await workAs(page, "analyst");
   await ctx.close();
 }
+// ro2: the closed case that came back, before and after "Open a second review" (server only; the static site says it
+// needs the server). Before: the analyst sees the button greyed with the role line, the officer can press it. The
+// officer presses it at 1440; after: the "Second review" card and the first review read-only, at both widths.
+if (!isStatic) {
+  const closedNow = (await (await fetch(`${base}/api/closed`)).json()).closed ?? {};
+  const back = Object.entries(closedNow).find(([, c]) => c.recheck && c.recheck.holds === false)?.[0];
+  const pages = {};
+  for (const width of [1440, 390]) {
+    const ctx = await browser.newContext({ viewport: { width, height: width > 500 ? 900 : 844 } });
+    const page = await ctx.newPage();
+    page.errs = [];
+    page.on("console", (m) => { if ((m.type() === "error" || m.type() === "warning") && !/GL Driver Message/.test(m.text())) page.errs.push(`${m.type()}: ${m.text()}`); });
+    page.on("pageerror", (e) => page.errs.push(`pageerror: ${e.message}`));
+    page.on("response", (r) => { if (r.status() >= 400) page.errs.push(`http ${r.status()}: ${r.url()}`); });
+    pages[width] = page;
+  }
+  const look = async (page, width, name, extra = []) => {
+    await page.addScriptTag({ content: axeSrc });
+    const ax = await page.evaluate(async () => {
+      // @ts-ignore
+      const x = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } });
+      return x.violations.map((q) => `${q.impact} ${q.id} (${q.nodes.length})`);
+    });
+    const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+    await page.screenshot({ path: `${shots}/${name}-${width}.png`, fullPage: false });
+    const problems = [...page.errs, ...extra, ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
+    page.errs.length = 0;
+    bad += problems.length;
+    console.log(`${width} ${name}`);
+    for (const q of problems) console.log(`   ! ${q}`);
+  };
+  if (!back) console.log("ro2: no closed case came back; the second review is not shown");
+  else {
+    for (const width of [1440, 390]) {
+      const page = pages[width];
+      for (const role of ["analyst", "officer"]) {
+        await page.goto(`${base}/#/case/${back}`);
+        await page.waitForSelector("main h1", { timeout: 15000 });
+        await workAs(page, role);
+        const btn = page.getByRole("button", { name: "Open a second review" });
+        await btn.waitFor({ timeout: 30000 }).catch(() => null);
+        const extra = [];
+        if (!(await btn.count())) extra.push("ro2: no 'Open a second review' button");
+        else {
+          if ((await btn.isEnabled()) !== (role === "officer")) extra.push(`ro2: the button is ${role === "officer" ? "disabled" : "enabled"} for the ${role}`);
+          await btn.scrollIntoViewIfNeeded();
+        }
+        await look(page, width, `ro2-before-as-${role}`, extra);
+      }
+    }
+    const page = pages[1440];
+    await page.getByRole("button", { name: "Open a second review" }).click();
+    await page.getByRole("button", { name: "Open the second review" }).click();
+    await page.waitForSelector("#second-review-h", { timeout: 120000 }).catch(() => { page.errs.push("ro2: no 'Second review' card after opening"); });
+    for (const width of [1440, 390]) {
+      const pg = pages[width];
+      await pg.goto(`${base}/#/case/${back}`);
+      await pg.reload();      // the same address: a goto alone keeps the page as it was before the reopen
+      await pg.waitForSelector("#second-review-h", { timeout: 30000 }).catch(() => pg.errs.push("ro2: no 'Second review' card"));
+      await pg.waitForTimeout(1200);
+      const text = await pg.evaluate(() => document.querySelector(".second-review")?.textContent ?? "");
+      const extra = /The first review was closed .* Sealed, fingerprint [0-9a-f]{12}; it no longer holds after/.test(text) ? [] : [`ro2: the card's line is not as asked: ${text.slice(0, 200)}`];
+      await pg.locator(".second-review").scrollIntoViewIfNeeded();
+      await look(pg, width, "ro2-after", extra);
+      await pg.locator("#first-review > summary").click();
+      await pg.getByRole("button", { name: "Check this review again" }).click();
+      await pg.locator("#check-again-out-1 .verify-same").waitFor({ timeout: 60000 }).catch(() => pg.errs.push("ro2: the first review's seal did not check out"));
+      await pg.locator("#first-review").scrollIntoViewIfNeeded();
+      await look(pg, width, "ro2-first-review");
+    }
+    await pg_worklist(pages[1440]);
+  }
+  async function pg_worklist(pg) {
+    await pg.goto(`${base}/#/?status=second`);
+    await pg.waitForSelector("main h1", { timeout: 15000 });
+    await pg.waitForTimeout(1500);
+    const txt = await pg.evaluate(() => document.querySelector("main")?.textContent ?? "");
+    await look(pg, 1440, "ro2-worklist", /Second review · /.test(txt) ? [] : ["ro2: the worklist does not say 'Second review'"]);
+  }
+  for (const pg of Object.values(pages)) { await workAs(pg, "analyst"); await pg.context().close(); }
+}
 await browser.close();
 console.log(`problems: ${bad}`);
 process.exitCode = bad ? 1 : 0;

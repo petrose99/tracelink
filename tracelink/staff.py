@@ -24,11 +24,13 @@ HEADER = "X-Tracelink-As"
 ACTION_ROLE = {
     "decide": "analyst", "match": "analyst", "handover": "analyst",
     "sendback": "officer", "firstlook": "officer", "brief": "officer", "letter": "officer", "close": "officer",
+    "reopen": "officer",
 }
 DOING = {
     "decide": "judge a link", "match": "judge a link", "handover": "hand the case over",
     "sendback": "send the case back", "firstlook": "answer the first question", "brief": "ask for a case brief",
     "letter": "work on the letter", "close": "close the case", "agent": "ask the agent",
+    "reopen": "open a second review",
 }
 
 

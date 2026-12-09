@@ -27,6 +27,7 @@ export function reasonOf(r: Pick<Row, "top" | "topDetail">, relNames: Partial<Re
 export const CASE_STATUS: Record<string, string> = {
   closed: "Closed",
   back: "Back with you: no longer holds",
+  second: "Second review",
   changes: "New records since the copy",
 };
 
@@ -53,8 +54,9 @@ function statusOf(r: Row, closed: Record<string, ClosedRow>, parts: CasePartsAns
   const c = closed[closingFirm(r)];
   if (c) return `Closed · ${c.outcomeLabel}`;
   const p = partOf(r, parts, closed);
-  // ro1: whose turn it is, the analyst's in Prepare, the officer's in Decide.
-  if (p) return `${p.deciding ? "Deciding: risk to address" : PART_STATUS[p.part]} · with the ${p.part === "prepare" ? "analyst" : "officer"}`;
+  // ro1: whose turn it is, the analyst's in Prepare, the officer's in Decide. ro2: a case opened again says so first.
+  const second = (parts?.parts[closingFirm(r)]?.review ?? 1) > 1 ? "Second review · " : "";
+  if (p) return `${second}${p.deciding ? "Deciding: risk to address" : PART_STATUS[p.part]} · with the ${p.part === "prepare" ? "analyst" : "officer"}`;
   return r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "";
 }
 
@@ -95,6 +97,7 @@ function statusMatches(status: string, r: Row, closed: Record<string, ClosedRow>
   const c = closed[closingFirm(r)];
   if (status === "closed") return !!c;
   if (status === "back") return c?.recheck?.holds === false;
+  if (status === "second") return !c && (parts?.parts[closingFirm(r)]?.review ?? 1) > 1;
   if (status === "changes") return !c && (waiting[closingFirm(r)] ?? 0) > 0;
   return !c && r.relStatus === status;
 }

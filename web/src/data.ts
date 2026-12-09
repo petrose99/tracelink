@@ -874,6 +874,14 @@ export interface CaseCopy {
   seal?: { sha256: string | null; exportSha256: string; sealSha256?: string; export: string; nodes: number; relationships: number; sealedAt: string; outcome?: Closed; letter?: LetterState & { line: string }; decisions?: SealDecision[] };
   /** Just closed (POST close): the ledger's close line. */
   closed?: Closed;
+  /** ro2: the review this copy is (2 and on after "Open a second review"; absent for the first) and the sealed review
+   * it follows: who opened it, when and why (the re-check line). */
+  review?: number;
+  reopened?: Reopened | null;
+}
+export interface Reopened {
+  case: string; review: number; at: string; officer: string; why: string | null; amendments: string[];
+  after: { review: number; file: string; seal: string; sealSha256: string | null; sealedAt: string | null; outcome?: Closed | null };
 }
 /** One decision kept in the seal (sh1 part 6): a suggestion accepted or rejected, or a letter step. */
 export interface SealDecision {
@@ -1022,7 +1030,7 @@ export interface Recheck {
   /** sh1 part 6: the amendments the re-check applied, what it found different, and every re-check line on the case. */
   changes?: RecheckChange[]; differences?: RecheckDiff[]; history?: { holds: boolean; line: string; at: string }[];
 }
-export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; madeBy?: string | null; sealSha256?: string | null; recheck?: Recheck | null }
+export interface ClosedRow { outcome: string; outcomeLabel: string; reason: string; officer: string; at: string; letterSent: boolean; madeBy?: string | null; sealSha256?: string | null; recheck?: Recheck | null; review?: number }
 export async function closedCases(): Promise<Record<string, ClosedRow>> {
   if (isStaticSite) return { ...((await shippedDemo())?.closed ?? {}), ...localClosed() };
   const res = await fetch("api/closed", { cache: "no-store" }).catch(() => null);
@@ -1032,7 +1040,7 @@ export async function closedCases(): Promise<Record<string, ClosedRow>> {
 
 /** pd1 part 3: the part each open case copy is in, and each Prepare check's worklist line. */
 export interface CasePartsAnswer {
-  parts: Record<string, { part: "prepare" | "decide"; line: string | null; firstLook: boolean }>;
+  parts: Record<string, { part: "prepare" | "decide"; line: string | null; firstLook: boolean; review?: number }>;
   routes: Record<string, string | null>;
 }
 
@@ -1309,10 +1317,36 @@ export interface VerifyResult {
 }
 /** `POST /api/case/<ref>/verify` ({altered: true}: the shipped altered demo copy). On the static site a case the build
  * sealed is checked in the browser (verifyShipped); "See a check fail" is server only. */
-export const verifyCase = async (ref: string, altered = false): Promise<Written<VerifyResult>> => {
+export const verifyCase = async (ref: string, altered = false, review?: number): Promise<Written<VerifyResult>> => {
   if (isStaticSite && !altered) return verifyShipped(ref);
-  return send<VerifyResult>("POST", `case/${encodeURIComponent(ref)}/verify`, altered ? { altered: true } : {});
+  return send<VerifyResult>("POST", `case/${encodeURIComponent(ref)}/verify`, altered ? { altered: true } : review ? { review } : {});
 };
+
+// ---------- a second review (ro2): a sealed case that came back is opened again on a new copy ----------
+
+/** `POST /api/case/<ref>/reopen`: the officer opens a second review. The server only (the static site cannot). */
+export async function reopenCase(ref: string): Promise<CopyResult> {
+  if (isStaticSite) return { ok: false, message: "Opening a second review needs the server (python server.py)." };
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/reopen`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", ...asHeader() }, body: "{}" }).catch(() => null);
+  const b = res ? ((await res.json().catch(() => null)) as (CaseCopy & { error?: string }) | null) : null;
+  if (res?.ok && b) return { ok: true, data: b };
+  return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
+}
+
+/** One earlier review, sealed and read only: its seal (outcome, findings, decisions), close line and re-checks. */
+export interface EarlierReview {
+  review: number; file: string;
+  seal: { sealSha256?: string; sealedAt: string; outcome?: Closed; result?: { check: string; title: string; members: string[] }[]; decisions?: SealDecision[]; letter?: { line?: string } } | null;
+  closed: Closed | null;
+  rechecks: { holds: boolean; line: string; at: string; changes?: RecheckChange[] }[];
+}
+/** `GET /api/case/<ref>/reviews`: the case's earlier reviews (empty on the static site). */
+export async function caseReviews(ref: string): Promise<EarlierReview[]> {
+  if (isStaticSite) return [];
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/reviews`, { cache: "no-store" }).catch(() => null);
+  const b = res?.ok ? ((await res.json().catch(() => null)) as { earlier: EarlierReview[] } | null) : null;
+  return b?.earlier ?? [];
+}
 
 /** "Check this case again" on the static site (showcase-ux.md §4.3, no-install row): the shipped plain export's
  * fingerprint against the seal's, then the nine checks on it in this browser's Relate against the officer's result.
