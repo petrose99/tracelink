@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { caseGuesses, type CaseGuess, type CaseGuesses, type GuessRecord, type RuledPair } from "../data";
 import { usePart, whenShort, who } from "../parts";
-import { GuessesCard, recWords } from "./GuessesCard";
+import { ASK_KEY, GuessesCard, recWords } from "./GuessesCard";
 
 /** Step pd1 part 2b (two-part-case-ux.md §4–§5): Decide's "Judged before hand-over". The officer reads what someone
  * else judged before reading anything built on it: each accepted or rejected link as a signed line, what it changed,
@@ -81,9 +81,17 @@ function Judgment({ g, records, onSent }: { g: CaseGuess; records: Record<string
   const [sending, setSending] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const accepted = g.status === "accepted";
+  const look = pc?.st?.newLook?.[g.guessId];
   return (
-    <li className={`guess-decided judged ${g.status}`}>
+    <li className={`guess-decided judged ${g.status}${look ? " new-look" : ""}`}>
       <p className="judged-title"><strong>{judgedLine(g)}</strong></p>
+      {look && (
+        <p className="small new-look-line">
+          <strong>Needs a new look:</strong> {look.records.length === 1 ? "the record " : "the records "}
+          {look.records.map((r, i) => <span key={r}>{i ? (i === look.records.length - 1 ? " and " : ", ") : ""}<span className="mono">{r}</span></span>)}
+          {" "}changed in the office since the hand-over. Send it back so Prepare judges it again.
+        </p>
+      )}
       <p className="small">{accepted ? "Accepted" : "Rejected"} by {who(g.decidedBy)}, {whenShort(g.decidedAt)}: “{g.decisionReason}”</p>
       {/* A rejection is carried into every case copy (review/carry.cypher); an acceptance stays on this case. */}
       {g.kind === "same" && !accepted && <p className="small">This holds for every case: record matching does not list the pair again anywhere.</p>}
@@ -100,6 +108,37 @@ function Judgment({ g, records, onSent }: { g: CaseGuess; records: Record<string
       {sending && <SendBack guessId={g.guessId} label={`Send back: ${judgedLine(g)}`} onDone={onSent}
         onCancel={() => { setSending(false); setTimeout(() => btn.current?.focus(), 0); }} />}
     </li>
+  );
+}
+
+/** §5: asking the agent from Decide first returns the case to Prepare (one confirmation); Prepare's card then asks. */
+function AskFromDecide({ firm }: { firm: string }) {
+  const pc = usePart();
+  const [confirm, setConfirm] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const go = async () => {
+    if (!pc) return;
+    setMoving(true); setErr(null);
+    const r = await pc.move({ action: "agent" });
+    setMoving(false);
+    if (!r.ok) { setErr(r.message); return; }
+    try { sessionStorage.setItem(ASK_KEY(firm), "1"); } catch { /* the officer presses Ask in Prepare instead */ }
+    pc.say("Returned to Prepare. The AI agent is reading the case copy.");
+    history.replaceState(null, "", location.hash.replace(/\?.*$/, ""));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  };
+  if (!confirm) return <button ref={btn} type="button" className="rec-open small" onClick={() => setConfirm(true)}>Ask the AI agent for missing links</button>;
+  return (
+    <div className="stack-sm agent-return" role="group" aria-label="Return to Prepare and ask">
+      <p className="small">This returns the case to Prepare, so its suggestions are judged before the officer acts.</p>
+      <div className="row">
+        <button type="button" className="btn primary" onClick={go} disabled={moving} autoFocus>{moving ? "Returning…" : "Return to Prepare and ask"}</button>
+        <button type="button" className="btn" onClick={() => { setConfirm(false); setTimeout(() => btn.current?.focus(), 0); }} disabled={moving}>Cancel</button>
+      </div>
+      {err && <p className="small" role="alert">{err}</p>}
+    </div>
   );
 }
 
@@ -161,12 +200,13 @@ export function JudgedCard({ firm, caseRef }: { firm: string; caseRef: string })
           <summary className="small">
             Not yet judged: {open === 1 ? "1 item" : `${open} items`}. None of it is drawn, in the brief or in a letter.
           </summary>
-          <GuessesCard firm={firm} judging={false} />
+          <GuessesCard firm={firm} judging={false} agentHere={false} />
         </details>
       )}
       {!whole ? (
         <div className="row">
           <button ref={quiet} type="button" className="rec-open small" onClick={() => setWhole(true)}>Send the case back to Prepare</button>
+          <AskFromDecide firm={firm} />
         </div>
       ) : (
         <SendBack label="Send the case back to Prepare" onDone={sent} onCancel={() => { setWhole(false); setTimeout(() => quiet.current?.focus(), 0); }} />

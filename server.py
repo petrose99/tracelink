@@ -295,8 +295,9 @@ class World:
             return 200, {"ref": ref, "copy": "none", "part": None}
         sealed = self.copies.status(ref)["state"] == "sealed"
         gs = self.copies.run(ref, Guess.listing)
-        judged = [{k: g.get(k) for k in ("guessId", "kind", "a", "b", "aName", "bName", "status", "decisionReason",
-                                         "decidedBy", "decidedAt", "sentBackReason")}
+        judged = [{**{k: g.get(k) for k in ("guessId", "kind", "a", "b", "aName", "bName", "status", "decisionReason",
+                                            "decidedBy", "decidedAt", "sentBackReason", "refs")},
+                   "adds": g.get("status") == "accepted" and bool((g.get("whatIf") or {}).get("added"))}
                   for g in gs if g.get("status") in ("accepted", "rejected")]
         open_ = [g["guessId"] for g in gs if g.get("status") == "proposed"]
         # The strip's "{n} left to judge" in Prepare: suggestions waiting, plus record-matching pairs not yet judged
@@ -344,7 +345,9 @@ class World:
                     return 404, {"error": f"no suggestion {guess} on this case"}
                 if g.get("status") != "accepted":
                     return 409, {"error": "only an accepted link can be sent back; a rejection holds office-wide"}
-            step = lambda cur: Parts.send_back(cur, body.get("reason"), officer, guess)  # noqa: E731
+            def step(cur):      # the link sent back is a question again: it no longer needs a new look as a judgment
+                new, move = Parts.send_back(cur, body.get("reason"), officer, guess)
+                return {**new, "newLook": {k: v for k, v in (new.get("newLook") or {}).items() if k != guess}}, move
         elif action == "agent":
             step = lambda cur: Parts.ask_agent(cur, officer)  # noqa: E731
         elif action == "firstlook":

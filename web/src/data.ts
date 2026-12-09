@@ -1037,6 +1037,8 @@ export interface CaseGuess {
   /** What in the copy argues against it (review/why-not/*.cypher), and the files those lines came from. */
   whyNot?: string[]; whyNotFrom?: string[];
   decisionReason?: string; decidedBy?: string; decidedAt?: string;
+  /** pd1: why Decide sent this accepted link back to Prepare (it is a question again). */
+  sentBackReason?: string; sentBackAt?: string;
   whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
   /** A suggestion from record linkage (4zu): the match weight, the cutoff it was listed at, and what each field added. */
   source?: "linkage"; matchWeight?: number; matchCutoff?: number; matchSettings?: string;

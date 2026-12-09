@@ -64,6 +64,7 @@ import relate
 from checks import run as checks
 from tracelink import dump as D
 from tracelink import office as O
+from tracelink import guesses as G
 from tracelink import letter as L
 from tracelink import parts as PT
 from tracelink import pull as P
@@ -597,6 +598,8 @@ class Desk:
         """"Get changes": make the copy again from the office store as it is now, keeping its guesses and their
         decisions. None if there is no copy; ValueError if it is sealed."""
         pool, cc, busy = self._desk(ref)
+        # What differs from the office before the copy is made again: judgments resting on it need a new look (pd1).
+        since = self.changes(ref) if cc.exists() and cc.info() is not None and not cc.sealed else None
         with busy:
             if not cc.exists() or cc.info() is None:
                 return None
@@ -631,6 +634,9 @@ class Desk:
             if letter["state"] != "draft":
                 pool.submit(lambda: L.write(cc.open(), letter)).result()
             if part["part"] is not None:
+                if since:
+                    part = PT.mark_new_look(part, [{**g, "refs": list(g.get("refs") or [])} for g in kept],
+                                            changed_keys(since))
                 pool.submit(lambda: PT.write(cc.open(), part)).result()
             chk = pool.submit(cc.check, self.hits).result()
             pool.submit(cc.note, check=chk).result()
@@ -758,6 +764,15 @@ class Desk:
                 pool.submit(cc.note, check=chk).result()
         if got.get("nodes"):
             pool.submit(cc.note, records=(cc.info() or {}).get("records", 0) + got["nodes"]).result()
+        keys = set(ch["changed"]) | {a["supersedes"] for a in amds if a["id"] in out["amended"]}
+        if keys:        # judgments made before the pull that rest on a changed record need a new look (pd1, §6)
+            def mark():
+                db = cc.open()
+                cur = PT.read(db)
+                if cur["part"] is not None:
+                    PT.write(db, PT.mark_new_look(cur, G.listing(db), keys))
+            with busy:
+                pool.submit(mark).result()
         left = self.changes(ref)
         return {"pulled": got["pulled"], "updated": ch["changed"], "from": ch["from"], "left": left["count"], **out,
                 "check": (cc.info() or {}).get("check")}
@@ -816,6 +831,12 @@ class Desk:
                 pool.submit(cc.close).result()
                 pool.shutdown()
             self.desks.clear()
+
+
+def changed_keys(ch):
+    """The record keys `changes()` says differ from the office: changed records and those an amendment supersedes
+    (new records are not a change to anything judged)."""
+    return set(ch.get("changed") or []) | {a.get("supersedes") for a in ch.get("amendments") or [] if a.get("supersedes")}
 
 
 SINCE_COPY = pathlib.Path(__file__).resolve().parent / "since_copy.cypher"

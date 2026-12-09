@@ -11,7 +11,9 @@ export type PartName = "prepare" | "decide";
 export interface PartWhy { check?: string; kind: "ok" | "few" | "lawful" | "noblind" | "guess" | string; strip: string; line: string }
 export interface PartMove { action: string; at: string; officer: string | null; from?: string; to?: string; reason?: string; wrong?: string; why?: string[]; madeBy?: string }
 export interface PartJudged { guessId: string; kind: string; a: string; b: string; aName?: string; bName?: string; status: string;
-  decisionReason?: string; decidedBy?: string; decidedAt?: string; sentBackReason?: string }
+  decisionReason?: string; decidedBy?: string; decidedAt?: string; sentBackReason?: string; refs?: string[];
+  /** What the nine checks find with it, on this case's copy (the real finding, not a what-if, once accepted). */
+  adds?: boolean }
 export interface PartState {
   ref: string;
   copy: "none" | "open" | "sealed";
@@ -20,6 +22,8 @@ export interface PartState {
   prepared?: { by: string; at: string; wrong: string; leftOpen: string[] } | null;
   sentBack?: { by: string; at: string; reason: string; guessId: string | null } | null;
   firstLook?: { answer: string; by: string; at: string } | null;
+  /** §6: accepted links whose records changed in the office since the hand-over ("Get changes" / "Pull them in"). */
+  newLook?: Record<string, { records: string[]; at: string }>;
   judged?: PartJudged[];
   open?: string[];
   toJudge?: number | null;

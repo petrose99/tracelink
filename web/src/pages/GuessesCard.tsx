@@ -25,7 +25,7 @@ interface Item { key: string; kind: "same" | "link"; type: string | null; entry:
   row?: MatchRow; g?: CaseGuess; linkage: boolean }
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
-const ASK_KEY = (firm: string) => `tracelink.askAgent.${firm}`;
+export const ASK_KEY = (firm: string) => `tracelink.askAgent.${firm}`;
 
 function fromRow(r: MatchRow, g?: CaseGuess): Item {
   return { key: pairKey(r.a, r.b), kind: "same", type: null, entry: r.kind, a: r.a, b: r.b,
@@ -281,6 +281,7 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
   const [working, setWorking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [changed, setChanged] = useState<{ id: string; state: string }[] | null>(null);
+  const partCtx = usePart();
   const g = it.g;
   const decided = g?.status === "accepted" || g?.status === "rejected";
   const left = it.refs.filter((r) => !seen.includes(r)).length;
@@ -302,6 +303,7 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
     setWorking(true);
     const r = await refreshCopy(firm);
     if (!r.ok) { setWorking(false); setErr(r.message); return; }
+    partCtx?.reload();
     const d = await caseGuesses(firm);
     setWorking(false);
     setSeen([]); setChanged(null); setErr(null);
@@ -319,6 +321,9 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
       </h4>
       {strong !== null && !decided && (
         <span className="badge outline sugg-strength">{strong ? "Strong match" : "Weak match: below the line set before the run"}</span>
+      )}
+      {!decided && g?.sentBackReason && (
+        <p className="small guess-back">Sent back from Decide{g.sentBackAt ? `, ${when(g.sentBackAt).replace(/,.*$/, "")}` : ""}: {Q(g.sentBackReason)}</p>
       )}
       {!it.linkage && !decided && (
         <p className="small muted">{scripted ? "Written in advance for this demo (no AI model is set up)." : "Suggested by the AI agent."}</p>
@@ -448,9 +453,11 @@ function Matches({ firm, m, gs, records, queries, open, onData, cutoff = true }:
 
 /** Links the register may be missing: record matching's pairs and the agent's suggested links, each a question the
  * officer decides. Suggestions are never records; Tracelink, not the agent, works out what each would change. */
-export function GuessesCard({ firm, judging = true }: { firm: string;
+export function GuessesCard({ firm, judging = true, agentHere = true }: { firm: string;
   /** pd1: false outside Prepare — the suggestions are shown read-only and the agent is not asked from here. */
-  judging?: boolean }) {
+  judging?: boolean;
+  /** pd1: false inside Decide's "Not yet judged" fold, whose card carries the agent button at its foot. */
+  agentHere?: boolean }) {
   const [d, setD] = useState<CaseGuesses | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -489,7 +496,7 @@ export function GuessesCard({ firm, judging = true }: { firm: string;
   // pd1 §5: asking the agent from a case in Decide first returns the case to Prepare (one confirmation), so its
   // suggestions are judged before the officer acts. Prepare's card then asks, once, as it opens.
   const pc = usePart();
-  const inDecide = !judging && pc?.st?.part === "decide" && pc.st.copy === "open";
+  const inDecide = !judging && agentHere && pc?.st?.part === "decide" && pc.st.copy === "open";
   const [confirm, setConfirm] = useState(false);
   const askBtn = useRef<HTMLButtonElement>(null);
   const [moving, setMoving] = useState(false);

@@ -24,7 +24,7 @@ import { graphHref } from "../caseKey";
 import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
 import { ClosedLine, CloseCase, useRecheck } from "./CloseCase";
 import { PartCtx, usePart, usePartState } from "../parts";
-import { DecideWaits, FirstLook, HandOver, PartStrip, PrepareBriefNote, PreparedLine } from "./CaseParts";
+import { DecideWaits, FirstLook, HandOver, NewLookWaits, PartStrip, PrepareBriefNote, PreparedLine } from "./CaseParts";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -85,6 +85,7 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
       {prep && <HandOver caseRef={c.ref} />}
       {prep && pc.st!.part !== "prepare" && <PreparedLine />}
       {dec && <DecideWaits />}
+      {inPart("decide") && <NewLookWaits />}
       {inPart("decide") && <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />}
       {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. pd1: Next step waits for the first look. */}
       {!closing.sealed && (!parted || (inPart("decide") && lookDone)) && <NextStep c={c} firm={briefFirm} />}
@@ -444,6 +445,7 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
   );
   const shut = useCaseClosed();
   const part = usePart()?.st;
+  const usePartView = usePart()?.view;
   // pd1: an open case with parts says where it stands in them, not the worklist's slot.
   const partStatus = part?.part && part.copy === "open" ? (part.part === "prepare" ? "Preparing" : part.firstLook ? "Deciding: risk to address" : "Ready to decide") : null;
   const status = shut?.sealed && shut.closed ? `Closed · ${shut.closed.outcomeLabel}` : partStatus ? partStatus : c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
@@ -452,7 +454,12 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
       <div className="band-top">
         <h2 id="why-h" className="h-small">Why this case</h2>
         {!lead ? (
-          <p className="small">No check fired. No action.</p>
+          part?.judged?.some((j) => j.adds) ? (
+            <p className="small">
+              No check fired on the office's records when the worklist ran. A link accepted in Prepare makes a check fire on
+              this case's copy: see {usePartView === "decide" ? "“Judged before hand-over”" : "“Links the register may be missing”"}.
+            </p>
+          ) : <p className="small">No check fired. No action.</p>
         ) : (
           <p className="band-main">
             <strong className="main-tag">Main finding · </strong>

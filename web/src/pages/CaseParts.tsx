@@ -25,7 +25,10 @@ export function stripLines(st: PartState): { prepare: string; decide: string } {
   let decide: string;
   if (closed) decide = `Closed ${day(st.closed!.at)}: ${st.closed!.outcomeLabel} · Sealed`;
   else if (st.part === "prepare") decide = st.sentBack ? "Waiting for Prepare" : "Ask the firm, record the outcome · Not started";
-  else decide = "Ask the firm, record the outcome · Open";
+  else {
+    const n = Object.keys(st.newLook ?? {}).length;
+    decide = n ? `${n === 1 ? "1 judgment needs" : `${n} judgments need`} a new look · Open` : "Ask the firm, record the outcome · Open";
+  }
   return { prepare, decide };
 }
 
@@ -215,6 +218,24 @@ export function PrepareBriefNote() {
 }
 
 /** Decide's view on a case still in Prepare. */
+/** §6 "Office changed after hand-over": Get changes or Pull them in found a record an accepted link rests on changed
+ * in the office. The case cannot close until the link is sent back and judged again in Prepare. */
+export function NewLookWaits() {
+  const pc = usePart();
+  const n = Object.keys(pc?.st?.newLook ?? {}).length;
+  if (!pc?.st || pc.st.part !== "decide" || pc.st.copy !== "open" || !n) return null;
+  return (
+    <section className="card stack-sm new-look-waits" aria-labelledby="new-look-h">
+      <h2 id="new-look-h" className="h-small">{n === 1 ? "1 judgment needs a new look" : `${n} judgments need a new look`}</h2>
+      <p className="small">
+        A record {n === 1 ? "it rests" : "they rest"} on changed in the office since the hand-over. Closing waits until{" "}
+        {n === 1 ? "it is" : "they are"} sent back and judged again in Prepare.
+      </p>
+      <p className="small"><a href="#judged-h" onClick={(e) => { e.preventDefault(); const h = document.getElementById("judged-h"); h?.scrollIntoView({ block: "start" }); h?.setAttribute("tabindex", "-1"); h?.focus(); }}>Go to the judgments</a></p>
+    </section>
+  );
+}
+
 export function DecideWaits() {
   const pc = usePart();
   if (!pc?.st || pc.st.part !== "prepare") return null;

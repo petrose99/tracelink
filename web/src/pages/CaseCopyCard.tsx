@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useCaseClosed } from "../caseClosed";
 import { CASE_CLOSED, OFFICE_CHANGED, caseCopy, officeSince, pullSince, type CaseCopy, type OfficeSince } from "../data";
+import { usePart } from "../parts";
 
 /** The case's own Relate file: copied out of the office store when the case opens, sealed when it closes. */
 export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Partial<Record<string, string>> }) {
@@ -10,6 +11,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
   const [since, setSince] = useState<OfficeSince | null>(null);
   const [pulling, setPulling] = useState(false);
   const [pulled, setPulled] = useState<string | null>(null);
+  const pc = usePart();
 
   useEffect(() => {
     let live = true;
@@ -40,6 +42,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
     setPulling(false);
     if (!r.ok) { setPullErr(r.message); return; }
     setC(r.data.copy);
+    pc?.reload();       // pd1 §6: a judgment resting on a changed record now needs a new look
     const n = r.data.pulled.length + r.data.updated.length;
     const nA = r.data.amended?.length ?? 0;
     const what = [nA ? (nA === 1 ? "one amendment" : `${nA} amendments`) : "", n ? (n === 1 ? "one record" : `${n.toLocaleString("en-GB")} records`) : ""].filter(Boolean).join(" and ");

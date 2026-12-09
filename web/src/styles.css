@@ -935,7 +935,12 @@ details .blind-notes { margin-top: 6px; }
 .judged-card p, .judged p { margin: 0; }
 .judged { display: grid; gap: 6px; padding: 10px 12px; }
 .judged-title { overflow-wrap: anywhere; }
+.guess-decided.judged.new-look { background: var(--amber-wash); border-color: var(--amber-line); }
+.new-look-line strong { color: var(--amber); }
+.new-look-waits { border-color: var(--amber-line); background: var(--amber-wash); }
+.guess-back { background: var(--amber-wash); border: 1px solid var(--amber-line); border-radius: 6px; padding: 6px 10px; margin: 0; }
 .not-judged > .card { margin-top: 8px; box-shadow: none; }
 .send-back input, .judged-card input { width: 100%; }
 .agent-return p { margin: 0; }
 .case-brief > .judged-card { margin-bottom: 16px; }
+#judged-h { scroll-margin-top: 96px; }

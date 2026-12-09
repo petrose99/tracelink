@@ -16,7 +16,7 @@ import datetime as dt
 import json
 
 PROPS = ["partNow", "partRoute", "preparedBy", "preparedAt", "prepareWrong", "prepareLeftOpen", "sentBackBy",
-         "sentBackAt", "sentBackReason", "sentBackGuess", "firstLook", "firstLookBy", "firstLookAt"]
+         "sentBackAt", "sentBackReason", "sentBackGuess", "firstLook", "firstLookBy", "firstLookAt", "newLook"]
 LINE_MAX = 240
 AGENT_REASON = "Asked the AI agent for missing links"
 
@@ -41,7 +41,10 @@ def state(props):
              "guessId": p.get("sentBackGuess")} if p.get("sentBackAt") else None)
     look = ({"answer": p.get("firstLook"), "by": p.get("firstLookBy"), "at": p.get("firstLookAt")}
             if p.get("firstLook") else None)
-    return {"part": p.get("partNow"), "route": route, "prepared": prepared, "sentBack": back, "firstLook": look}
+    marks = p.get("newLook")
+    marks = json.loads(marks) if isinstance(marks, str) else (marks or {})
+    return {"part": p.get("partNow"), "route": route, "prepared": prepared, "sentBack": back, "firstLook": look,
+            "newLook": marks}
 
 
 def props(st):
@@ -52,7 +55,8 @@ def props(st):
             "prepareLeftOpen": pr.get("leftOpen") or None,
             "sentBackBy": back.get("by"), "sentBackAt": back.get("at"), "sentBackReason": back.get("reason"),
             "sentBackGuess": back.get("guessId"),
-            "firstLook": look.get("answer"), "firstLookBy": look.get("by"), "firstLookAt": look.get("at")}
+            "firstLook": look.get("answer"), "firstLookBy": look.get("by"), "firstLookAt": look.get("at"),
+            "newLook": json.dumps(st["newLook"], sort_keys=True) if st.get("newLook") else None}
 
 
 def read(db):
@@ -68,7 +72,7 @@ def write(db, st):
 
 def opening(route):
     """The state a new copy starts in: the part its route gives."""
-    return {"part": route["part"], "route": route, "prepared": None, "sentBack": None, "firstLook": None}
+    return {"part": route["part"], "route": route, "prepared": None, "sentBack": None, "firstLook": None, "newLook": {}}
 
 
 def _line(text, what):
@@ -94,7 +98,7 @@ def handover(st, wrong, officer, left_open=()):
     w = _line(wrong, "write what would show this is wrong")
     at = now()
     new = {**st, "part": "decide", "prepared": {"by": officer, "at": at, "wrong": w, "leftOpen": list(left_open)},
-           "firstLook": None}
+           "firstLook": None, "newLook": {}}      # judged again in Prepare: nothing needs a new look
     return new, {"action": "handover", "from": "prepare", "to": "decide", "wrong": w, "leftOpen": list(left_open),
                  "officer": officer, "at": at}
 
@@ -118,6 +122,25 @@ def ask_agent(st, officer):
            "firstLook": None}
     return new, {"action": "agent", "from": "decide", "to": "prepare", "reason": AGENT_REASON, "officer": officer,
                  "at": at}
+
+
+def mark_new_look(st, guesses, changed, at=None):
+    """"Get changes" or "Pull them in" after the hand-over (spec §6): each accepted link whose records changed in the
+    office since then needs a new look. Returns the state with {guessId: {"records": [ids], "at": when}} added to
+    `newLook`; a judgment whose records did not change is untouched. Only in Decide, after a hand-over: in Prepare the
+    links are being judged anyway. A rejection is office-wide and is not marked here."""
+    changed = {str(x) for x in changed or ()}
+    if st.get("part") != "decide" or not st.get("prepared") or not changed:
+        return st
+    marks = {k: dict(v) for k, v in (st.get("newLook") or {}).items()}
+    for g in guesses:
+        if g.get("status") != "accepted":
+            continue
+        hit = changed & ({str(r) for r in g.get("refs") or []} | {str(g.get("a")), str(g.get("b"))})
+        if hit:
+            m = marks.setdefault(g["guessId"], {"records": [], "at": at or now()})
+            m["records"] = sorted(set(m["records"]) | hit)
+    return {**st, "newLook": marks}
 
 
 def opened_records(seen, refs):
@@ -146,6 +169,10 @@ def close_ready(st, outcome, seen, refs):
         return None
     if st["part"] != "decide":
         return "the case is in Prepare: hand it over to Decide first"
+    if st.get("newLook"):
+        n = len(st["newLook"])
+        return (f"{'1 judgment needs' if n == 1 else f'{n} judgments need'} a new look: its records changed in the "
+                "office since the hand-over. Send it back to Prepare")
     if outcome == "no-risk":
         return None if opened_records(seen, refs) else "open at least one record first"
     if not st.get("firstLook"):
