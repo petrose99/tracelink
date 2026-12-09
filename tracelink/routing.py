@@ -99,19 +99,19 @@ def strip_line(r):
     """The case strip's line for a check routed to Prepare (two-part-case-ux.md §11.3)."""
     c = r["check"]
     if r["why"] == "noblind":
-        return f"Prepare first: {c} is new and has not had a blind run"
+        return f"Prepare first: {c} is new and not tested yet"
     if r["why"] == "few":
-        return f"Prepare first: {c} raised {r['schemes']} planted schemes in {r['run']}, too few to trust on its own"
+        return f"Prepare first: {c} is not tested enough to trust alone"
     if r["why"] == "lawful":
-        return (f"Prepare first: in {r['run']}, {r['lawful']} of the {r['schemes'] + r['lawful']} firms {c} raised "
-                "were lawful")
+        return (f"Prepare first: {c} often raises firms that did nothing wrong ({r['lawful']} of the "
+                f"{r['schemes'] + r['lawful']} it raised in our test)")
     return None
 
 
 def worklist_line(r):
     """The muted line under "Preparing" on the worklist."""
-    return {"noblind": f"{r['check']} has no blind run yet", "few": f"{r['check']} has too few blind results",
-            "lawful": f"{r['check']} often raises lawful firms"}.get(r["why"])
+    return {"noblind": f"{r['check']} is new and not tested yet", "few": f"{r['check']} is not tested enough to trust alone",
+            "lawful": f"{r['check']} often raises firms that did nothing wrong"}.get(r["why"])
 
 
 def case_route(checks_, routing, guess=False):

@@ -1,14 +1,15 @@
-import { usePart } from "../parts";
+import { usePart, whenShort } from "../parts";
 import { useEffect, useRef, useState } from "react";
 import { CASE_CLOSED, caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
-/** "4 Dec, 14:05 UTC" from an ISO time. */
+/** "4 Dec, 14:05" from an ISO time, in the reader's own time, as Decide shows it (parts.ts whenShort). */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function when(iso?: string | null): string {
   const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(iso ?? "");
   if (!m) return iso ?? "";
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}${m[4] ? `, ${m[4]}:${m[5]} UTC` : ""}`;
+  if (!m[4]) return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}`;
+  return whenShort(iso);
 }
 const Q = (s: string | null | undefined) => `“${s ?? ""}”`;
 

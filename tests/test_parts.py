@@ -46,8 +46,11 @@ def test_the_routing_file_is_what_the_rule_gives_and_matches_the_spec():
     assert {c: x["why"] for c, x in r.items() if x["part"] == "prepare"} == \
         {"R3": "few", "R5": "few", "R6": "few", "R9": "lawful"}
     assert (r["R4"]["schemes"], r["R4"]["lawful"]) == (9, 1)        # exactly on the 1-in-10 line: stays in Decide
-    assert RT.strip_line(r["R9"]) == "Prepare first: in blind run 2, 3 of the 9 firms R9 raised were lawful"
-    assert RT.worklist_line(r["R3"]) == "R3 has too few blind results"
+    assert RT.strip_line(r["R9"]) == "Prepare first: R9 often raises firms that did nothing wrong (3 of the 9 it raised in our test)"
+    assert RT.worklist_line(r["R3"]) == "R3 is not tested enough to trust alone"
+    # pd1 part 3b: plain words, no test-lab terms, on the strip and the worklist
+    lines = [f(x) for x in r.values() for f in (RT.strip_line, RT.worklist_line) if f(x)]
+    assert lines and not any(w in ln for ln in lines for w in ("blind", "planted", "lawful"))
 
 
 def test_the_rule_reads_its_numbers_from_the_settings():
@@ -58,7 +61,7 @@ def test_the_rule_reads_its_numbers_from_the_settings():
     assert got == {"R1": ("decide", "ok"), "R2": ("prepare", "lawful"), "R10": ("prepare", "noblind")}
     looser = {**st, "decide.maxLawfulShare": 0.2}
     assert RT.routes(looser, blind, ["R2"])["routes"][0]["part"] == "decide"
-    assert RT.strip_line(RT.route("R10", None, st)) == "Prepare first: R10 is new and has not had a blind run"
+    assert RT.strip_line(RT.route("R10", None, st)) == "Prepare first: R10 is new and not tested yet"
 
 
 def test_the_worklist_query_sets_each_cases_part(site):
@@ -259,11 +262,11 @@ def test_the_worklist_reads_each_open_cases_part_and_the_prepare_lines(site):
     base, world, folder = site
     st, p = call(base, "/api/parts")
     assert st == 200 and p["parts"] == {}
-    assert p["routes"] == {"R3": "R3 has too few blind results", "R5": "R5 has too few blind results",
-                           "R6": "R6 has too few blind results", "R9": "R9 often raises lawful firms"}
+    assert p["routes"] == {"R3": "R3 is not tested enough to trust alone", "R5": "R5 is not tested enough to trust alone",
+                           "R6": "R6 is not tested enough to trust alone", "R9": "R9 often raises firms that did nothing wrong"}
     ref = "NV-T-043"
     assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
-    assert call(base, "/api/parts")[1]["parts"][ref] == {"part": "prepare", "line": "R3 has too few blind results",
+    assert call(base, "/api/parts")[1]["parts"][ref] == {"part": "prepare", "line": "R3 is not tested enough to trust alone",
                                                         "firstLook": False}
     assert call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "Two suppliers"})[0] == 200
     assert call(base, "/api/parts")[1]["parts"][ref] == {"part": "decide", "line": None, "firstLook": False}

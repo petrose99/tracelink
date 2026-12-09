@@ -2,6 +2,8 @@ import { useRef, useState } from "react";
 import type { Hit } from "../data";
 import { andWords, copyFires, usePart, whenShort, who, whoCap, type PartState } from "../parts";
 import { CloseCase } from "./CloseCase";
+import { useCaseClosed } from "../caseClosed";
+import { isStaticSite } from "../relate/client";
 
 /** Step pd1 (two-part-case-ux.md §2–§4, §11.4): the part strip, Hand over in Prepare, and Decide's first question. */
 
@@ -36,6 +38,11 @@ export function stripLines(st: PartState): { prepare: string; decide: string } {
  * aria-current="step"; the other can always be viewed, read-only. */
 export function PartStrip({ caseRef }: { caseRef: string }) {
   const pc = usePart();
+  const closing = useCaseClosed();
+  // pd1 part 3b: the no-install demo keeps no parts; it says so once, where the strip would be.
+  if (isStaticSite && !closing?.sealed)
+    return <p className="note-line part-off">On the full app a case has two parts, Prepare and Decide; this demo
+      opens every case at Decide. Run <code>python server.py</code> to see both.</p>;
   if (!pc?.st?.part) return null;
   const st = pc.st;
   const lines = stripLines(st);
@@ -58,6 +65,15 @@ export function PartStrip({ caseRef }: { caseRef: string }) {
         </ol>
       </nav>
       <p className="sr-only" role="status" aria-live="polite">{pc.said}</p>
+      {/* pd1 part 3b: on a phone Hand over sits far below; with nothing left to judge the strip points to it. */}
+      {now === "prepare" && pc.view === "prepare" && st.copy === "open" && !st.sentBack && (st.toJudge ?? 0) === 0 && (
+        <p className="small part-viewing">Next:{" "}
+          <button type="button" className="linkish" onClick={() => {
+            document.getElementById("handover-h")?.scrollIntoView({ block: "start" });
+            document.getElementById("handover-wrong")?.focus({ preventScroll: true });
+          }}>hand over to Decide</button>
+        </p>
+      )}
       {now && pc.view && pc.view !== now && (
         <p className="small part-viewing">
           You are looking at {pc.view === "prepare" ? "Prepare" : "Decide"}, read-only: the case is in {now === "prepare" ? "Prepare" : "Decide"}.{" "}

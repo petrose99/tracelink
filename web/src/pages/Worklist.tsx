@@ -43,7 +43,7 @@ export function partOf(r: Row, parts: CasePartsAnswer | null, closed: Record<str
   if (live) return { part: live.part, line: live.line, deciding: live.part === "decide" && live.firstLook };
   if (!r.relPart) return null;
   const c = r.relPrepare?.[0];
-  return { part: r.relPart, line: r.relPart === "prepare" && c ? parts.routes[c] ?? `${c} has no blind run yet` : null, deciding: false };
+  return { part: r.relPart, line: r.relPart === "prepare" && c ? parts.routes[c] ?? `${c} is new and not tested yet` : null, deciding: false };
 }
 
 export const PART_STATUS = { prepare: "Preparing", decide: "Ready to decide" } as const;
