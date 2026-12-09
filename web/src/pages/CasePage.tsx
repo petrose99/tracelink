@@ -13,6 +13,7 @@ import { openRoute, routeHref } from "../routeLink";
 import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
 import { GuessesCard } from "./GuessesCard";
+import { JudgedCard } from "./JudgedCard";
 import { ExplanationsCard } from "./ExplanationsCard";
 import { ClaimPointCtx, useClaimPoint, useClaimPointState } from "../claimPoint";
 import { caseLetter } from "../data";
@@ -71,8 +72,10 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
   const inPart = (p: "prepare" | "decide") => parted && pc.st!.part === p && pc.view === p;
   const lookDone = !!pc.st?.firstLook;
   const checkNames = ordered.map((h) => h.id).join(", ");
+  // pd1 §4: in Decide, "Judged before hand-over" comes first, before anything built on those judgments.
   const brief = (
     <div className="case-brief">
+      {inPart("decide") && <JudgedCard firm={briefFirm} caseRef={c.ref} />}
       <BriefPanel firm={briefFirm} forGroup={isGroup} />
     </div>
   );
@@ -147,7 +150,8 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
           {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} proof={proof} />}
           {!isGroup && <RelationshipsPanel refId={c.ref} proof={proof} />}
           {isGroup && <MembersCard c={c} />}
-          {!prep && <GuessesCard firm={briefFirm} judging={!parted || inPart("prepare")} />}
+          {/* pd1 §4: in Decide the suggestions sit in "Judged before hand-over" (signed, and folded "Not yet judged"). */}
+          {!prep && !inPart("decide") && <GuessesCard firm={briefFirm} judging={!parted || inPart("prepare")} />}
           {!prep && <ExplanationsCard firm={briefFirm} />}
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (

@@ -120,7 +120,22 @@ function decisionWords(d: SealDecision): string {
     const who = `${d.aName ?? d.a ?? "?"} and ${d.bName ?? d.b ?? "?"}`;
     return `${d.decision === "accept" ? "Accepted" : "Rejected"}: ${who} ${said}.${d.reason ? ` Reason: ${d.reason.replace(/\.?$/, ".")}` : ""}`.replace(/\.$/, "");
   }
+  if (d.decision === "part") return partWords(d);
   return d.line ?? d.decision;
+}
+
+/** pd1: one move between Prepare and Decide, as the ledger keeps it. */
+export function partWords(d: SealDecision): string {
+  const by = d.officer ?? "the officer";
+  const q = (s?: string | null) => (s ? ` “${s}”` : "");
+  switch (d.action) {
+    case "opened": return `Opened in ${d.to === "decide" ? "Decide" : "Prepare"}${d.why?.length ? `: ${d.why.join("; ").replace(/\.$/, "")}` : ""}`;
+    case "handover": return `Handed over to Decide by ${by}. What would show this is wrong:${q(d.wrong)}`;
+    case "sendback": return `Sent back to Prepare by ${by}:${q(d.reason)}`;
+    case "agent": return `Returned to Prepare by ${by} to ask the AI agent`;
+    case "firstlook": return `Risk to address: yes (${by})`;
+    default: return `Moved between parts${d.action ? ` (${d.action})` : ""}`;
+  }
 }
 
 /** "Decisions on this case" (sh1 §4.2): the seal's decisions oldest first, then the close; re-check lines from the

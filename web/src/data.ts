@@ -873,6 +873,8 @@ export interface CaseCopy {
 export interface SealDecision {
   decision: string; at: string; officer?: string; kind?: string; type?: string | null; a?: string; b?: string; aName?: string; bName?: string;
   reason?: string; step?: string; due?: string; line?: string;
+  /** pd1: a move between the parts (decision "part"). */
+  action?: string; from?: string; to?: string; wrong?: string; why?: string[];
 }
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };

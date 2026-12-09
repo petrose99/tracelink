@@ -5,6 +5,7 @@ import { openRoute, routeHref } from "../routeLink";
 import { isStaticSite } from "../relate/client";
 import { useClaimPoint } from "../claimPoint";
 import { useCaseClosed } from "../caseClosed";
+import { usePart } from "../parts";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 import { FIRM_REF, checkSources, loadBrief, loadGraphHealth, type AgentInfo, type Brief, type BriefAsk, type BriefRecord, type BriefRun, type WritingHit,
   type BriefRunStep, type BriefSection, type SourceCheck, OFFICE_CHANGED } from "../data";
@@ -183,9 +184,14 @@ function StatusLine({ b, live }: { b: Brief; live: boolean }) {
       : (b.run?.usage?.answered ?? 0) === 0
         ? `The AI model did not answer this time, so this brief is written straight from the nine checks. ${checked}`
         : `The AI model's lines did not match their records, so this brief is written straight from the nine checks. ${checked}`;
+  // pd1 §4: a brief kept from before the hand-over does not include what Prepare judged (4zm's reuse rule with the
+  // hand-over counted as a change).
+  const handed = usePart()?.st?.prepared?.at;
+  const before = !!(b.kept && b.keptAt && handed && Date.parse(b.keptAt) < Date.parse(handed));
   return (
     <p className="brief-status">
-      {b.kept && b.keptAt ? <>Written {shortWhen(b.keptAt)}; the records have not changed since. </> : null}{said}
+      {before ? <><strong>Made before the hand-over; run it again to include the judged links.</strong> </>
+        : b.kept && b.keptAt ? <>Written {shortWhen(b.keptAt)}; the records have not changed since. </> : null}{said}
     </p>
   );
 }

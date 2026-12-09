@@ -207,3 +207,47 @@ def test_the_strip_counts_what_is_left_to_judge_in_prepare_only(site):
     assert p["part"] == "prepare" and p["toJudge"] >= len(p["open"]) >= 1
     p = call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "Invoices from other suppliers"})[1]
     assert p["part"] == "decide" and p["toJudge"] is None
+
+
+def test_decide_reads_the_signed_judgments_and_sends_one_back(site):
+    """pd1 part 2b (spec §4–§5): what Prepare accepted reaches Decide as a signed judgment (who, when, reason);
+    sending it back returns the whole case to Prepare naming the judgment, and the link is a question again."""
+    base, world, folder = site
+    ref = "NV-T-043"
+    st, out = call(base, f"/api/case/{ref}/guesses", "POST", {})
+    g = next(x for x in out["guesses"] if x["status"] == "proposed")
+    body = {"guessId": g["guessId"], "decision": "accept", "reason": "Same address on both", "seen": g["refs"]}
+    assert call(base, f"/api/case/{ref}/decide", "POST", body)[0] == 200
+    assert call(base, f"/api/case/{ref}/part", "POST", {"action": "handover", "wrong": "Two dates of birth"})[0] == 200
+    p = call(base, f"/api/case/{ref}/part")[1]
+    j = next(x for x in p["judged"] if x["guessId"] == g["guessId"])
+    assert j["status"] == "accepted" and j["decisionReason"] == "Same address on both" and j["decidedBy"]
+    assert p["part"] == "decide" and g["guessId"] not in p["open"]
+    st, p = call(base, f"/api/case/{ref}/part", "POST",
+                 {"action": "sendback", "reason": "The second entry has another birth date", "guessId": g["guessId"]})
+    assert st == 200 and p["part"] == "prepare" and p["sentBack"]["guessId"] == g["guessId"]
+    assert g["guessId"] in p["open"] and not any(x["guessId"] == g["guessId"] for x in p["judged"])
+    back = next(x for x in call(base, f"/api/case/{ref}/guesses")[1]["guesses"] if x["guessId"] == g["guessId"])
+    assert back["status"] == "proposed"
+    line = [e for e in world.ledger.entries() if e.get("action") == "sendback"][-1]
+    assert line["guessId"] == g["guessId"] and line["reason"] == "The second entry has another birth date"
+
+
+def test_decide_page_puts_the_judgments_first_and_folds_what_is_open():
+    """Source order (spec §4): in Decide the judged card comes before the brief, the suggestions card leaves the main
+    column, asking the agent returns the case to Prepare after one confirmation, and a brief from before the
+    hand-over says so."""
+    web = ROOT / "web" / "src"
+    page = (web / "pages" / "CasePage.tsx").read_text()
+    assert page.index("<JudgedCard") < page.index("<BriefPanel")
+    assert '!prep && !inPart("decide") && <GuessesCard' in page
+    card = (web / "pages" / "JudgedCard.tsx").read_text()
+    for words in ("Judged before hand-over", "This holds for every case", "Not yet judged:",
+                  "None of it is drawn, in the brief or in a letter.", "Send the case back to Prepare",
+                  "Why send it back? (required)", "Send back to Prepare"):
+        assert words in card, words
+    gc = (web / "pages" / "GuessesCard.tsx").read_text()
+    assert "This returns the case to Prepare, so its suggestions are judged before the officer acts." in gc
+    assert "Return to Prepare and ask" in gc and 'action: "agent"' in gc
+    assert "Made before the hand-over; run it again to include the judged links." in (web / "pages" / "BriefPanel.tsx").read_text()
+    assert "Handed over to Decide by" in (web / "pages" / "CloseCase.tsx").read_text()

@@ -930,3 +930,12 @@ details .blind-notes { margin-top: 6px; }
   .part-strip ol { grid-template-columns: 1fr; }
   .first-look-buttons .btn { width: 100%; min-height: 44px; }
 }
+/* pd1 part 2b: Decide's "Judged before hand-over" (two-part-case-ux.md §4–§5) */
+.judged-card { border-color: var(--signal-line); }
+.judged-card p, .judged p { margin: 0; }
+.judged { display: grid; gap: 6px; padding: 10px 12px; }
+.judged-title { overflow-wrap: anywhere; }
+.not-judged > .card { margin-top: 8px; box-shadow: none; }
+.send-back input, .judged-card input { width: 100%; }
+.agent-return p { margin: 0; }
+.case-brief > .judged-card { margin-bottom: 16px; }

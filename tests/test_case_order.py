@@ -184,7 +184,7 @@ def test_case_page_order_in_source():
     assert at == sorted(at), at
     page = src[src.index('<div className="case-grid">'):src.index("/** A fired relationship check")]
     at = [page.index(x) for x in ("<CaseBand", "{prep ?", 'className="stack case-main"', "<GroupDrawingPanel", "<RelationshipsPanel",
-                                  "{!prep && <GuessesCard", "<ExplanationsCard", "Checks that fired", "Checks with no flag", "<GraphSection")]
+                                  "{!prep && !inPart(\"decide\") && <GuessesCard", "<ExplanationsCard", "Checks that fired", "Checks with no flag", "<GraphSection")]
     assert at == sorted(at), at
     # Without parts (and on a sealed case) the brief comes before the rail, as 4zq set; pd1 §7: in Decide the rail
     # (the first question, Next step) comes first on phones, and Prepare puts the suggestions in the brief's place.
