@@ -100,9 +100,12 @@ def test_blind_run_2_every_miss_explained_and_predictions_from_the_preregistrati
 
 def test_readme_shows_both_runs_and_the_footer_reads_run_2():
     readme = (ROOT / "README.md").read_text()
+    doc = (ROOT / "docs/BLIND-RESULTS.md").read_text()   # step 5: the README keeps the headline, the doc the detail
     b1 = json.loads((ROOT / "results/blind.json").read_text())["summary"]
     b2 = json.loads((ROOT / "results/blind-2.json").read_text())["summary"]
-    assert "Blind run 1 (before fixes)" in readme and "Blind run 2 (fresh plants, after fixes)" in readme
-    assert f"**{b2['caught']} of 100**" in readme and f"{b1['caught']} of 100 (predicted" in readme
+    assert "Blind run 1 (before fixes)" in doc and "Blind run 2 (fresh plants, after fixes)" in doc
+    assert f"**{b2['caught']} of 100**" in doc and f"{b1['caught']} of 100 (predicted" in doc
+    assert f"**{b2['caught']} of 100**" in readme and f"{b1['caught']} of 100" in readme
+    assert "docs/BLIND-RESULTS.md" in readme
     footer = (ROOT / "web/src/footer.tsx").read_text()   # sh1: the About page went; the footer reads run 2, never typed
     assert "results/blind-2.json" in footer and f"{b2['caught']} of" not in footer

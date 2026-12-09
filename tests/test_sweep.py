@@ -1,4 +1,4 @@
-"""world/sweep.py (the seed sweep), the Kaggle packer, and the committed results/sweep.json the README reports."""
+"""world/sweep.py (the seed sweep), the Kaggle packer, and the committed results/sweep.json docs/SELF-TEST.md reports."""
 
 import base64
 import io
@@ -76,5 +76,6 @@ def test_committed_sweep_after_fixes_the_readme_reports():
     s = res["summary"]
     assert res["config"]["firms"] == 2000 and s["worlds"] == len(res["rows"]) == 40
     assert s["caught"] == s["planted"] == 360 and s["lookalikesFlagged"] == 0 and s["otherFlags"] == 2
-    assert "sweep-after-fixes.json" in (ROOT / "README.md").read_text()
-    assert "ordinary firms flagged | 2 " in (ROOT / "README.md").read_text()
+    doc = (ROOT / "docs/SELF-TEST.md").read_text()      # step 5: the detail moved out of the README
+    assert "sweep-after-fixes.json" in doc and "ordinary firms flagged | 2 " in doc
+    assert "docs/SELF-TEST.md" in (ROOT / "README.md").read_text()
