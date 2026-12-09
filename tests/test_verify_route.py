@@ -10,6 +10,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from tracelink import verify_case as V  # noqa: E402
 from tests.test_casecopy import call  # noqa: E402
+from tests.test_parts import ready  # noqa: E402
 from tests.test_review import site  # noqa: E402,F401
 
 
@@ -23,6 +24,7 @@ def test_check_this_case_again_gives_the_officers_result_then_a_difference_once_
     assert call(base, f"/api/case/{ref}/verify", "POST", {})[0] == 409            # no copy: nothing sealed
     assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
     assert call(base, f"/api/case/{ref}/verify", "POST", {})[0] == 409            # open: not sealed yet
+    ready(base, world, ref)
     st, s = call(base, f"/api/case/{ref}/close", "POST", {"outcome": "explained", "reason": "Nothing to ask"})
     assert st == 200
     fp = s["seal"]["sealSha256"]

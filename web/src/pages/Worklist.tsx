@@ -2,7 +2,7 @@ import { GroupIds } from "../groupIds";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { REL_ORDER, REL_READS, isRel, type RelId } from "../checks";
 import { Arrows, CheckChips, Term } from "../components";
-import { closedCases, loadRows, waitingCases, type ClosedRow, type Meta, type Row } from "../data";
+import { caseParts, closedCases, loadRows, waitingCases, type CasePartsAnswer, type ClosedRow, type Meta, type Row } from "../data";
 import { isStaticSite } from "../relate/client";
 
 const SIZE = 25;
@@ -33,11 +33,36 @@ export const CASE_STATUS: Record<string, string> = {
 /** The firm whose case copy closes for this row: the firm itself, or a group case's addressee. */
 const closingFirm = (r: Row) => (r.kind === "group" ? r.addressee ?? r.members?.[0] ?? r.ref : r.ref);
 
-/** The status in words; a closed case says how it ended (4zv). */
-function statusOf(r: Row, closed: Record<string, ClosedRow>): string {
+/** pd1 part 3: an open case's part. A case with a copy is in the part its copy says (it moves on hand-over and send
+ * back); a case not opened yet is in the part its checks' routes give. Null on the static site and for closed cases.
+ * `line`: under "Preparing", why (the check's blind-run line, or "Sent back from Decide"). */
+export function partOf(r: Row, parts: CasePartsAnswer | null, closed: Record<string, ClosedRow>):
+  { part: "prepare" | "decide"; line: string | null; deciding: boolean } | null {
+  if (!parts || closed[closingFirm(r)]) return null;
+  const live = parts.parts[closingFirm(r)];
+  if (live) return { part: live.part, line: live.line, deciding: live.part === "decide" && live.firstLook };
+  if (!r.relPart) return null;
+  const c = r.relPrepare?.[0];
+  return { part: r.relPart, line: r.relPart === "prepare" && c ? parts.routes[c] ?? `${c} is new and not tested yet` : null, deciding: false };
+}
+
+export const PART_STATUS = { prepare: "Preparing", decide: "Ready to decide" } as const;
+
+/** The status in words; a closed case says how it ended (4zv); an open case says its part (pd1). */
+function statusOf(r: Row, closed: Record<string, ClosedRow>, parts: CasePartsAnswer | null = null): string {
   const c = closed[closingFirm(r)];
   if (c) return `Closed · ${c.outcomeLabel}`;
+  const p = partOf(r, parts, closed);
+  if (p) return p.deciding ? "Deciding: risk to address" : PART_STATUS[p.part];
   return r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "";
+}
+
+/** Under an open case's part: why it is in Prepare, or in Decide its slot this month ("Asked this month"). */
+function PartLine({ r, parts, closed }: { r: Row; parts: CasePartsAnswer | null; closed: Record<string, ClosedRow> }) {
+  const p = partOf(r, parts, closed);
+  if (!p) return null;
+  const line = p.part === "prepare" ? p.line : r.relStatus ? REL_STATUS[r.relStatus] ?? null : null;
+  return line ? <span className="part-line small muted">{line}</span> : null;
 }
 
 /** Under the status: rc1's re-check of a sealed case (green "Still holds", amber "No longer holds"), and for an open
@@ -62,8 +87,10 @@ function cameBackText(c?: ClosedRow): string {
 }
 
 /** Whether a row matches the Status filter. */
-function statusMatches(status: string, r: Row, closed: Record<string, ClosedRow>, waiting: Record<string, number>): boolean {
+function statusMatches(status: string, r: Row, closed: Record<string, ClosedRow>, waiting: Record<string, number>,
+  parts: CasePartsAnswer | null = null): boolean {
   if (status === "") return true;
+  if (status === "prepare" || status === "decide") return partOf(r, parts, closed)?.part === status;
   const c = closed[closingFirm(r)];
   if (status === "closed") return !!c;
   if (status === "back") return c?.recheck?.holds === false;
@@ -83,7 +110,9 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
 
   const [closed, setClosed] = useState<Record<string, ClosedRow>>({});
   const [waiting, setWaiting] = useState<Record<string, number>>({});
+  const [parts, setParts] = useState<CasePartsAnswer | null>(null);
   useEffect(() => {
+    caseParts().then(setParts, () => setParts(null));
     loadRows().then(setRows, (e) => setErr(String(e)));
     closedCases().then(setClosed, () => setClosed({}));
     waitingCases().then(setWaiting, () => setWaiting({}));
@@ -102,9 +131,11 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
   const filtered = useMemo(() => {
     if (!rows) return [];
     return rows.filter(
-      (r) => (check === "" || (isRel(check) && (r.rel ?? []).includes(check))) && statusMatches(status, r, closed, waiting),
+      (r) => (check === "" || (isRel(check) && (r.rel ?? []).includes(check))) && statusMatches(status, r, closed, waiting, parts),
     );
-  }, [rows, check, status, closed, waiting]);
+  }, [rows, check, status, closed, waiting, parts]);
+  // pd1 §11.5: the count line names both parts; only Decide work takes an officer's time.
+  const nPart = (k: "prepare" | "decide") => filtered.filter((r) => partOf(r, parts, closed)?.part === k).length;
   // sh1 §4.1: the cases a decided case came back on, or a copy has something waiting; first in the list's order.
   const cameBack = rows?.find((r) => closed[closingFirm(r)]?.recheck?.holds === false);
   const hasNew = rows?.find((r) => !closed[closingFirm(r)] && (waiting[closingFirm(r)] ?? 0) > 0);
@@ -166,6 +197,8 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
             Status
             <select value={status} onChange={(e) => set("status", e.target.value)}>
               <option value="">Any status</option>
+              {parts && <option value="decide">{PART_STATUS.decide}</option>}
+              {parts && <option value="prepare">{PART_STATUS.prepare}</option>}
               <option value="slot">{REL_STATUS.slot}</option>
               <option value="queued">{REL_STATUS.queued}</option>
               {Object.entries(CASE_STATUS).filter(([k]) => !(isStaticSite && k === "changes")).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -182,7 +215,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
           </p>
         )}
         <p className="count-line" role="status">
-          {err ? "The worklist could not be loaded." : !rows ? "Loading cases…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "case" : "cases"}${filtered.length > SIZE ? `, showing ${(p - 1) * SIZE + 1}–${Math.min(p * SIZE, filtered.length)}` : ""}`}
+          {err ? "The worklist could not be loaded." : !rows ? "Loading cases…" : `${filtered.length.toLocaleString("en-GB")} ${filtered.length === 1 ? "case" : "cases"}${parts && !status ? ` · ${nPart("decide")} ready to decide · ${nPart("prepare")} preparing` : ""}${filtered.length > SIZE ? `, showing ${(p - 1) * SIZE + 1}–${Math.min(p * SIZE, filtered.length)}` : ""}`}
         </p>
 
         {err && (
@@ -217,7 +250,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
                   <td><RefCell r={r} /></td>
                   <td><CheckChips rel={r.rel} relNames={relNames} /></td>
                   <td className="reason"><Arrows text={reasonOf(r, relNames)} /></td>
-                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed) || "–"}<StatusBadges c={closed[closingFirm(r)]} waiting={waiting[closingFirm(r)]} /></td>
+                  <td className={closed[closingFirm(r)] ? "closed-status" : undefined}>{statusOf(r, closed, parts) || "–"}<PartLine r={r} parts={parts} closed={closed} /><StatusBadges c={closed[closingFirm(r)]} waiting={waiting[closingFirm(r)]} /></td>
                 </tr>
               ))}
             </tbody>
@@ -229,7 +262,7 @@ export function Worklist({ meta, query }: { meta: Meta; query: URLSearchParams }
             <li key={r.ref} className="wl-card">
               <div className="wl-card-head">
                 <RefCell r={r} />
-                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed)}<StatusBadges c={closed[closingFirm(r)]} waiting={waiting[closingFirm(r)]} /></span>
+                <span className={`small ${closed[closingFirm(r)] ? "closed-status" : "muted"}`}>{statusOf(r, closed, parts)}<PartLine r={r} parts={parts} closed={closed} /><StatusBadges c={closed[closingFirm(r)]} waiting={waiting[closingFirm(r)]} /></span>
               </div>
               <div className="reason small"><Arrows text={reasonOf(r, relNames)} /></div>
               <CheckChips rel={r.rel} relNames={relNames} />

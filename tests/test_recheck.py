@@ -243,6 +243,8 @@ def test_server_shows_the_recheck_on_the_closed_case(monkeypatch, tmp_path):
         ref = "NV-T-047"
         assert call(base, f"/api/case/{ref}/copy", "POST", {})[0] == 200
         assert call(base, f"/api/case/{ref}/brief", "POST", {})[0] == 200
+        from tests.test_parts import ready
+        ready(base, world, ref)
         st, s = call(base, f"/api/case/{ref}/close", "POST", {"outcome": "explained", "reason": "Shown the agreement"})
         assert st == 200 and s["state"] == "sealed"
         assert call(base, "/api/closed")[1]["closed"][ref]["recheck"] is None

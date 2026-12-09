@@ -56,6 +56,8 @@ Each case is worked in its own Relate file (tracelink/casecopy.py), with a worke
                                   on the copy's note and in the ledger
   GET /api/closed                 every closed case: {ref: outcome, reason, who, when, seal fingerprint, and its latest
                                   re-check after an amendment (rc1, python -m tracelink.recheck): holds, line, when}
+  GET /api/parts                  the part (Prepare or Decide) each open case copy is in, and each Prepare check's
+                                  worklist line (pd1 part 3)
   GET /api/waiting                for each open case copy, how many office records and amendments are new or changed
                                   since it was made: {waiting: {ref: count}} (sh1; cases without a copy are not compared)
   POST /api/case/<ref>/seal {}    seal without an outcome (kept for scripts; the page closes instead): sha256 of the file and a plain JSON export beside it, the checks version,
@@ -138,6 +140,8 @@ from tracelink import recheck as Recheck  # noqa: E402
 from tracelink import verify_case as Verify  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
 from tracelink import routes as Routes  # noqa: E402
+from tracelink import parts as Parts  # noqa: E402
+from tracelink import routing as Routing  # noqa: E402
 from concurrent.futures import TimeoutError as FutureTimeout  # noqa: E402
 from agent import explain as EX  # noqa: E402
 from tracelink.cases import Cases  # noqa: E402
@@ -199,7 +203,8 @@ class World:
         # else our Bolt code (any Bolt server) or the demo file. The CLI is never required.
         self.copies = Desk(cases_dir, self._read_office, self.cases.hits,
                            cli=lambda: relate_cli() if self.office["engine"] == "Neo4j" else None,
-                           amended=self._amended)
+                           amended=self._amended, opened=self._opened)
+        self.routing = Routing.load()       # where each check's hits open: Prepare or Decide (pd1)
         self.amend_lock = threading.Lock()
         self.explained = {}
         self.ledger = Review.Ledger(pathlib.Path(cases_dir) / "ledger.jsonl")
@@ -255,6 +260,120 @@ class World:
                 finally:
                     db.close()
         return sorted(found.values(), key=lambda a: (a["on"], a["id"]))
+
+    def _route(self, ref):
+        """The part a newly opened case starts in (step pd1): from its checks' routes, and Prepare too when record
+        matching lists a pair on its copy whose what-if adds or removes a finding."""
+        rel = (self.cases.cases.get(ref) or {}).get("rel") or []
+        try:
+            ms = self.copies.run(ref, lambda db: Guess.matches(db, None, ref)) or {}
+        except Exception:   # noqa: BLE001 - a copy without record linkage has nothing to judge
+            ms = {}
+        guess = any((m.get("whatIf") or {}).get("added") or (m.get("whatIf") or {}).get("gone")
+                    for m in ms.get("rows", []) if not m.get("guessId"))
+        return Routing.case_route(rel, self.routing, guess)
+
+    def _opened(self, ref):
+        """A new case copy gets the part its route gives, written once on the copy and in the ledger."""
+        if self.copies.status(ref)["state"] != "open":
+            return
+        route = self._route(ref)
+        got = self.copies.part(ref, lambda cur: (Parts.opening(route), True) if cur["part"] is None else (cur, False))
+        if got and got[1]:
+            self.ledger.append(Parts.opened_entry(ref, got[0]))
+
+    def _refs(self, ref):
+        """The records the office's findings on this firm cite (the first look needs one of them opened)."""
+        return [x for h in self.cases.hits if ref in h["members"] for x in h["refs"]]
+
+    def part(self, ref):
+        """GET /api/case/<ref>/part: which part the case is in, how it got there and what is left (step pd1)."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        self.copies.settled(ref)
+        st = self.copies.part(ref)
+        if st is None:
+            return 200, {"ref": ref, "copy": "none", "part": None}
+        sealed = self.copies.status(ref)["state"] == "sealed"
+        gs = self.copies.run(ref, Guess.listing)
+        judged = [{**{k: g.get(k) for k in ("guessId", "kind", "a", "b", "aName", "bName", "status", "decisionReason",
+                                            "decidedBy", "decidedAt", "sentBackReason", "refs")},
+                   "adds": g.get("status") == "accepted" and bool((g.get("whatIf") or {}).get("added")),
+                   "addsChecks": sorted({f.get("check") for f in (g.get("whatIf") or {}).get("added") or () if f.get("check")})
+                   if g.get("status") == "accepted" else []}
+                  for g in gs if g.get("status") in ("accepted", "rejected")]
+        open_ = [g["guessId"] for g in gs if g.get("status") == "proposed"]
+        # The strip's "{n} left to judge" in Prepare: suggestions waiting, plus record-matching pairs not yet judged
+        # whose what-if adds or removes a finding (the same pairs that open a case in Prepare).
+        to_judge = None
+        if st.get("part") == "prepare" and not sealed:
+            try:
+                ms = self.copies.run(ref, lambda db: Guess.matches(db, None, ref)) or {}
+            except Exception:   # noqa: BLE001 - a copy without record linkage has no pairs
+                ms = {}
+            to_judge = len(open_) + sum(1 for m in ms.get("rows", []) if not m.get("guessId") and (
+                (m.get("whatIf") or {}).get("added") or (m.get("whatIf") or {}).get("gone")))
+        closing = Review.closings(self.ledger.entries()).get(ref)
+        moves = [e for e in self.ledger.entries() if e.get("case") == ref and e.get("decision") == "part"]
+        return 200, {"ref": ref, "copy": "sealed" if sealed else "open", **st, "judged": judged, "open": open_,
+                     "toJudge": to_judge,
+                     "moves": moves, "closed": {k: closing.get(k) for k in ("outcome", "outcomeLabel", "at", "officer")}
+                     if closing else None, "officer": Review.DEFAULT_OFFICER,
+                     "nothingToJudge": bool(st.get("route")) and st["route"]["part"] == "decide"
+                     and not st["route"]["why"]}
+
+    def part_move(self, ref, body):
+        """POST /api/case/<ref>/part {action: handover|sendback|agent|firstlook, ...}: one move between the parts,
+        written on the copy and as one ledger line (who, when, from, to, why)."""
+        bad = self._firm(ref)
+        if bad:
+            return bad
+        action = body.get("action")
+        officer = " ".join(str(body.get("officer") or "").split())[:Review.OFFICER_MAX] or Review.DEFAULT_OFFICER
+        st = self.copies.status(ref)
+        if st["state"] == "none":
+            return 409, {"error": "this case has no copy yet"}
+        if st["state"] == "sealed":
+            return 409, {"error": "this case is closed and sealed; its part cannot change"}
+        gs = self.copies.run(ref, Guess.listing)
+        guess = body.get("guessId")
+        if action == "handover":
+            left = [f"{g.get('aName') or g.get('a')} and {g.get('bName') or g.get('b')}" for g in gs
+                    if g.get("status") == "proposed"]
+            step = lambda cur: Parts.handover(cur, body.get("wrong"), officer, left)  # noqa: E731
+        elif action == "sendback":
+            if guess is not None:
+                g = next((x for x in gs if x["guessId"] == guess), None)
+                if g is None:
+                    return 404, {"error": f"no suggestion {guess} on this case"}
+                if g.get("status") != "accepted":
+                    return 409, {"error": "only an accepted link can be sent back; a rejection holds office-wide"}
+            def step(cur):      # the link sent back is a question again: it no longer needs a new look as a judgment
+                new, move = Parts.send_back(cur, body.get("reason"), officer, guess)
+                return {**new, "newLook": {k: v for k, v in (new.get("newLook") or {}).items() if k != guess}}, move
+        elif action == "agent":
+            step = lambda cur: Parts.ask_agent(cur, officer)  # noqa: E731
+        elif action == "firstlook":
+            seen = body.get("seen") or []
+            if not isinstance(seen, list):
+                return 400, {"error": "seen is the list of record ids you opened"}
+            step = lambda cur: Parts.first_look(cur, seen, self._refs(ref), officer)  # noqa: E731
+        else:
+            return 400, {"error": "action is one of handover, sendback, agent, firstlook"}
+        try:
+            got = self.copies.part(ref, step)
+        except Parts.Refused as e:
+            return 409, {"error": str(e)}
+        if got is None:
+            return 409, {"error": "this case has no copy yet"}
+        new, move = got
+        if action == "sendback" and guess is not None:
+            self.copies.run(ref, lambda db: (db.execute(
+                "MATCH (x:Guess {guessId: $id}) SET x.status = 'proposed', x.sentBackReason = $r, x.sentBackAt = $at",
+                {"id": guess, "r": move["reason"], "at": move["at"]}), db.flush()))
+        e = self.ledger.append(Parts.entry(ref, move))
+        return 200, {**self.part(ref)[1], "moved": e}
 
     def copy_status(self, ref):
         return self._firm(ref) or (200, self.copies.status(ref))
@@ -335,8 +454,12 @@ class World:
             return 409, {"error": "this case has no copy yet"}
         if st["state"] == "sealed":
             return 409, {"error": "this case is already closed and sealed"}
+        seen = body.get("seen") if isinstance(body.get("seen"), list) else []
+        not_yet = Parts.close_ready(self.copies.part(ref) or {}, body.get("outcome"), seen, self._refs(ref))
+        if not_yet:
+            return 409, {"error": not_yet}
         waiting = [g for g in self.copies.run(ref, Guess.listing) if g.get("status") == "proposed"]
-        fired = any(ref in h["members"] for h in self.cases.hits)
+        fired = any(ref in h["members"] for h in self.cases.hits) and body.get("outcome") != "no-risk"
         letter = self.copies.letter(ref) if fired else None     # a firm no check fired on has no letter to send
         try:
             c = Review.check_close(body, waiting, brief_needed=fired, briefed=self._brief_file(ref).is_file(),
@@ -410,6 +533,31 @@ class World:
                                     "history": every.get(ref, [])} if r else None}
         return 200, {"closed": out}
 
+    def parts(self):
+        """GET /api/parts: the part each open case copy is in, for the worklist's status (pd1 part 3), and the
+        worklist line of each check routed to Prepare, for cases not opened yet (they open in the part their row's
+        `relPart` gives). A copy whose part cannot be read is left out."""
+        out = {}
+        for ref in self.copies.open_copies():
+            if not FIRM.match(ref):
+                continue
+            try:
+                st = self.copies.part(ref)
+            except Exception:   # noqa: BLE001 - one unreadable copy does not hide the others
+                continue
+            if not st or not st.get("part"):
+                continue
+            line = None
+            if st["part"] == "prepare":
+                if st.get("sentBack"):
+                    line = "Sent back from Decide"
+                else:
+                    line = next((w.get("line") for w in (st.get("route") or {}).get("why") or () if w.get("line")), None)
+            out[ref] = {"part": st["part"], "line": line, "firstLook": bool(st.get("firstLook"))}
+        lines = {r["check"]: Routing.worklist_line(r) for r in (self.routing or {}).get("routes", [])
+                 if r.get("part") == "prepare"}
+        return 200, {"parts": out, "routes": lines}
+
     def waiting(self):
         """GET /api/waiting: for each open case copy, how many records and amendments in the office store are new or
         changed since it was made (sh1 part 7, the worklist's "New records since the copy"). Only cases with a copy
@@ -445,7 +593,8 @@ class World:
         gs, recs, qs, ms = self.copies.run(ref, look) if st["state"] != "none" else ([], {}, {}, None)
         return 200, {"ref": ref, "copy": st["state"], "guesses": gs, "records": recs, "agent": A.describe(),
                      "whyNotQueries": qs, "matches": ms,
-                     "ledger": {"file": "cases/ledger.jsonl", "decisions": len(self.ledger.entries())}}
+                     "ledger": {"file": "cases/ledger.jsonl",
+                            "decisions": sum(e.get("decision") != "part" for e in self.ledger.entries())}}
 
     def decide(self, ref, body):
         """POST /api/case/<ref>/decide: the officer accepts or rejects one guess with a one-line reason."""
@@ -457,6 +606,9 @@ class World:
             return 409, {"error": "this case has no copy yet"}
         if st["state"] == "sealed":
             return 409, {"error": "this case copy is sealed: nothing more can be decided"}
+        if (self.copies.part(ref) or {}).get("part") == "decide":
+            return 409, {"error": "the case is in Decide: links are judged in Prepare (send the case back first)",
+                         "part": "decide"}
         gid, seen = body.get("guessId"), body.get("seen") or []
         if not isinstance(gid, str) or not isinstance(seen, list) or not all(isinstance(x, str) for x in seen):
             return 400, {"error": "send guessId and seen (the record ids you opened)"}
@@ -509,6 +661,9 @@ class World:
             return 409, {"error": "this case has no copy yet"}
         if st["state"] == "sealed":
             return 409, {"error": "this case copy is sealed: nothing more can be added"}
+        if (self.copies.part(ref) or {}).get("part") == "decide":
+            return 409, {"error": "the case is in Decide: links are judged in Prepare (send the case back first)",
+                         "part": "decide"}
 
         rejected = self.review.rejections()
 
@@ -556,6 +711,9 @@ class World:
             return bad
         if self.copies.status(ref)["state"] == "sealed":
             return 409, {"error": "this case copy is sealed: nothing more can be added"}
+        self.copies.open(ref)            # made now if there is none, so it has its part (pd1)
+        if (self.copies.part(ref) or {}).get("part") == "decide":
+            return 409, {"error": "the case is in Decide: return it to Prepare to ask the agent", "part": "decide"}
         try:
             with self.queue.turn("guesses", ref, ticket) as waited:
                 self.copies.open(ref)
@@ -1005,6 +1163,8 @@ def handler(world):
                 return world.closed()
             if path == "/api/waiting":
                 return world.waiting()
+            if path == "/api/parts":
+                return world.parts()
             if path == "/api/agent/queue":
                 return world.agent_queue(qs)
             m = re.fullmatch(r"/api/graph/(node|expand|dealings)/(.+)", path)
@@ -1026,6 +1186,7 @@ def handler(world):
                             (r"/api/case/([^/]+)/drawing", world.drawing),
                             (r"/api/case/([^/]+)/outcomes", world.outcomes),
                             (r"/api/case/([^/]+)/letter", world.letter),
+                            (r"/api/case/([^/]+)/part", world.part),
                             (r"/api/group/([^/]+)", world.group),
                             (r"/api/case/([^/]+)", world.case)):
                 m = re.fullmatch(pat, path)
@@ -1050,7 +1211,7 @@ def handler(world):
         def do_POST(self):  # noqa: N802
             path = unquote(urlsplit(self.path).path)
             m = re.fullmatch(r"/api/case/([^/]+)/brief", path)
-            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|verify|guesses|decide|refresh|explanations|pull|match|letter)", path)
+            cm = re.fullmatch(r"/api/case/([^/]+)/(copy|seal|close|verify|guesses|decide|refresh|explanations|pull|match|letter|part)", path)
             if path != "/api/graph/cypher" and not m and not cm:
                 return self.refuse()
             origin = self.headers.get("Origin")
@@ -1081,6 +1242,8 @@ def handler(world):
                     return self.json(*world.verify_case(cm.group(1), body))
                 if cm and cm.group(2) == "letter":
                     return self.json(*world.letter_step(cm.group(1), body))
+                if cm and cm.group(2) == "part":
+                    return self.json(*world.part_move(cm.group(1), body))
                 if cm and cm.group(2) == "match":
                     return self.json(*world.weigh_match(cm.group(1), body))
                 ticket = body.get("ticket") if isinstance(body.get("ticket"), str) \

@@ -54,6 +54,9 @@ export interface Row {
   addressee?: string | null;
   relStatus?: RelStatus;
   relPos?: number;
+  /** pd1: the part the case opens in (from its checks' routes), and the checks that send it to Prepare. */
+  relPart?: "prepare" | "decide";
+  relPrepare?: string[];
 }
 
 export interface ProofRef {
@@ -873,6 +876,8 @@ export interface CaseCopy {
 export interface SealDecision {
   decision: string; at: string; officer?: string; kind?: string; type?: string | null; a?: string; b?: string; aName?: string; bName?: string;
   reason?: string; step?: string; due?: string; line?: string;
+  /** pd1: a move between the parts (decision "part"). */
+  action?: string; from?: string; to?: string; wrong?: string; why?: string[];
 }
 export type CopyAction = "status" | "open" | "seal";
 export type CopyResult = { ok: true; data: CaseCopy } | { ok: false; message: string };
@@ -1017,6 +1022,20 @@ export async function closedCases(): Promise<Record<string, ClosedRow>> {
   return b?.closed ?? {};
 }
 
+/** pd1 part 3: the part each open case copy is in, and each Prepare check's worklist line. */
+export interface CasePartsAnswer {
+  parts: Record<string, { part: "prepare" | "decide"; line: string | null; firstLook: boolean }>;
+  routes: Record<string, string | null>;
+}
+
+/** `GET /api/parts`. Null on the static site (its cases have no parts) or when the server has none. */
+export async function caseParts(): Promise<CasePartsAnswer | null> {
+  if (isStaticSite) return null;
+  const res = await fetch("api/parts", { cache: "no-store" }).catch(() => null);
+  const b = res?.ok ? ((await res.json().catch(() => null)) as CasePartsAnswer | null) : null;
+  return b && b.parts ? b : null;
+}
+
 /** `GET /api/waiting` (sh1): for each open case copy, how many office records and amendments are new or changed since
  * it was made. Only cases with a copy are compared. The static site's office file never changes: nothing waits. */
 export async function waitingCases(): Promise<Record<string, number>> {
@@ -1035,6 +1054,8 @@ export interface CaseGuess {
   /** What in the copy argues against it (review/why-not/*.cypher), and the files those lines came from. */
   whyNot?: string[]; whyNotFrom?: string[];
   decisionReason?: string; decidedBy?: string; decidedAt?: string;
+  /** pd1: why Decide sent this accepted link back to Prepare (it is a question again). */
+  sentBackReason?: string; sentBackAt?: string;
   whatIf: { added: GuessFinding[]; gone: GuessFinding[]; caseFirm: { before: number | null; after: number | null }; ms: number };
   /** A suggestion from record linkage (4zu): the match weight, the cutoff it was listed at, and what each field added. */
   source?: "linkage"; matchWeight?: number; matchCutoff?: number; matchSettings?: string;

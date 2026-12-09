@@ -178,6 +178,8 @@ def test_server_officer_rejects_and_the_agent_cannot_propose_it_again(site, monk
     monkeypatch.setattr(B, "config", lambda: None)
     assert call(base, "/api/case/NV-T-047/decide", "POST", {"guessId": "G-NV-T-047-1"})[0] == 409   # no copy yet
     assert call(base, "/api/case/NV-T-047/copy", "POST", {})[0] == 200
+    from tests.test_parts import to_prepare
+    to_prepare(base, "NV-T-047")                  # pd1: links are judged in Prepare (NV-T-047 opens in Decide)
     assert same_guess(lambda fn: world.copies.run("NV-T-047", fn), "NV-T-047")["made"]
     st, out = call(base, "/api/case/NV-T-047/guesses")
     g = out["guesses"][0]
@@ -191,7 +193,8 @@ def test_server_officer_rejects_and_the_agent_cannot_propose_it_again(site, monk
                                                             "reason": "different tax numbers", "seen": []})
     assert st == 200 and d["ruling"] == "NV-T-047 is not NV-T-048" and d["guesses"][0]["status"] == "rejected"
     assert d["guesses"][0]["decisionReason"] == "different tax numbers" and d["ledger"]["decisions"] == 1
-    line = json.loads((folder / "ledger.jsonl").read_text().splitlines()[0])
+    line = [x for x in map(json.loads, (folder / "ledger.jsonl").read_text().splitlines())
+            if x["decision"] != "part"][0]
     assert line["decision"] == "reject" and line["case"] == "NV-T-047" and line["officer"] == R.DEFAULT_OFFICER
     assert [r["id"] for r in line["records"]] == g["refs"] and all(r["version"] for r in line["records"])
     st, e = call(base, "/api/case/NV-T-047/decide", "POST", {"guessId": g["guessId"], "decision": "accept",
@@ -200,7 +203,7 @@ def test_server_officer_rejects_and_the_agent_cannot_propose_it_again(site, monk
     assert call(base, "/api/case/NV-T-048/copy", "POST", {})[0] == 200
     again = same_guess(lambda fn: world.copies.run("NV-T-048", fn), "NV-T-048", world.review.rejections())
     assert again["made"] == [] and "different tax numbers" in again["refused"][0]["error"]
-    assert call(base, "/api/ledger")[1]["entries"][0]["guessId"] == g["guessId"]
+    assert [e for e in call(base, "/api/ledger")[1]["entries"] if e["decision"] != "part"][0]["guessId"] == g["guessId"]
     # 4zt part 3: the rejection is a link in the office's review file and in both case copies
     assert [(x["kind"], x["a"], x["b"], x["case"]) for x in world.review.rejections()] == \
         [("same", "NV-T-047", "NV-T-048", "NV-T-047")]
@@ -219,7 +222,7 @@ def test_server_decision_waits_when_a_record_changed_until_get_changes(site, mon
     body = {"guessId": g["guessId"], "decision": "accept", "reason": "same supplier, same price", "seen": g["refs"]}
     st, e = call(base, "/api/case/NV-T-043/decide", "POST", body)
     assert st == 409 and e["changed"] == [{"id": "CUS-00031", "state": "changed"}]
-    assert not (world.ledger.path.is_file() and world.ledger.entries())       # nothing written while it waits
+    assert not [e for e in world.ledger.entries() if e["decision"] != "part"]   # nothing written while it waits
     st, r = call(base, "/api/case/NV-T-043/refresh", "POST", {})
     assert st == 200 and r["check"]["same"] is True
     kept = call(base, "/api/case/NV-T-043/guesses")[1]["guesses"]

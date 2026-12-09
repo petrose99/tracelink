@@ -101,7 +101,7 @@ class Cases:
             out.append({"key": r["key"], "members": [m["id"] for m in r["members"]],
                         "amount": {m["id"]: m["amount"] for m in r["members"]}, "addressee": r["addressee"],
                         "hits": hs, "lead": r["lead"], "value": r["value"], "position": r["position"],
-                        "status": r["status"]})
+                        "status": r["status"], "part": r["part"], "prepare": list(r["prepare"])})
         for g in out:
             i = g["position"]
             names = ", ".join(f"{h['check']} ({self.names[h['check']]})" for h in g["hits"])
@@ -179,7 +179,7 @@ class Cases:
                       "members": [{"ref": m, "amount": g["amount"][m], "addressee": m == g["addressee"]}
                                   for m in g["members"]],
                       "addressee": g["addressee"], "relStatus": g["status"], "relPos": g["position"],
-                      "hits": [self.hit(h) for h in g["hits"]]})
+                      "relPart": g["part"], "relPrepare": g["prepare"], "hits": [self.hit(h) for h in g["hits"]]})
             cases[c["ref"]] = c
         for tin in sorted({m for g in self.groups for m in g["members"]}):
             gs = self.groups_of(tin)
@@ -190,6 +190,8 @@ class Cases:
                       "kind": "firm", "rel": sorted({h["check"] for h in hs}, key=lambda i: int(i[1:])),
                       "groups": [g["key"] for g in gs if len(g["members"]) > 1],
                       "hits": [self.hit(h) for h in hs]})
+            prep = sorted({x for g in gs for x in g["prepare"]}, key=lambda i: int(i[1:]))
+            c.update({"relPart": "prepare" if prep else "decide", "relPrepare": prep})
             if own:
                 c.update({"addressee": tin, "relStatus": own["status"], "relPos": own["position"]})
             cases[tin] = c
@@ -241,7 +243,7 @@ class Cases:
                  "problems": [], "checks": [], "lawful": [], "group": False, "top": g["lead"],
                  "topDetail": g["hits"][0]["why"], "dataFix": False, "side": [], "q": {},
                  "kind": "group" if group else "firm", "rel": [h["check"] for h in g["hits"]],
-                 "relStatus": g["status"], "relPos": g["position"]}
+                 "relStatus": g["status"], "relPos": g["position"], "relPart": g["part"], "relPrepare": g["prepare"]}
             if group:
                 r.update({"members": g["members"], "addressee": g["addressee"]})
             rows.append(r)

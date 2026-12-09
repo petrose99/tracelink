@@ -178,12 +178,19 @@ def test_the_payment_circle_has_more_links_than_the_cap_and_its_proof_comes_firs
 
 def test_case_page_order_in_source():
     src = (WEB / "src" / "pages" / "CasePage.tsx").read_text()
-    page = src[src.index('<div className="case-grid">'):src.index("/** A fired relationship check")]
-    at = [page.index(x) for x in ("<CaseBand", 'className="case-brief"', "<BriefPanel", '<aside className="rail"',
-                                  "<NextStep", 'className="stack case-main"', "<GroupDrawingPanel", "<RelationshipsPanel",
-                                  "<GuessesCard", "<ExplanationsCard", "Checks that fired", "Checks with no flag", "<GraphSection")]
+    slots = src[src.index("const brief = ("):src.index('<div className="case-grid">')]
+    at = [slots.index(x) for x in ('className="case-brief"', "<BriefPanel", '<aside className="rail"', "<ClosedLine",
+                                   "<HandOver", "<FirstLook", "<NextStep", "<BriefMap", "<CaseCopyCard")]
     assert at == sorted(at), at
-    assert page.count("<BriefPanel") == 1
+    page = src[src.index('<div className="case-grid">'):src.index("/** A fired relationship check")]
+    at = [page.index(x) for x in ("<CaseBand", "{prep ?", 'className="stack case-main"', "<GroupDrawingPanel", "<RelationshipsPanel",
+                                  "{!prep && !inPart(\"decide\") && <GuessesCard", "<ExplanationsCard", "Checks that fired", "Checks with no flag", "<GraphSection")]
+    assert at == sorted(at), at
+    # Without parts (and on a sealed case) the brief comes before the rail, as 4zq set; pd1 §7: in Decide the rail
+    # (the first question, Next step) comes first on phones, and Prepare puts the suggestions in the brief's place.
+    assert "{prep ? <div className=\"case-brief case-sugg\">" in page and ": dec ? rail : brief}" in page
+    assert "{prep || dec ? (dec ? brief : rail) : rail}" in page
+    assert src.count("<BriefPanel") == 1
     css = (WEB / "src" / "styles.css").read_text()
     assert ".case-grid > .case-brief { grid-column: 1; grid-row: 2;" in css
     assert ".case-grid > .case-main { grid-column: 1; grid-row: 3; }" in css

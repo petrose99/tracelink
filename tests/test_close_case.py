@@ -19,6 +19,7 @@ from tracelink import review as R  # noqa: E402
 from tracelink import verify_case as V  # noqa: E402
 from tests.test_casecopy import call  # noqa: E402
 from tests.test_review import same_guess, site  # noqa: E402,F401
+from tests.test_parts import ready  # noqa: E402
 
 REF = "NV-T-047"
 OK = {"outcome": "request-sent", "reason": "Asked for the agreement behind the payments", "letterSent": True}
@@ -50,7 +51,7 @@ def test_the_page_offers_the_same_outcomes_in_the_same_order_and_none_is_presele
     assert re.findall(r'"([a-z-]+)": "([^"]+)",', ts) == list(R.OUTCOMES.items())
     assert list(R.OUTCOMES)[-1] == "audit"       # one option among others, last, never the default
     page = (ROOT / "web" / "src" / "pages" / "CloseCase.tsx").read_text()
-    assert "useState<OutcomeKey | null>(null)" in page
+    assert "useState<OutcomeKey | null>(preset ?? null)" in page    # only "No risk to address" (pd1) opens with one picked
     assert "Closing seals the case file for good" in page
 
 
@@ -60,6 +61,7 @@ def test_closing_records_the_outcome_seals_the_copy_and_refuses_anything_new(sit
     assert call(base, f"/api/case/{REF}/close", "POST", OK)[0] == 409                 # no copy yet
     assert call(base, f"/api/case/{REF}/copy", "POST", {})[0] == 200
     g = same_guess(lambda fn: world.copies.run(REF, fn), REF)["made"][0]
+    ready(base, world, REF)                                       # pd1: in Decide, the first question answered
     st, e = call(base, f"/api/case/{REF}/close", "POST", OK)
     assert st == 400 and "case brief" in e["error"]                                    # a check fired: brief first
     assert call(base, f"/api/case/{REF}/brief", "POST", {})[0] == 200
@@ -78,6 +80,7 @@ def test_closing_records_the_outcome_seals_the_copy_and_refuses_anything_new(sit
     assert out["letterSent"] is True and out["leftOpen"][0]["note"] == "left for the reply"
     # in the ledger, once, after the guess decisions; not among the seal's guess decisions
     lines = [json.loads(x) for x in (folder / "ledger.jsonl").read_text().splitlines()]
+    lines = [x for x in lines if x["decision"] != "part"]       # pd1's moves between parts are their own lines
     assert [x["decision"] for x in lines] == ["letter", "letter", "close"] and lines[-1] == out
     assert s["seal"]["letter"]["state"] == "sent" and s["seal"]["letter"]["sha"] == L.sha(V.DEMO_LETTER)
     assert all(d.get("decision") != "close" for d in s["seal"]["decisions"])
@@ -107,6 +110,7 @@ def test_a_firm_no_check_fired_on_closes_without_a_brief(site):
     base, world, folder = site
     quiet = next(t for t in sorted(world.cases.taxpayers) if not any(t in h["members"] for h in world.cases.hits))
     assert call(base, f"/api/case/{quiet}/copy", "POST", {})[0] == 200
+    ready(base, world, quiet)
     st, s = call(base, f"/api/case/{quiet}/close", "POST", {"outcome": "explained", "reason": "Nothing to ask"})
     assert st == 200 and s["seal"]["outcome"]["letterSent"] is False
 

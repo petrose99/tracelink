@@ -645,7 +645,8 @@ The builder also runs the demo setup on a throwaway folder and ships its result 
 closed and back ("No longer holds") and NV-T-067 closed ("Still holds"), each with its sealed plain export and seal in
 `data/demo/`. There "Check this case again" checks that export in the browser: its fingerprint against the seal's, then
 the nine checks on it against the officer's result. The Relate file itself is checked by `python -m tracelink.verify_case`.
-The open case with a change waiting needs the server.
+The open case with a change waiting needs the server, and so do a case's two parts, Prepare and Decide: the demo
+opens every case at the decision and says so on the case page.
 
 ```sh
 (cd web && npm ci && npm run build)

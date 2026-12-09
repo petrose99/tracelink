@@ -114,7 +114,7 @@ export function App() {
         ) : !meta ? (
           <p className="muted" role="status">Loading…</p>
         ) : route.page === "case" ? (
-          <CasePage refId={route.arg!} meta={meta} />
+          <CasePage refId={route.arg!} meta={meta} query={route.query} />
         ) : route.page === "graph" ? (
           <section className="stack" aria-labelledby="graph-page-h">
             <div className="stack-sm">

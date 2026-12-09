@@ -13,6 +13,7 @@ import { openRoute, routeHref } from "../routeLink";
 import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
 import { GuessesCard } from "./GuessesCard";
+import { JudgedCard } from "./JudgedCard";
 import { ExplanationsCard } from "./ExplanationsCard";
 import { ClaimPointCtx, useClaimPoint, useClaimPointState } from "../claimPoint";
 import { caseLetter } from "../data";
@@ -22,6 +23,8 @@ import { linkLines, recordName } from "../linkLines";
 import { graphHref } from "../caseKey";
 import { CaseClosedCtx, useCaseClosed, useCaseClosedState } from "../caseClosed";
 import { ClosedLine, CloseCase, useRecheck } from "./CloseCase";
+import { PartCtx, andWords, copyFires, usePart, usePartState } from "../parts";
+import { DecideWaits, FirstLook, HandOver, NewLookWaits, PartStrip, PrepareBriefNote, PreparedLine } from "./CaseParts";
 
 type Names = Partial<Record<RelId, string>>;
 const nameOf = (id: RelId, rel: Names) => rel[id] ?? "Relationship check";
@@ -31,13 +34,15 @@ export function orderHits(hits: Hit[]): Hit[] {
   return [...hits].sort((a, b) => REL_ORDER.indexOf(a.id) - REL_ORDER.indexOf(b.id));
 }
 
-export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
+export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; query?: URLSearchParams }) {
   const relNames = relNamesOf(meta);
   const [c, setC] = useState<CaseFile | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const cp = useClaimPointState(refId);
   const closedFirm = c ? (c.kind === "group" ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref) : "";
   const closing = useCaseClosedState(closedFirm);
+  // Step pd1: the part the case is in (Prepare or Decide) and the part on screen (`?part=`).
+  const pc = usePartState(closedFirm, query?.get("part") ?? null);
   useEffect(() => {
     setC(null);
     setErr(null);
@@ -58,19 +63,52 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
   const isGroup = c.kind === "group";
   const nMembers = (c.members ?? []).length;
   const ordered = orderHits(c.hits);
-  const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id));
+  const fires = copyFires(pc.st);
+  // A check that fires on the copy only through an accepted link is not "no flag" (pd1 part 3).
+  const noFlag = REL_ORDER.filter((id) => meta.relChecks?.[id] && !c.hits.some((h) => h.id === id) && !fires.includes(id));
   const briefFirm = isGroup ? c.addressee ?? c.members?.[0]?.ref ?? c.ref : c.ref;
+  // Which part's view: none on a copy without parts (made before pd1, the static site) or a sealed case.
+  const parted = !!pc.st?.part && !closing.sealed;
+  const prep = parted && pc.view === "prepare";
+  const dec = parted && pc.view === "decide";
+  const inPart = (p: "prepare" | "decide") => parted && pc.st!.part === p && pc.view === p;
+  const lookDone = !!pc.st?.firstLook;
+  const checkNames = ordered.map((h) => h.id).join(", ");
+  // pd1 §4: in Decide, "Judged before hand-over" comes first, before anything built on those judgments.
+  const brief = (
+    <div className="case-brief">
+      {inPart("decide") && <JudgedCard firm={briefFirm} caseRef={c.ref} />}
+      <BriefPanel firm={briefFirm} forGroup={isGroup} />
+    </div>
+  );
+  const rail = (
+    <aside className="rail" aria-label={prep ? "Hand over and case file" : "Next step and decision"}>
+      <ClosedLine />
+      {prep && <HandOver caseRef={c.ref} />}
+      {prep && pc.st!.part !== "prepare" && <PreparedLine />}
+      {dec && <DecideWaits />}
+      {inPart("decide") && <NewLookWaits />}
+      {inPart("decide") && <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />}
+      {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. pd1: Next step waits for the first look. */}
+      {!closing.sealed && pc.loaded && (!parted || (inPart("decide") && lookDone)) && <NextStep c={c} firm={briefFirm} />}
+      <BriefMap firm={briefFirm} />
+      <CaseCopyCard firm={briefFirm} names={relNames} />
+    </aside>
+  );
 
   return (
     <ClaimPointCtx.Provider value={cp}>
     <CaseClosedCtx.Provider value={closing}>
+    <PartCtx.Provider value={pc}>
     <div className="stack">
       <nav aria-label="Breadcrumb" className="small">
         <a href="#/">Worklist</a> <span className="muted" aria-hidden="true">/</span> <span aria-current="page">{isGroup ? c.ref.split("+").join(" + ") : c.ref}</span>
       </nav>
       <div className="case-head">
         {c.demo === "ordinary" && <div className="row"><span className="badge outline">An ordinary firm</span></div>}
-        {c.demo === "linkage" && <div className="row"><span className="badge outline">No check fired: two register entries may be one person</span></div>}
+        {c.demo === "linkage" && <div className="row"><span className="badge outline" style={{ whiteSpace: "normal" }}>{fires.length
+          ? `Two register entries judged one person · ${andWords(fires)} fires on the copy`
+          : "No check fired: two register entries may be one person"}</span></div>}
         {isGroup ? (
           <h1>
             Group case <span className="muted" style={{ fontWeight: 400 }}>·</span> {nMembers === 1 ? "1 firm" : `${nMembers} firms`}
@@ -97,33 +135,31 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
           </>
         ) : (
           <p className="lede">
-            {ordered.length === 0
+            {ordered.length === 0 && fires.length
+              ? `No relationship check fired on the office's records when the worklist ran. With a link accepted in Prepare, ${andWords(fires)} fires on this case's copy.`
+              : ordered.length === 0
               ? "No relationship check fired on this firm, and no other firm shares a director, address or account with it."
               : `${ordered.length === 1 ? "One relationship check" : `${ordered.length} relationship checks`} fired: a question about this firm's links with others, with no money counted as tax.`}{" "}
             A flag is a question, not a finding.
           </p>
         )}
         <LaneLine c={c} />
+        <PartStrip caseRef={c.ref} />
       </div>
       <div className="case-grid">
         <CaseBand c={c} ordered={ordered} relNames={relNames} />
-        {/* 4zq: the brief right under "Why this case", before the drawing; on phones it comes before Next step too. */}
-        <div className="case-brief">
-          <BriefPanel firm={briefFirm} forGroup={isGroup} />
-        </div>
-        <aside className="rail" aria-label="Next step and decision">
-          <ClosedLine />
-          {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. */}
-          {!closing.sealed && <NextStep c={c} firm={briefFirm} />}
-          <BriefMap firm={briefFirm} />
-          <CaseCopyCard firm={briefFirm} names={relNames} />
-        </aside>
+        {/* 4zq: the brief right under "Why this case", before the drawing; on phones it comes before Next step too.
+            pd1 §3/§7: Prepare has no brief; the suggestions take its place and Hand over follows them on phones.
+            In Decide the first question comes right after "Why this case" on phones, before the brief. */}
+        {prep ? <div className="case-brief case-sugg"><GuessesCard firm={briefFirm} judging={inPart("prepare")} /></div> : dec ? rail : brief}
+        {prep || dec ? (dec ? brief : rail) : rail}
         <div className="stack case-main">
           {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} proof={proof} />}
           {!isGroup && <RelationshipsPanel refId={c.ref} proof={proof} />}
           {isGroup && <MembersCard c={c} />}
-          <GuessesCard firm={briefFirm} />
-          <ExplanationsCard firm={briefFirm} />
+          {/* pd1 §4: in Decide the suggestions sit in "Judged before hand-over" (signed, and folded "Not yet judged"). */}
+          {!prep && !inPart("decide") && <GuessesCard firm={briefFirm} judging={!parted || inPart("prepare")} />}
+          {!prep && <ExplanationsCard firm={briefFirm} />}
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (
             <RelHitCard key={h.id} h={h} name={nameOf(h.id, relNames)} rc={meta.relChecks?.[h.id]} caseRef={c.ref} />
@@ -142,9 +178,11 @@ export function CasePage({ refId, meta }: { refId: string; meta: Meta }) {
             </section>
           )}
           {!isGroup && <GraphSection c={c} />}
+          {prep && <PrepareBriefNote />}
         </div>
       </div>
     </div>
+    </PartCtx.Provider>
     </CaseClosedCtx.Provider>
     </ClaimPointCtx.Provider>
   );
@@ -316,7 +354,7 @@ function ProofTable({ h }: { h: { id: string; refs: ProofRef[]; refsTotal: numbe
                   <td data-label="Record">
                     <span className="small">{r.s}</span>
                     <br />
-                    <span className="mono" title={r.rec}>{recordName(r)}</span>
+                    {r.rec ? <OpenRecord r={r} sys={typeof sys === "string" ? sys : r.s} /> : <span className="mono">{recordName(r)}</span>}
                   </td>
                   <td className="nowrap" data-label="Date">{r.p ?? "–"}</td>
                   <td data-label="Values">
@@ -344,6 +382,27 @@ function ProofTable({ h }: { h: { id: string; refs: ProofRef[]; refsTotal: numbe
         )}
       </div>
     </div>
+  );
+}
+
+/** A cited record's name opens its details (pd1 §11.4: "Is there a risk to address?" waits until a record of the
+ * hit has been opened). */
+function OpenRecord({ r, sys }: { r: ProofRef; sys: string }) {
+  const pc = usePart();
+  const [open, setOpen] = useState(false);
+  const seen = !!r.rec && !!pc?.seen.includes(r.rec);
+  return (
+    <span className="open-record">
+      <button type="button" className="rec-open mono" aria-expanded={open} title={r.rec}
+        onClick={() => { setOpen(!open); if (r.rec) pc?.markSeen(r.rec); }}>
+        {recordName(r)}{seen && <span className="sr-only"> (opened)</span>}
+      </button>
+      {open && (
+        <span className="rec-detail small">
+          {r.s} from {sys}{r.p ? `, ${r.p}` : ""}. Graph id <span className="mono">{r.rec}</span>.
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -391,13 +450,23 @@ function CaseBand({ c, ordered, relNames }: { c: CaseFile; ordered: Hit[]; relNa
     </a>
   );
   const shut = useCaseClosed();
-  const status = shut?.sealed && shut.closed ? `Closed · ${shut.closed.outcomeLabel}` : c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
+  const part = usePart()?.st;
+  const usePartView = usePart()?.view;
+  // pd1: an open case with parts says where it stands in them, not the worklist's slot.
+  const partStatus = part?.part && part.copy === "open" ? (part.part === "prepare" ? "Preparing" : part.firstLook ? "Deciding: risk to address" : "Ready to decide") : null;
+  const status = shut?.sealed && shut.closed ? `Closed · ${shut.closed.outcomeLabel}` : partStatus ? partStatus : c.relStatus ? REL_STATUS[c.relStatus] ?? c.relStatus : c.lever === "no_action" ? "Nothing to ask" : c.kind !== "group" && c.lane === "group" ? "Through its group case" : "–";
   return (
     <section className="card case-band" aria-labelledby="why-h">
       <div className="band-top">
         <h2 id="why-h" className="h-small">Why this case</h2>
         {!lead ? (
-          <p className="small">No check fired. No action.</p>
+          part?.judged?.some((j) => j.adds) ? (
+            <p className="small">
+              No check fired on the office's records when the worklist ran. A link accepted in Prepare makes{" "}
+              {copyFires(part).length ? andWords(copyFires(part)) : "a check"} fire on
+              this case's copy: see {usePartView === "decide" ? "“Judged before hand-over”" : "“Links the register may be missing”"}.
+            </p>
+          ) : <p className="small">No check fired. No action.</p>
         ) : (
           <p className="band-main">
             <strong className="main-tag">Main finding · </strong>
@@ -432,6 +501,7 @@ function toBrief(e: React.MouseEvent) {
 
 function NextStep({ c, firm }: { c: CaseFile; firm: string }) {
   const cp = useClaimPoint();
+  const pc = usePart();
   const briefed = cp?.briefed ?? null;
   const hasLetter = !(c.kind !== "group" && c.lane === "group" && c.addressee == null) && c.lever !== "no_action" && c.hits.length > 0;
   // A firm a check fired on has a letter on its case copy, even when it is drafted on its group case's page.
@@ -458,7 +528,7 @@ function NextStep({ c, firm }: { c: CaseFile; firm: string }) {
         </p>
       )}
       {hasLetter && <LetterStage c={c} firm={firm} briefed={briefed} letter={letter} setLetter={setLetter} sealed={closedNow} toBrief={toBrief} />}
-      <CloseCase firm={firm} needsBrief={c.hits.length > 0} briefed={!!briefed} letter={fired ? letter ?? { state: "draft" } : null} letterHere={hasLetter} toBrief={toBrief} />
+      <CloseCase firm={firm} needsBrief={c.hits.length > 0} briefed={!!briefed} letter={fired ? letter ?? { state: "draft" } : null} letterHere={hasLetter} toBrief={toBrief} seen={pc?.seen} />
       <p className="note-line">
         {nothing ? "No check fired on this firm; close it when you have looked." : "No check or score closes a case; the officer decides."}
       </p>

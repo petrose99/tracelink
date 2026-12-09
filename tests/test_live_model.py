@@ -199,10 +199,18 @@ def test_queue_order_and_timeout():
     assert order == ["a", "b", "c"]
 
 
+def prepare(base, ref):
+    """pd1: the agent is asked in Prepare; a case that opens in Decide is returned to Prepare first, as the page does."""
+    from tests.test_parts import to_prepare
+    post(base, f"/api/case/{ref}/copy", {})
+    to_prepare(base, ref)
+
+
 def test_guesses_empty_model_answer_falls_back_labelled(site, monkeypatch):
     base, world = site
     tin = "NV-T-047" if "NV-T-047" in world.cases.taxpayers else flagged(world)
     fake(monkeypatch, lambda m, t: {"role": "assistant", "content": "{\"summary\": \"nothing\"}"})
+    prepare(base, tin)
     code, d = post(base, f"/api/case/{tin}/guesses", {"ticket": "g-1"})
     run = d["run"]
     assert code == 200 and run["mode"] == "scripted" and run["fallback"]
@@ -213,6 +221,7 @@ def test_guesses_empty_model_answer_falls_back_labelled(site, monkeypatch):
 def test_guesses_model_down_falls_back_with_usage(site, monkeypatch):
     base, world = site
     fake(monkeypatch, lambda m, t: http_error(503), models=("m1", "m2"))
+    prepare(base, flagged(world))
     code, d = post(base, f"/api/case/{flagged(world)}/guesses", {})
     assert code == 200 and d["run"]["fallback"] and d["run"]["note"].startswith("No model answered")
     assert d["run"]["usage"]["calls"] == 2 and d["run"]["usage"]["failed"] == 2

@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { usePart, whenShort } from "../parts";
+import { useEffect, useRef, useState } from "react";
 import { CASE_CLOSED, caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
 
-/** "4 Dec, 14:05 UTC" from an ISO time. */
+/** "4 Dec, 14:05" from an ISO time, in the reader's own time, as Decide shows it (parts.ts whenShort). */
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 function when(iso?: string | null): string {
   const m = /^(\d{4})-(\d\d)-(\d\d)(?:T(\d\d):(\d\d))?/.exec(iso ?? "");
   if (!m) return iso ?? "";
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}${m[4] ? `, ${m[4]}:${m[5]} UTC` : ""}`;
+  if (!m[4]) return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}`;
+  return whenShort(iso);
 }
 const Q = (s: string | null | undefined) => `“${s ?? ""}”`;
 
@@ -24,6 +26,7 @@ interface Item { key: string; kind: "same" | "link"; type: string | null; entry:
   row?: MatchRow; g?: CaseGuess; linkage: boolean }
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
+export const ASK_KEY = (firm: string) => `tracelink.askAgent.${firm}`;
 
 function fromRow(r: MatchRow, g?: CaseGuess): Item {
   return { key: pairKey(r.a, r.b), kind: "same", type: null, entry: r.kind, a: r.a, b: r.b,
@@ -178,7 +181,7 @@ function Score({ it, line }: { it: Item; line: number }) {
 }
 
 /** A record in words, for the list the officer opens. */
-function recWords(rec: GuessRecord | undefined): string {
+export function recWords(rec: GuessRecord | undefined): string {
   if (!rec) return "Not in the case copy";
   const label = rec.values.label;
   if (rec.links?.length) {
@@ -223,6 +226,7 @@ function Records({ refs, records, seen, onSeen, need }: { refs: string[]; record
   onSeen: (id: string) => void; need: boolean }) {
   const [shown, setShown] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const pc = usePart();
   const n = refs.filter((r) => seen.includes(r)).length;
   const count = !need ? "" : n === 0 ? (refs.length === 2 ? " · open both to accept" : ` · open all ${refs.length} to accept`)
     : n === refs.length ? (refs.length === 2 ? " · both opened" : " · all opened") : ` · ${n} of ${refs.length} opened`;
@@ -236,7 +240,7 @@ function Records({ refs, records, seen, onSeen, need }: { refs: string[]; record
           {refs.map((r) => (
             <li key={r}>
               <button type="button" className={`brief-ref sugg-ref${open === r ? " on" : ""}`} aria-expanded={open === r}
-                onClick={() => { setOpen(open === r ? null : r); onSeen(r); }}>
+                onClick={() => { setOpen(open === r ? null : r); onSeen(r); pc?.markSeen(r); }}>
                 <span>{recWords(records[r])}</span><span className="mono brief-ref-id">{r}</span>
               </button>
               {open === r && <RecordValues rec={records[r]} />}
@@ -278,6 +282,7 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
   const [working, setWorking] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [changed, setChanged] = useState<{ id: string; state: string }[] | null>(null);
+  const partCtx = usePart();
   const g = it.g;
   const decided = g?.status === "accepted" || g?.status === "rejected";
   const left = it.refs.filter((r) => !seen.includes(r)).length;
@@ -291,7 +296,7 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
     if (!id) { setWorking(false); return; }
     const r = await decideGuess(firm, { guessId: id, decision, reason, seen });
     setWorking(false);
-    if (r.ok) { setChanged(null); onData(r.data); return; }
+    if (r.ok) { setChanged(null); onData(r.data); partCtx?.reload(); return; }   // pd1: Hand over's counts follow
     setErr(r.message);
     setChanged(r.changed ?? null);
   };
@@ -299,6 +304,7 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
     setWorking(true);
     const r = await refreshCopy(firm);
     if (!r.ok) { setWorking(false); setErr(r.message); return; }
+    partCtx?.reload();
     const d = await caseGuesses(firm);
     setWorking(false);
     setSeen([]); setChanged(null); setErr(null);
@@ -316,6 +322,9 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
       </h4>
       {strong !== null && !decided && (
         <span className="badge outline sugg-strength">{strong ? "Strong match" : "Weak match: below the line set before the run"}</span>
+      )}
+      {!decided && g?.sentBackReason && (
+        <p className="small guess-back">Sent back from Decide{g.sentBackAt ? `, ${when(g.sentBackAt).replace(/,.*$/, "")}` : ""}: {Q(g.sentBackReason)}</p>
       )}
       {!it.linkage && !decided && (
         <p className="small muted">{scripted ? "Written in advance for this demo (no AI model is set up)." : "Suggested by the AI agent."}</p>
@@ -337,6 +346,9 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
             <button type="button" className="btn" disabled={busy || working || !reason.trim()} aria-describedby={`${hid}-hint`} onClick={() => send("reject")}>{reject}</button>
             <span id={`${hid}-hint`} className="small muted">{hint}</span>
           </div>
+          {it.kind === "same" && (
+            <p className="note-line">A rejection holds for every case: the pair is not suggested again anywhere, and other cases show it as judged here. An acceptance holds on this case.</p>
+          )}
           {err && (
             <div role="alert" className="small guess-warn">
               {changed ? <>
@@ -352,8 +364,10 @@ function Suggestion({ firm, it, line, records, queries, open, busy, onWeigh, onD
 }
 
 /** Two entries, maybe one: record matching's pairs in the case copy (tracelink/matches.cypher). No AI. */
-function Matches({ firm, m, gs, records, queries, open, onData }: { firm: string; m: CaseMatches; gs: CaseGuess[];
-  records: Record<string, GuessRecord>; queries: Record<string, string>; open: boolean; onData: (d: CaseGuesses) => void }) {
+function Matches({ firm, m, gs, records, queries, open, onData, cutoff = true }: { firm: string; m: CaseMatches; gs: CaseGuess[];
+  records: Record<string, GuessRecord>; queries: Record<string, string>; open: boolean; onData: (d: CaseGuesses) => void;
+  /** pd1: the match cutoff is Prepare's tool; a case in Decide does not show it. */
+  cutoff?: boolean }) {
   const [cut, setCut] = useState(String(m.cutoff));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -414,7 +428,7 @@ function Matches({ firm, m, gs, records, queries, open, onData }: { firm: string
           </ul>
         </details>
       )}
-      <details className="match-line" open={off || undefined}>
+      {cutoff && <details className="match-line" open={off || undefined}>
         <summary>Change which pairs are listed</summary>
         <div className="stack-sm">
           <p className="small">
@@ -433,14 +447,18 @@ function Matches({ firm, m, gs, records, queries, open, onData }: { firm: string
               : `${m.rows.length} pair${m.rows.length === 1 ? " scores" : "s score"} ${m.cutoff} or more.`}
           </div>
         </div>
-      </details>
+      </details>}
     </div>
   );
 }
 
 /** Links the register may be missing: record matching's pairs and the agent's suggested links, each a question the
  * officer decides. Suggestions are never records; Tracelink, not the agent, works out what each would change. */
-export function GuessesCard({ firm }: { firm: string }) {
+export function GuessesCard({ firm, judging = true, agentHere = true }: { firm: string;
+  /** pd1: false outside Prepare — the suggestions are shown read-only and the agent is not asked from here. */
+  judging?: boolean;
+  /** pd1: false inside Decide's "Not yet judged" fold, whose card carries the agent button at its foot. */
+  agentHere?: boolean }) {
   const [d, setD] = useState<CaseGuesses | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -475,6 +493,33 @@ export function GuessesCard({ firm }: { firm: string }) {
     else setErr(r.message);
   };
   const keepRun = (x: CaseGuesses) => setD((old) => ({ ...x, run: old?.run }));
+
+  // pd1 §5: asking the agent from a case in Decide first returns the case to Prepare (one confirmation), so its
+  // suggestions are judged before the officer acts. Prepare's card then asks, once, as it opens.
+  const pc = usePart();
+  const inDecide = !judging && agentHere && pc?.st?.part === "decide" && pc.st.copy === "open";
+  const [confirm, setConfirm] = useState(false);
+  const askBtn = useRef<HTMLButtonElement>(null);
+  const [moving, setMoving] = useState(false);
+  const [moveErr, setMoveErr] = useState<string | null>(null);
+  const returnAndAsk = async () => {
+    if (!pc) return;
+    setMoving(true); setMoveErr(null);
+    const r = await pc.move({ action: "agent" });
+    setMoving(false);
+    if (!r.ok) { setMoveErr(r.message); return; }
+    try { sessionStorage.setItem(ASK_KEY(firm), "1"); } catch { /* the officer presses Ask in Prepare instead */ }
+    pc.say("Returned to Prepare. The AI agent is reading the case copy.");
+    history.replaceState(null, "", location.hash.replace(/\?.*$/, ""));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  };
+  useEffect(() => {
+    if (!judging || !d || d.copy !== "open" || busy) return;
+    let asked = false;
+    try { asked = sessionStorage.getItem(ASK_KEY(firm)) === "1"; sessionStorage.removeItem(ASK_KEY(firm)); } catch { /* none */ }
+    if (asked) void askAgent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [judging, d?.copy, firm]);
 
   const run = d?.run;
   const gs = d?.guesses ?? [];
@@ -517,12 +562,14 @@ export function GuessesCard({ firm }: { firm: string }) {
           again. Every decision is added to the review ledger{d?.ledger?.file === "cases/ledger.jsonl" ? <> (<span className="mono">cases/ledger.jsonl</span>)</> : d?.ledger ? ` (${d.ledger.file})` : ""}; nothing in it is changed or removed.
         </p>
       </details>
-      {d?.matches && <Matches firm={firm} m={d.matches} gs={gs} records={records} queries={queries} open={d.copy === "open"} onData={keepRun} />}
+      {!judging && d?.copy === "open" && <p className="small muted">Links are judged in Prepare; here they are shown as they stand.</p>}
+      {d?.matches && <Matches firm={firm} m={d.matches} gs={gs} records={records} queries={queries} open={d.copy === "open" && judging} onData={keepRun}
+        cutoff={judging || !pc?.st?.part || pc.st.copy === "sealed"} />}
 
       <div className="stack-sm sugg-agent">
         <h3 className="sugg-h3">Links the agent suggests</h3>
         {err && <AgentError message={err} busy={busy} onRetry={askAgent} />}
-        {d && d.copy !== "sealed" && (
+        {d && d.copy !== "sealed" && judging && (
           <div className="row">
             <button type="button" className="btn" onClick={askAgent} disabled={busy}>
               {agentGs.length || run ? "Ask the AI agent again" : "Ask the AI agent for missing links"}
@@ -530,11 +577,26 @@ export function GuessesCard({ firm }: { firm: string }) {
             {busy && <AgentWait call={call} doing="The agent is reading the case copy…" />}
           </div>
         )}
+        {inDecide && d && !confirm && (
+          <div className="row">
+            <button ref={askBtn} type="button" className="btn" onClick={() => setConfirm(true)}>Ask the AI agent for missing links</button>
+          </div>
+        )}
+        {inDecide && confirm && (
+          <div className="stack-sm agent-return" role="group" aria-label="Return to Prepare and ask">
+            <p className="small">This returns the case to Prepare, so its suggestions are judged before the officer acts.</p>
+            <div className="row">
+              <button type="button" className="btn primary" onClick={returnAndAsk} disabled={moving} autoFocus>{moving ? "Returning…" : "Return to Prepare and ask"}</button>
+              <button type="button" className="btn" onClick={() => { setConfirm(false); setTimeout(() => askBtn.current?.focus(), 0); }} disabled={moving}>Cancel</button>
+            </div>
+            {moveErr && <p className="small" role="alert">{moveErr}</p>}
+          </div>
+        )}
         {d?.copy === "sealed" && <p className="small muted">The case is closed and its copy sealed: no more suggestions can be added.</p>}
         {d && !busy && <p className="sugg-status" role="status">{status}{run && usageWords(run.usage) ? ` This run: ${usageWords(run.usage)}.` : ""}</p>}
         {agentGs.map((g) => (
           <Suggestion key={g.guessId} firm={firm} it={fromGuess(g)} line={d?.matches?.default ?? 0} records={records} queries={queries}
-            open={d?.copy === "open"} busy={busy} onData={keepRun} />
+            open={d?.copy === "open" && judging} busy={busy} onData={keepRun} />
         ))}
         {blocked.length > 0 && (
           <div role="note" className="small guess-blocked">

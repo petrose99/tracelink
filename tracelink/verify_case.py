@@ -35,6 +35,7 @@ from checks import findings as F
 from checks import run as checks
 from tracelink import casecopy as C
 from tracelink import letter as L
+from tracelink import parts as PT
 from tracelink import ontology as MODEL
 
 ROOT = C.ROOT
@@ -216,6 +217,7 @@ def verify(seal_path, expect=None):
                     closed = [dict(r) for r in db.execute(
                         "MATCH (c:CaseCopy) RETURN c.outcome AS outcome, c.closeReason AS reason, c.closedBy AS officer")]
                     on_file = L.read(db)
+                    part_on_file = PT.read(db)
                 finally:
                     db.close()
                 if "model" in seal:     # tm1: the model the file carries in Relate's db.ontology, as sealed
@@ -249,6 +251,16 @@ def verify(seal_path, expect=None):
                          f"{out.get('outcomeLabel')} ({out.get('reason')!r}), by {out.get('officer')} on "
                          f"{str(out.get('at'))[:10]}, is recorded in the Relate file too" if same
                          else f"the seal says {out.get('outcome')}, the Relate file says {got.get('outcome') or 'nothing'}")
+                sp = seal.get("parts")
+                if sp:      # step pd1: who prepared the case (and their line) and who decided it
+                    pr = part_on_file.get("prepared") or {}
+                    same = pr.get("by") == sp.get("preparedBy") and pr.get("wrong") == sp.get("wrong")
+                    line(same, "who prepared and who decided",
+                         f"{PT.who_line(sp)}; opened in {str(sp.get('opened')).capitalize()}"
+                         + (f"; what would show it wrong: {sp.get('wrong')!r}" if sp.get("wrong") else "")
+                         + ", recorded in the Relate file too" if same
+                         else f"the seal says prepared by {sp.get('preparedBy') or 'nobody'}, the Relate file says "
+                              f"{pr.get('by') or 'nobody'}")
                 lt = seal.get("letter")
                 if lt:      # step 4zv: the information request as signed off, in the seal and on the file's note
                     look = {k: on_file.get(k) for k in L.LOOK if on_file.get(k) not in (None, "")}

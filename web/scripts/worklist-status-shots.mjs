@@ -38,6 +38,24 @@ for (const w of [390, 1440]) {
     await page.screenshot({ path: `${out}/worklist-${k}-${w}.png`, fullPage: false });
     await axe(page, `${w} filter ${k}`);
   }
+  // pd1 part 3: the parts as statuses; the count line names both, and each part's filter shows that many.
+  await page.goto(`${base}/#/`);
+  await page.waitForFunction(() => /ready to decide/.test(document.querySelector(".count-line")?.textContent ?? ""), null, { timeout: 30000 })
+    .catch(() => bad(`${w}: the count line does not name the parts`));
+  const all = await page.locator(".count-line").first().innerText();
+  const m = all.match(/(\d+) ready to decide · (\d+) preparing/);
+  console.log(w, "parts", all);
+  for (const [k, n] of [["decide", m?.[1]], ["prepare", m?.[2]]]) {
+    await page.goto(`${base}/#/?status=${k}`);
+    await page.waitForFunction(() => document.querySelector(".count-line")?.textContent?.match(/^\d+ case/), null, { timeout: 30000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    const line = await page.locator(".count-line").first().innerText();
+    console.log(w, k, line);
+    if (!n || !line.startsWith(`${n} case`)) bad(`${w} ${k}: ${line}, want ${n}`);
+    if (k === "prepare" && !(await page.locator(".part-line").count())) bad(`${w}: no line under Preparing`);
+    await page.screenshot({ path: `${out}/worklist-${k}-${w}.png`, fullPage: false });
+    await axe(page, `${w} filter ${k}`);
+  }
   await page.close();
 }
 await browser.close();
