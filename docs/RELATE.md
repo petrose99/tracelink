@@ -2,8 +2,8 @@
 
 ## Relate features used
 
-- Single-file stores (`data/demo.rl`), opened read-only for the app, the agent and the MCP server: Relate refuses writes.
-- A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint.
+- Single-file stores: `data/demo.rl` stands in for the office store in the demo (a Relate file for convenience; in an office it is a graph server). Opened read-only for the app, the agent and the MCP server: Relate refuses writes.
+- A Relate file per case (`cases/<ref>.rl`), copied from the office store, one writer thread each, sealed by fingerprint. This is Relate's main job here: each case gets its own file, pulled from the office's records.
 - Routes on the case file: "How is this linked to Elm Minerals?" asks Relate for the `SHORTEST 60` chains of up to 4 record links (`tracelink/routes.cypher`), and Tracelink reads them as at most 3 routes of numbered steps, each with its records and who wrote them. A route through a clearing agent or a shared address is counted, not drawn. Each line under "Why these firms are linked" and each Brief me line that names another party has "See the route", a link of the form `#/case/NV-T-047?route=NV-T-048`; "Follow the money" keeps only the payments that run one way, and each payment row lights its line on the drawing.
 - Relate's ontology feature (`db.ontology.set` and `apply`): the model is stored in `data/demo.rl` and each case file, and Relate refuses writes that break it.
 - A closed case anyone can check again: `python -m tracelink.verify_case` reruns the same checks on the sealed file.
@@ -41,7 +41,7 @@ same query, narrowed to that finding, on the Graph page.
 browser, compiled to WebAssembly (`@relate/relate-wasm`). That build keeps data in memory and cannot open a `.rl`
 file, so the builder writes the store as a load script (`data/graph.json`). The page loads it into Relate in a Web
 Worker, runs the nine `checks/R*.cypher` files there and checks its hits against the worklist's. The header then
-reads "Relate in your browser · 1,745 nodes · 1,993 links · 9 checks in N ms". The Graph page's search, expand and
+reads "Office records: 1,745 · 1,993 links · 9 checks in N ms (demo file) · Relate in your browser: N case files". The Graph page's search, expand and
 Cypher box run on that copy. It is writable, so the box keeps the word filter, and a query that changes anything is
 refused and the graph is loaded again. The case brief there is the offline one; the live agent needs `python server.py`.
 

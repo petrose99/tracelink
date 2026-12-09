@@ -195,7 +195,7 @@ type Replay = { e: string; f?: ExpandFilter } | { p: string };
  * undoable (P14, P16). Screen readers always get the table: when it is not on screen it is kept as a visually hidden
  * copy. */
 /** The graph page (#/graph): one firm's drawing to start from, with search and the Cypher box on top. Every dot, line and
- * query answer comes from the Relate store through the server's read-only connection. */
+ * query answer comes from the office store through the server's read-only connection. */
 /** Which store Search and Cypher read (4zx0): the office graph server when it runs, else the demo file plays it. */
 function StoreLine() {
   const [store, setStore] = useState<string | null>(null);

@@ -478,6 +478,17 @@ class Desk:
                 self.desks[ref] = (pool, CaseCopy(ref, self.folder), threading.Lock())
             return self.desks[ref]
 
+    def summary(self):
+        """How many case files exist and how many are sealed (for the header line)."""
+        total = sealed = 0
+        for f in sorted(self.folder.glob("*.info.json")):
+            ref = f.name[: -len(".info.json")]
+            if (self.folder / f"{ref}.rl").is_file():
+                total += 1
+                if (self.folder / f"{ref}.seal.json").is_file():
+                    sealed += 1
+        return {"total": total, "sealed": sealed}
+
     def open_copies(self):
         """The refs of the case copies in the folder that are not sealed (sh1 part 7: only these are compared with
         the office for the worklist's "New records since the copy")."""

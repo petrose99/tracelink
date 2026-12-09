@@ -4,7 +4,7 @@ import { isRel } from "../checks";
 import { loadGraphCase, loadGraphHealth, type CaseFile, type GraphAnswer, type GraphCase, type GraphNode } from "../data";
 import { num } from "../format";
 
-/* "In the graph": what the Relate store holds for this firm, read through the read-only API. Words only; the drawing
+/* "In the graph": what the office store holds for this firm, read through the read-only API. Words only; the drawing
  * is in the Relationships section. The case file above stays complete without it. */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -72,7 +72,7 @@ function GraphBody({ g, c }: { g: GraphCase; c: CaseFile }) {
 
   return (
     <>
-      <p className="muted">What the Relate store holds for this firm, {isStaticSite ? "read from it when this site was built." : "read from the store, opened read-only."}</p>
+      <p className="muted">What the office store holds for this firm, {isStaticSite ? "read from it when this site was built." : "read from the store, opened read-only."}</p>
 
       <h3 className="h-small">Records</h3>
       {g.records.length === 0 ? (

@@ -143,7 +143,7 @@ export function App() {
 }
 
 
-/** A quiet status line: the graph engine and the store's real size, from /api/health. Nothing shows if health does not answer. */
+/** A quiet status line split into two parts: the office store (records, checks, source) and Relate (case files). */
 function RelateLine() {
   const [h, setH] = useState<GraphHealth | null>(null);
   const [waiting, setWaiting] = useState(isStaticSite);
@@ -159,21 +159,30 @@ function RelateLine() {
   const n = (x: number) => x.toLocaleString("en-GB");
   const b = h?.browser;
   const o = h?.office;
+  const cf = h?.caseFiles;
+  const officeSrc = o && o.engine !== "demo file" ? o.engine : "demo file";
+  const officeTitle = o?.note ?? (o?.version
+    ? `The office graph server (${o.version}) ran the nine checks for the worklist in ${n(o.checksMs ?? 0)} ms`
+    : "The demo file stands in for an office graph server; records and checks come from it");
+  const cfTotal = cf?.total ?? (b ? 0 : undefined);
+  const cfSealed = cf?.sealed ?? 0;
+  const relateTitle = "Each case is pulled out of the office\u2019s records into its own Relate file.";
   return (
     <p className="relate-line" role={b ? "status" : undefined}>
       <span className="relate-dot" aria-hidden="true" />
-      <span>
-        <span className="relate-name">Relate</span>{b ? " in your browser" : ""} · {n(r.nodes)} nodes · {n(r.relationships)} links · {n(r.checks)} checks in {n(r.checksMs)}{"\u00a0"}ms
-        {b && !b.same ? " · its results differ from the worklist's" : null}
+      <span className="office-store" title={officeTitle}>
+        Office records: {n(r.nodes)} · {n(r.relationships)} links · {n(r.checks)} checks in {n(r.checksMs)}{"\u00a0"}ms ({officeSrc})
+        {b && !b.same ? " · findings differ from the worklist" : null}
+        {!b && o && o.engine !== "demo file" && o.same === false ? " · findings differ" : null}
       </span>
-      <span className="office-store" title={o?.note ?? (o?.version ? `The office graph server (${o.version}) ran the nine checks for the worklist in ${n(o.checksMs ?? 0)} ms` : "No office graph server is running; the demo file built the worklist")}>
-        Office store: {o && o.engine !== "demo file" ? o.engine : "demo file"}
-        {o && o.engine !== "demo file" && o.same === false ? " · its findings differ from Relate's" : null}
-      </span>
+      {cfTotal !== undefined ? (
+        <span className="relate-cases" title={relateTitle}>
+          <span className="relate-name">Relate</span>{b ? " in your browser" : ""}: {n(cfTotal)} case {cfTotal === 1 ? "file" : "files"}{cfSealed > 0 ? ` (${n(cfSealed)} sealed)` : ""}
+        </span>
+      ) : null}
     </p>
   );
 }
-
 /** #/graph?q=<n> runs starter n (1-based) or the starter whose title starts with the words given. A bare #/graph runs
  * none: it opens on the worklist's top case, two steps out (4u). */
 function starterOf(q: string | null): number {

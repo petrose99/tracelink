@@ -1,4 +1,4 @@
-// Tracelink runs nine relationship checks (R1–R9), each a Cypher file in checks/ run on the Relate store.
+// Tracelink runs nine relationship checks (R1–R9), each a Cypher file in checks/ run on the office store.
 // Their names, what each asks and what to rule out come from the server (meta.relChecks); this file holds only the
 // words the pages share.
 

@@ -283,7 +283,7 @@ function ShowCypher({ id, cy, caseRef }: { id: string; cy: HitCypher; caseRef: s
       <summary>Show the Cypher</summary>
       <div className="stack-sm">
         <p className="small">
-          This finding is one row of <span className="mono">{cy.file}</span>, run on the Relate store with {params}.
+          This finding is one row of <span className="mono">{cy.file}</span>, run on the office store with {params}.
         </p>
         <pre className="rel-cypher-code" tabIndex={0} aria-label={`Cypher of ${id}`}>{cy.text}</pre>
         <p className="small row">

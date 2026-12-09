@@ -86,7 +86,7 @@ main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 56px; }
 .relate-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 0; font: 400 12px/1.35 var(--sans); color: var(--muted); }
 .relate-name { font-weight: 500; color: var(--ink-2); }
 .relate-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--green); flex: none; }
-.office-store::before { content: "· "; }
+.relate-cases::before { content: "· "; }
 .wl-headline { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); max-width: 72ch; }
 .wl-headline strong { font-weight: 600; color: var(--ink); }
 .wl-headline .keep { white-space: nowrap; }
@@ -681,10 +681,10 @@ details .blind-notes { margin-top: 6px; }
 @media (max-width: 760px) {
   .system-flow { grid-template-columns: 1fr; gap: 26px; }
   .system-flow > li + li::before { content: "↓"; left: 50%; top: -22px; transform: translateX(-50%); }
-  .office-store { flex-basis: 100%; padding-left: 13px; }
+  .relate-cases { flex-basis: 100%; padding-left: 13px; }
   /* fin1: the text wraps beside the dot instead of leaving the dot alone on its own line. */
   .relate-line > .relate-dot + span { flex: 1 1 0; min-width: 0; }
-  .office-store::before { content: none; }
+  .relate-cases::before { content: none; }
 }
 
 /* An agent's suggested link on the case page: a guess, set apart from the records by a dashed rule. */

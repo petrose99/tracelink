@@ -132,6 +132,21 @@ def test_desk_gives_each_copy_its_own_thread(tmp_path):
     assert C.Desk(tmp_path, read, hits).status("NV-T-047")["state"] == "sealed"    # a restart keeps the seal
 
 
+def test_desk_summary_counts_case_files_and_sealed(tmp_path):
+    db = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)
+    hits = checks.run(db)
+    lock = threading.Lock()
+    desk = C.Desk(tmp_path, lambda fn: fn(db, "demo file"), hits)
+    assert desk.summary() == {"total": 0, "sealed": 0}
+    desk.open("NV-T-047")
+    assert desk.summary() == {"total": 1, "sealed": 0}
+    desk.open("NV-T-061")
+    assert desk.summary() == {"total": 2, "sealed": 0}
+    desk.seal("NV-T-047")
+    assert desk.summary() == {"total": 2, "sealed": 1}
+    desk.close()
+
+
 # ---------- the server ----------
 
 @pytest.fixture(scope="module")
@@ -169,6 +184,14 @@ def test_server_copies_checks_and_seals_a_case(site):
     assert st == 200 and s["state"] == "sealed"
     assert s["seal"]["sha256"] == C.sha256(folder / f"{ref}.rl")
     assert call(base, f"/api/case/{ref}/copy")[1]["state"] == "sealed"
+
+
+def test_server_health_includes_case_files(site):
+    base, _, _ = site
+    st, h = call(base, "/api/health")
+    assert st == 200
+    cf = h["caseFiles"]
+    assert cf["total"] >= 1 and cf["sealed"] >= 1
 
 
 def test_server_case_copy_refusals(site):

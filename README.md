@@ -66,8 +66,9 @@ shares an address); and the work done on them: the checks' findings, record-link
 officer's decisions. 18 record types and 23 link types, listed in [docs/MODEL.md](docs/MODEL.md).
 
 - **The office store and the checks.** The nine checks are plain Cypher files (`checks/R1.cypher` to `R9.cypher`).
-  They run over Bolt on the office graph server (Neo4j Community in Docker), or on the single-file Relate store
-  `data/demo.rl` when no server runs, and give the same rows on both.
+  They run over Bolt on the office graph server (Neo4j Community in Docker), or on the demo file
+  `data/demo.rl` when no server runs, and give the same rows on both. The demo file is a Relate file for
+  convenience; Relate's job here is the case file, not the office store.
 - **A Relate file per case.** Opening a case copies the firm and what links to it into `cases/<ref>.rl`, with Relate's
   own `relate pull` when the CLI is installed. The agent writes its guesses only there, and the checks run again on
   the copy.

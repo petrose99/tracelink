@@ -162,7 +162,7 @@ export function loadCase(ref: string): Promise<CaseFile> {
 }
 
 /* ---------- The read-only graph API ----------
- * server.py serves /api on 127.0.0.1 from the Relate store, opened read-only. The browser never reaches the store and
+ * server.py serves /api on 127.0.0.1 from the office store, opened read-only. The browser never reaches the store and
  * cannot choose it. A missing API is "not connected", never an error page. */
 
 export type GraphMode = "real" | "demo";
@@ -171,8 +171,10 @@ export interface GraphHealth {
   mode: GraphMode;
   world?: string;
   graph: { loadedAt?: string; commit?: string; families?: string[] } | null;
-  /** The Relate store's size and how long the nine checks took when the server started. */
+  /** The office store's size and how long the nine checks took when the server started. */
   relate?: { nodes: number; relationships: number; checks: number; checksMs: number };
+  /** Case files pulled from the office store into Relate: total and how many are sealed. */
+  caseFiles?: { total: number; sealed: number };
   /** How the case agent runs: a model (with fallbacks when it is busy) or offline from the checks. */
   agent?: AgentInfo;
   /** The office store that built the worklist: the graph server (Neo4j) when it runs, else the demo file plays it. */

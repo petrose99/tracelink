@@ -792,6 +792,7 @@ class World:
         return 200, {"graph": {"loadedAt": self.loaded, "commit": None, "families": None, "engine": "Relate"},
                      "relate": {**sch["totals"],
                                 "checks": len(checks.IDS), "checksMs": self.checks_ms},
+                     "caseFiles": self.copies.summary(),
                      "agent": A.describe(), "office": self.office}
 
     def _firm(self, ref):

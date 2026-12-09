@@ -312,7 +312,11 @@ async function answer(r: Ready, op: string, a: unknown[]): Promise<X.Answer> {
                       (a[0] ?? []) as WR.WritingText[]);
     } finally { wdb.free(); }
   }
-  if (op === "health") return [200, r.health];
+  if (op === "health") {
+    let total = 0, sealed = 0;
+    for (const c of r.copies.values()) { total++; if (c.seal) sealed++; }
+    return [200, { ...r.health, caseFiles: { total, sealed } }];
+  }
   if (op === "cypher") return r.box.answer(a[0]);
   let body: Record<string, unknown> | null;
   if (op === "schema") body = r.explorer.schema();
