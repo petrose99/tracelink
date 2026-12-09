@@ -1,4 +1,5 @@
 import { usePart, whenShort } from "../parts";
+import { personName } from "../staff";
 import { useEffect, useRef, useState } from "react";
 import { CASE_CLOSED, caseCopy, caseGuesses, decideGuess, refreshCopy, weighMatch, type CaseGuess, type CaseGuesses, type CaseMatches, type GuessFinding, type GuessRecord, type MatchReason, type MatchRow, type RuledPair } from "../data";
 import { AgentError, AgentWait, useAgentCall, usageWords } from "../agentWait";
@@ -258,7 +259,7 @@ const verbNot: Record<string, string> = { DIRECTS: "does not direct", OWNS: "doe
 function Decided({ it }: { it: Item }) {
   const g = it.g!;
   const rejected = g.status === "rejected";
-  const who = g.decidedBy === "officer on this computer" ? "you" : g.decidedBy;
+  const who = personName(g.decidedBy);
   const holds = it.kind === "same" ? `${it.aName} is not ${it.bName}` : `${it.aName} ${verbNot[it.type ?? ""] ?? "is not linked to"} ${it.bName}`;
   return (
     <div className={`guess-decided ${g.status}`} role="note">
@@ -547,7 +548,7 @@ export function GuessesCard({ firm, judging = true, agentHere = true }: { firm: 
     <section className="card stack-sm" aria-labelledby="guess-h" aria-busy={busy}>
       <div className="sugg-head">
         <h2 id="guess-h" style={{ fontSize: 20 }}>Links the register may be missing</h2>
-        <span className="badge outline">A suggestion · the officer decides</span>
+        <span className="badge outline">A suggestion · the analyst judges it</span>
       </div>
       <p className="small">
         Two entries that may be one person or firm, and links the records hint at. Each is a question for you to decide, not a finding.

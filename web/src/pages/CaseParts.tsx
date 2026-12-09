@@ -4,6 +4,7 @@ import { andWords, copyFires, usePart, whenShort, who, whoCap, type PartState } 
 import { CloseCase } from "./CloseCase";
 import { useCaseClosed } from "../caseClosed";
 import { isStaticSite } from "../relate/client";
+import { useRole } from "../staff";
 
 /** Step pd1 (two-part-case-ux.md §2–§4, §11.4): the part strip, Hand over in Prepare, and Decide's first question. */
 
@@ -39,6 +40,7 @@ export function stripLines(st: PartState): { prepare: string; decide: string } {
 export function PartStrip({ caseRef }: { caseRef: string }) {
   const pc = usePart();
   const closing = useCaseClosed();
+  const role = useRole();
   // pd1 part 3b: the no-install demo keeps no parts; it says so once, where the strip would be.
   if (isStaticSite && !closing?.sealed)
     return <p className="note-line part-off">On the full app a case has two parts, Prepare and Decide; this demo
@@ -66,7 +68,7 @@ export function PartStrip({ caseRef }: { caseRef: string }) {
       </nav>
       <p className="sr-only" role="status" aria-live="polite">{pc.said}</p>
       {/* pd1 part 3b: on a phone Hand over sits far below; with nothing left to judge the strip points to it. */}
-      {now === "prepare" && pc.view === "prepare" && st.copy === "open" && !st.sentBack && (st.toJudge ?? 0) === 0 && (
+      {now === "prepare" && pc.view === "prepare" && st.copy === "open" && !st.sentBack && (st.toJudge ?? 0) === 0 && role === "analyst" && (
         <p className="small part-viewing">Next:{" "}
           <button type="button" className="linkish" onClick={() => {
             document.getElementById("handover-h")?.scrollIntoView({ block: "start" });

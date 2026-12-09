@@ -53,7 +53,8 @@ function statusOf(r: Row, closed: Record<string, ClosedRow>, parts: CasePartsAns
   const c = closed[closingFirm(r)];
   if (c) return `Closed · ${c.outcomeLabel}`;
   const p = partOf(r, parts, closed);
-  if (p) return p.deciding ? "Deciding: risk to address" : PART_STATUS[p.part];
+  // ro1: whose turn it is, the analyst's in Prepare, the officer's in Decide.
+  if (p) return `${p.deciding ? "Deciding: risk to address" : PART_STATUS[p.part]} · with the ${p.part === "prepare" ? "analyst" : "officer"}`;
   return r.relStatus ? REL_STATUS[r.relStatus] ?? r.relStatus : "";
 }
 

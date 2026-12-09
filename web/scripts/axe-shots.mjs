@@ -22,6 +22,11 @@ for (const r of wl) for (const m of r.members ?? []) refs.add(m);
 if (meta.demo.ordinary) refs.add(meta.demo.ordinary);
 if (meta.demo.linkage) refs.add(meta.demo.linkage);
 const screens = [["worklist", "#/"], ["worklist-r4", "#/?check=R4"], ["graph", "#/graph"], ["graph-starter", "#/graph?q=money-sent-abroad"], ["graph-finding", "#/graph?from=NV-T-047&case=NV-T-047%2BNV-T-048&check=R4"], ["graph-group", "#/graph?case=NV-T-043+NV-T-044&check=R3"], ...[...refs].map((r) => [r, `#/case/${r}`])];
+// ro1: pick who is working, as the header switch does (local storage + the page's event).
+const workAs = async (page, role) => {
+  await page.evaluate((r) => { localStorage.setItem("tracelink.workingAs", r); window.dispatchEvent(new CustomEvent("tracelink-role")); }, role);
+  await page.waitForTimeout(300);
+};
 const browser = await chromium.launch({ executablePath: exe, args: ["--disable-gpu", "--no-sandbox"] });
 let bad = 0;
 for (const width of [1440, 390]) {
@@ -39,6 +44,12 @@ for (const width of [1440, 390]) {
     await page.goto(`${base}/${hash}`);
     await page.waitForSelector("main h1", { timeout: 15000 });
     await page.waitForTimeout(1500);
+    // ro1: work each case as the person whose part it is in (the analyst in Prepare, the officer in Decide; the static
+    // site keeps no parts: the officer). The page starts as the analyst.
+    if (hash.startsWith("#/case/")) {
+      const step = await page.evaluate(() => document.querySelector(".part-link[aria-current='step']")?.id ?? "");
+      await workAs(page, step.endsWith("prepare") ? "analyst" : "officer");
+    }
     if (isStatic && name === "worklist") {
       // Relate loads in the browser: the header line says so once the nine checks have run there and match.
       const t0 = Date.now();
@@ -60,7 +71,11 @@ for (const width of [1440, 390]) {
     const off = await page.evaluate(() => ({
       // 4ze: Accept/Reject wait for the officer (pd1: so do Hand over and the first question) (records opened, a reason) and say so in a visible hint: not "switched off".
       disabled: [...document.querySelectorAll("button[disabled], button[aria-disabled='true'], input[disabled], select[disabled]")]
-        .filter((b) => !(b.closest("form.guess-decide, .first-look, .hand-over") && document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent?.trim())).map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
+        .filter((b) => !(b.closest("form.guess-decide, .first-look, .hand-over") && document.getElementById(b.getAttribute("aria-describedby") ?? "")?.textContent?.trim()))
+        // ro1: the other person's part waits, with the line that says whose part it is.
+        .filter((b) => !((b.closest(".role-lock") && document.getElementById("role-note")?.textContent?.trim())
+          || (b.getAttribute("aria-describedby") === "brief-locked" && document.getElementById("brief-locked")?.textContent?.trim())))
+        .map((b) => b.textContent?.trim() || b.getAttribute("aria-label")),
       words: /off in the demo|not recorded on made-up|analyst workspace/i.test(document.body.innerText),
     }));
     if (off.disabled.length) errs.push(`disabled controls: ${off.disabled.join(" | ")}`);
@@ -305,6 +320,7 @@ for (const width of [1440, 390]) {
     }
     // 4zd / 4zu part 5: on two demo firms with agent links, ask the agent; each suggestion shows what the checks would find.
     if (name === "NV-T-043" || name === "NV-T-051") {
+      if (isStatic) await workAs(page, "analyst");      // no parts there: judging links is the analyst's
       const gr = page.waitForResponse((r) => r.url().endsWith("/guesses") && r.request().method() === "POST" || r.url().includes("propose"), { timeout: 180000 }).catch(() => null);
       await page.getByRole("button", { name: /Ask the AI agent (for missing links|again)/ }).click();
       await gr;
@@ -317,6 +333,7 @@ for (const width of [1440, 390]) {
     // name outside closed folds; the lead comes before the why columns; each pair once. Then the officer rejects the pair
     // that changes nothing, and the server refuses to list it as a suggestion again (409, the officer's reason).
     if (name === meta.demo.linkage) {
+      await workAs(page, "analyst");
       const card = page.locator("section[aria-labelledby='guess-h']");
       await card.locator(".matches article.guess").first().waitFor({ timeout: 60000 }).catch(() => errs.push("matches: no pair shown"));
       const seen = await card.evaluate((el) => {
@@ -430,6 +447,59 @@ for (const width of [1440, 390]) {
     console.log(`${width} ${name}: ${JSON.stringify(info)}`);
     for (const p of problems) console.log(`   ! ${p}`);
   }
+  // ro1: a Prepare case and a Decide case, each as both people. The owner works it with no role line; the other
+  // person sees it read-only: the line "This is the …'s part" with a switch button, and the part's main action waits.
+  const roleCases = {};
+  for (const r of [...refs]) {
+    if (roleCases.prepare && roleCases.decide) break;
+    await page.goto(`${base}/#/case/${r}`);
+    await page.waitForSelector("main h1", { timeout: 15000 });
+    await page.waitForTimeout(1200);
+    const step = await page.evaluate(() => document.querySelector(".part-link[aria-current='step']")?.id ?? (document.querySelector(".part-strip") ? "" : "none"));
+    const part = step.endsWith("prepare") ? "prepare" : step.endsWith("decide") || (isStatic && step === "none") ? "decide" : null;
+    if (part && !roleCases[part]) roleCases[part] = r;
+  }
+  if (!roleCases.decide) { bad++; console.log(`${width} roles: no open Decide case found`); }
+  if (!isStatic && !roleCases.prepare) { bad++; console.log(`${width} roles: no open Prepare case found`); }
+  for (const [part, r] of Object.entries(roleCases)) {
+    for (const role of ["analyst", "officer"]) {
+      errs.length = 0;
+      await page.goto(`${base}/#/case/${r}`);
+      await page.waitForSelector("main h1", { timeout: 15000 });
+      await workAs(page, role);
+      await page.waitForTimeout(1200);
+      const owner = part === "prepare" ? "analyst" : "officer";
+      const v = await page.evaluate(() => ({
+        pressed: document.querySelector(".role-switch button[aria-pressed='true']")?.textContent ?? "",
+        note: document.getElementById("role-note")?.textContent ?? "",
+        handover: document.querySelector(".hand-over button[type=submit]")?.disabled ?? null,
+        brief: document.getElementById("brief-me")?.disabled ?? null,
+        locked: document.querySelectorAll(".role-lock").length,
+      }));
+      if (!v.pressed.includes(role === "analyst" ? "Ana Lind" : "Ben Okoro")) errs.push(`roles: the header does not show ${role} working (${v.pressed})`);
+      if (role === owner) {
+        if (v.note) errs.push(`roles: a role line for the part's own person: ${v.note}`);
+        if (part === "decide" && v.brief === true) errs.push("roles: Brief me waits for the officer");
+      } else {
+        if (!/This is the (analyst|officer)’s part.*Switch to/.test(v.note)) errs.push(`roles: no line saying whose part it is (${v.note || "none"})`);
+        if (part === "prepare" && v.handover === false) errs.push("roles: Hand over works for the officer");
+        if (part === "decide" && v.brief === false) errs.push("roles: Brief me works for the analyst");
+      }
+      await page.addScriptTag({ content: axeSrc });
+      const ax = await page.evaluate(async () => {
+        // @ts-ignore
+        const x = await window.axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] } });
+        return x.violations.map((q) => `${q.impact} ${q.id} (${q.nodes.length})`);
+      });
+      const hscroll = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+      await page.screenshot({ path: `${shots}/roles-${part}-as-${role}-${width}.png`, fullPage: false });
+      const problems = [...errs.filter((x) => !/http 403/.test(x)), ...ax.map((a) => `axe ${a}`), ...(hscroll ? ["horizontal scroll"] : [])];
+      bad += problems.length;
+      console.log(`${width} roles ${part} ${r} as ${role}: ${JSON.stringify(v)}`);
+      for (const q of problems) console.log(`   ! ${q}`);
+    }
+  }
+  await workAs(page, "analyst");
   await ctx.close();
 }
 await browser.close();

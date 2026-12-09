@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { CASE_CLOSED, caseCopy } from "./data";
 import { isStaticSite } from "./relate/client";
+import { asHeader, personName } from "./staff";
 
 /** One case, two parts (step pd1, two-part-case-ux.md): Prepare judges the possible links and hands the case over;
  * Decide asks "Is there a risk to address?", then the letter and the close. The server keeps the part on the case
@@ -59,15 +60,15 @@ export async function casePart(ref: string): Promise<PartState | null> {
 /** `POST /api/case/<ref>/part`: one move between the parts. */
 export async function movePart(ref: string, body: PartAction): Promise<PartResult> {
   const res = await fetch(`api/case/${encodeURIComponent(ref)}/part`, {
-    method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", ...asHeader() }, body: JSON.stringify(body),
   }).catch(() => null);
   const b = res ? ((await res.json().catch(() => null)) as (PartState & { error?: string }) | null) : null;
   if (res?.ok && b) return { ok: true, data: b };
   return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
 }
 
-/** The officer the server names: "you" when it is this computer's default. */
-export const who = (name: string | null | undefined) => !name || name === "officer on this computer" ? "you" : name;
+/** The person a record names ("Ana Lind, analyst"); "you" for this computer's default before step ro1. */
+export const who = personName;
 export const whoCap = (name: string | null | undefined) => { const w = who(name); return w === "you" ? "You" : w; };
 
 export function whenShort(iso: string | null | undefined): string {

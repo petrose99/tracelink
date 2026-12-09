@@ -1,4 +1,5 @@
 import { STARTERS } from "./cypherTeach";
+import { RoleSwitch } from "./roleSwitch";
 import { isStaticSite } from "./relate/client";
 import { useEffect, useState } from "react";
 import { loadGraphHealth, loadMeta, NoData, type GraphHealth, type Meta } from "./data";
@@ -89,6 +90,7 @@ export function App() {
             </span>
           </a>
           <RelateLine />
+          <RoleSwitch />
           <nav className="nav" aria-label="Main">
             {NAV.map(([p, href, label]) => (
               <a key={p} href={href} aria-current={active === p ? "page" : undefined}>

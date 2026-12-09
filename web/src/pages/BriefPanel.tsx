@@ -1,4 +1,5 @@
 import { LETTER_BLOCKS } from "../letter";
+import { RoleNote } from "../roleSwitch";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Arrows } from "../components";
 import { openRoute, routeHref } from "../routeLink";
@@ -34,7 +35,7 @@ export function routeFrom(firm: string, text: string, refs: string[]): string | 
   return held.find((x) => x && x !== firm) ?? null;
 }
 
-export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean }) {
+export function BriefPanel({ firm, forGroup, locked = false }: { firm: string; forGroup: boolean; locked?: boolean }) {
   const [agent, setAgent] = useState<AgentInfo | null | "off">(null);
   const call = useAgentCall();
   const busy = call.busy;
@@ -94,7 +95,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               <input type="text" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)}
                 placeholder={`e.g. ${EXAMPLE_Q}`} aria-describedby="ask-scope" />
             </label>
-            <button type="submit" className="btn" disabled={busy}>{q.trim() ? "Ask" : "Ask the example"}</button>
+            <button type="submit" className="btn" disabled={busy || locked}>{q.trim() ? "Ask" : "Ask the example"}</button>
           </form>);
   const how = agent === "off"
     ? null
@@ -121,11 +122,11 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
           <div className="row">
             {/* One action: after a kept brief (still shown below) it asks the agent again. */}
             {b?.kept && b.question == null && !closed ? (
-              <button type="button" id="brief-me" className="btn primary" onClick={() => run(undefined, true)} disabled={busy}>
+              <button type="button" id="brief-me" className="btn primary" onClick={() => run(undefined, true)} disabled={busy || locked} aria-describedby={locked ? "brief-locked" : undefined}>
                 Brief me again
               </button>
             ) : (
-              <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy}>
+              <button type="button" id="brief-me" className="btn primary" onClick={() => run()} disabled={busy || locked} aria-describedby={locked ? "brief-locked" : undefined}>
                 Brief me
               </button>
             )}
@@ -136,6 +137,7 @@ export function BriefPanel({ firm, forGroup }: { firm: string; forGroup: boolean
               </>
             )}
           </div>
+          {locked && <RoleNote id="brief-locked" needed="officer" doing="ask for a case brief" />}
           {closed && <p className="note-line">This case is closed: Brief me shows the brief it was closed on, and nothing new runs on it.</p>}
           <details className="how">
             <summary>How this works</summary>

@@ -40,7 +40,7 @@ def test_fresh_start_has_the_closed_the_returned_and_the_waiting_case(tmp_path, 
         assert closed["NV-T-048"]["recheck"]["holds"] is False
         assert "Elm Minerals" in closed["NV-T-048"]["recheck"]["line"]
         assert closed["NV-T-067"]["outcome"] == "explained" and closed["NV-T-067"]["recheck"]["holds"] is True
-        assert all(c["madeBy"] == "demo setup" and c["officer"] == "Demo officer" for c in closed.values())
+        assert all(c["madeBy"] == "demo setup" and c["officer"] == "Ben Okoro, officer" for c in closed.values())
 
         assert call(base, "/api/waiting")[1]["waiting"] == {"NV-T-044": 1}
         for ref, want in (("NV-T-048", "sealed"), ("NV-T-067", "sealed"), ("NV-T-044", "open"),

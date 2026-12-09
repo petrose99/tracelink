@@ -1,5 +1,5 @@
 import { GroupIds } from "../groupIds";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LANES, LEVERS, REL_ORDER, REL_READS, type RelId } from "../checks";
 import { RepoLink } from "../footer";
 import { Arrows, LeverBadge, Term, jumpToCard } from "../components";
@@ -9,6 +9,8 @@ import { cell, moneyShort } from "../format";
 import { GraphSection } from "./GraphSection";
 import { GroupDrawingPanel, RelationshipsPanel } from "./Relationships";
 import { BriefPanel } from "./BriefPanel";
+import { RoleNote } from "../roleSwitch";
+import { useRole, type Role } from "../staff";
 import { openRoute, routeHref } from "../routeLink";
 import { BriefMap } from "./BriefMap";
 import { CaseCopyCard } from "./CaseCopyCard";
@@ -43,6 +45,7 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
   const closing = useCaseClosedState(closedFirm);
   // Step pd1: the part the case is in (Prepare or Decide) and the part on screen (`?part=`).
   const pc = usePartState(closedFirm, query?.get("part") ?? null);
+  const role = useRole();
   useEffect(() => {
     setC(null);
     setErr(null);
@@ -73,24 +76,29 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
   const dec = parted && pc.view === "decide";
   const inPart = (p: "prepare" | "decide") => parted && pc.st!.part === p && pc.view === p;
   const lookDone = !!pc.st?.firstLook;
+  // Step ro1: Prepare is the analyst's, Decide the officer's. The other person sees the part read-only: its content
+  // stays, its actions wait (a disabled fieldset), and one line under the strip says whose part it is.
+  const analyst = role === "analyst";
+  const lockFor = (owner: Role, node: ReactNode) => (role === owner ? node
+    : <fieldset className="role-lock" disabled aria-describedby="role-note">{node}</fieldset>);
   const checkNames = ordered.map((h) => h.id).join(", ");
   // pd1 §4: in Decide, "Judged before hand-over" comes first, before anything built on those judgments.
   const brief = (
     <div className="case-brief">
-      {inPart("decide") && <JudgedCard firm={briefFirm} caseRef={c.ref} />}
-      <BriefPanel firm={briefFirm} forGroup={isGroup} />
+      {inPart("decide") && lockFor("officer", <JudgedCard firm={briefFirm} caseRef={c.ref} />)}
+      <BriefPanel firm={briefFirm} forGroup={isGroup} locked={role !== "officer" && !closing.sealed} />
     </div>
   );
   const rail = (
     <aside className="rail" aria-label={prep ? "Hand over and case file" : "Next step and decision"}>
       <ClosedLine />
-      {prep && <HandOver caseRef={c.ref} />}
+      {prep && lockFor("analyst", <HandOver caseRef={c.ref} />)}
       {prep && pc.st!.part !== "prepare" && <PreparedLine />}
-      {dec && <DecideWaits />}
-      {inPart("decide") && <NewLookWaits />}
-      {inPart("decide") && <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />}
+      {dec && lockFor("officer", <DecideWaits />)}
+      {inPart("decide") && lockFor("officer", <NewLookWaits />)}
+      {inPart("decide") && lockFor("officer", <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />)}
       {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. pd1: Next step waits for the first look. */}
-      {!closing.sealed && pc.loaded && (!parted || (inPart("decide") && lookDone)) && <NextStep c={c} firm={briefFirm} />}
+      {!closing.sealed && pc.loaded && (!parted || (inPart("decide") && lookDone)) && lockFor("officer", <NextStep c={c} firm={briefFirm} />)}
       <BriefMap firm={briefFirm} />
       <CaseCopyCard firm={briefFirm} names={relNames} />
     </aside>
@@ -145,20 +153,24 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
         )}
         <LaneLine c={c} />
         <PartStrip caseRef={c.ref} />
+        {!closing.sealed && (parted
+          ? pc.st!.part === pc.view && <RoleNote id="role-note" needed={pc.view === "prepare" ? "analyst" : "officer"}
+              doing={pc.view === "prepare" ? "judge the links and hand the case over" : "decide the case"} />
+          : pc.loaded && analyst && <RoleNote id="role-note" needed="officer" doing="brief, write the letter and close the case" />)}
       </div>
       <div className="case-grid">
         <CaseBand c={c} ordered={ordered} relNames={relNames} />
         {/* 4zq: the brief right under "Why this case", before the drawing; on phones it comes before Next step too.
             pd1 §3/§7: Prepare has no brief; the suggestions take its place and Hand over follows them on phones.
             In Decide the first question comes right after "Why this case" on phones, before the brief. */}
-        {prep ? <div className="case-brief case-sugg"><GuessesCard firm={briefFirm} judging={inPart("prepare")} /></div> : dec ? rail : brief}
+        {prep ? <div className="case-brief case-sugg"><GuessesCard firm={briefFirm} judging={inPart("prepare") && analyst} /></div> : dec ? rail : brief}
         {prep || dec ? (dec ? brief : rail) : rail}
         <div className="stack case-main">
           {isGroup && nMembers > 1 && <GroupDrawingPanel groupKey={c.ref} proof={proof} />}
           {!isGroup && <RelationshipsPanel refId={c.ref} proof={proof} />}
           {isGroup && <MembersCard c={c} />}
           {/* pd1 §4: in Decide the suggestions sit in "Judged before hand-over" (signed, and folded "Not yet judged"). */}
-          {!prep && !inPart("decide") && <GuessesCard firm={briefFirm} judging={!parted || inPart("prepare")} />}
+          {!prep && !inPart("decide") && <GuessesCard firm={briefFirm} judging={(!parted || inPart("prepare")) && analyst} />}
           {!prep && <ExplanationsCard firm={briefFirm} />}
           {ordered.length > 0 && <h2>Checks that fired</h2>}
           {ordered.map((h) => (

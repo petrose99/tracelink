@@ -117,7 +117,8 @@ git-ignored; never commit a key.
 
 ## Read more
 
-- [How a case is worked: Prepare and Decide](docs/PARTS.md), and where a check's hits open
+- [How a case is worked: Prepare and Decide](docs/PARTS.md), and where a check's hits open: an analyst prepares,
+  an officer decides, and the header switch plays either
 - [The case brief and the agent's fixed steps](docs/BRIEF.md); [Ask the agent](docs/ASK.md);
   [the writing rules](docs/WRITING.md)
 - [The agent's suggestions and the officer's decisions](docs/SUGGESTIONS.md), including several explanations side

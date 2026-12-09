@@ -1,9 +1,27 @@
 # One case, two parts: Prepare and Decide
 
-A case opens in one of two parts. In **Prepare**, someone judges the possible links first: the record-linkage
+A case opens in one of two parts. In **Prepare**, the analyst judges the possible links first: the record-linkage
 matches and the agent's suggestions. In **Decide**, the officer answers the first question ("Is there a risk to
-address?"), then writes the letter and closes the case. The parts are named for the work, not the person: one
-person may do both, and on the demo one does.
+address?"), asks for the case brief, writes the letter and closes the case.
+
+## Who does which part
+
+The demo has two made-up staff: Ana Lind, analyst, and Ben Okoro, officer. The "Working as" switch in the header
+picks who is at the computer; the page starts as the analyst and keeps the choice in the browser.
+
+- As the analyst, Decide is read-only: the brief, the judgments and the letter stay on the page, and their buttons
+  wait. One line under the part strip says whose part it is, with a button to switch.
+- As the officer, Prepare is read-only in the same way.
+- The server checks it too. Each write names its role (the `X-Tracelink-As` header, or `as` in the body), and an
+  action of the other part is refused with the same line, for example "This is the officer's part. Switch to Ben
+  Okoro, officer, to close the case." Asking the agent for links belongs to whichever part the case is in.
+- Every record names the person and role: the hand-over, each judged link, the first look, the letter's steps, the
+  close, the ledger lines and the seal. `verify_case` prints "Prepared by Ana Lind, analyst; decided by Ben Okoro,
+  officer".
+- The worklist says whose turn each open case is: "with the analyst" or "with the officer".
+
+The switch is not a sign-in (see [LIMITS.md](LIMITS.md)). A request that names no role works as before, so the
+command line and seals made earlier still read "officer on this computer".
 
 ## Which part a case opens in
 

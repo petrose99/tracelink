@@ -141,6 +141,7 @@ from tracelink import verify_case as Verify  # noqa: E402
 from tracelink import dump as Dump  # noqa: E402
 from tracelink import routes as Routes  # noqa: E402
 from tracelink import parts as Parts  # noqa: E402
+from tracelink import staff as Staff  # noqa: E402
 from tracelink import routing as Routing  # noqa: E402
 from concurrent.futures import TimeoutError as FutureTimeout  # noqa: E402
 from agent import explain as EX  # noqa: E402
@@ -322,6 +323,26 @@ class World:
                      if closing else None, "officer": Review.DEFAULT_OFFICER,
                      "nothingToJudge": bool(st.get("route")) and st["route"]["part"] == "decide"
                      and not st["route"]["why"]}
+
+    def role_gate(self, ref, kind, body):
+        """Step ro1: the analyst prepares, the officer decides. When the request names a role (`as`, or the
+        X-Tracelink-As header), an action of the other role's part is refused (403) and the person recorded is
+        that role's ("Ana Lind, analyst"), written into `officer` for the code below. None when allowed."""
+        action = body.get("action") if kind == "part" else kind
+        if kind == "letter" and action == "look":
+            action = None       # the second look is a colleague's, named by the officer who asked for it
+        if kind == "brief" and not body.get("question") and not body.get("again") and self.kept_brief(ref):
+            action = None       # showing a kept brief again is reading, not asking
+        if action is None:
+            return None
+        part = (self.copies.part(ref) or {}).get("part") if action == "agent" else None
+        try:
+            who = Staff.check(body, action, part)
+        except Staff.WrongRole as e:
+            return 403, {"error": str(e), "role": body.get("as")}
+        if who is not None:
+            body["officer"] = who
+        return None
 
     def part_move(self, ref, body):
         """POST /api/case/<ref>/part {action: handover|sendback|agent|firstlook, ...}: one move between the parts,
@@ -1233,7 +1254,14 @@ def handler(world):
                 return self.json(400, {"error": "the body is not JSON"})
             if not isinstance(body, dict):
                 return self.json(400, {"error": "send a JSON object"})
+            if not isinstance(body.get("as"), str) and self.headers.get(Staff.HEADER):
+                body["as"] = self.headers.get(Staff.HEADER).strip().lower()
             try:
+                gate = cm or m
+                if gate and (m or cm.group(2) in ("decide", "match", "close", "letter", "part")):
+                    refused = world.role_gate(gate.group(1), "brief" if m else cm.group(2), body)
+                    if refused:
+                        return self.json(*refused)
                 if cm and cm.group(2) == "decide":
                     return self.json(*world.decide(cm.group(1), body))
                 if cm and cm.group(2) == "close":

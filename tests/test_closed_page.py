@@ -52,7 +52,7 @@ def test_closed_case_carries_the_amendment_the_gone_finding_and_the_decisions(mo
 
 def test_closed_page_hides_next_step_and_shows_the_folds():
     page = (ROOT / "web" / "src" / "pages" / "CasePage.tsx").read_text()
-    assert "{!closing.sealed && pc.loaded && (!parted || (inPart(\"decide\") && lookDone)) && <NextStep" in page
+    assert "{!closing.sealed && pc.loaded && (!parted || (inPart(\"decide\") && lookDone)) && lockFor(\"officer\", <NextStep" in page
     assert '"Asked · case closed"' in page and "Gone after an amendment on" in page
     card = (ROOT / "web" / "src" / "pages" / "CloseCase.tsx").read_text()
     assert "The amendment" in card and "Decisions on this case" in card and "After the seal" in card

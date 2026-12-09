@@ -36,11 +36,13 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tracelink import recheck as Recheck  # noqa: E402
+from tracelink import staff as Staff  # noqa: E402
 from tracelink.verify_case import DEMO_LETTER  # noqa: E402
 from world import corrections as K  # noqa: E402
 
 MADE_BY = "demo setup"
-OFFICER = "Demo officer"
+# Step ro1: the two demo staff do their own parts: the analyst hands over, the officer decides and closes.
+ANALYST, OFFICER = Staff.label("analyst"), Staff.label("officer")
 STATE_FILE = "demo-state.json"
 SEED = 7
 COPY = ("NV-T-048", "NV-T-067", "NV-T-044")
@@ -111,6 +113,15 @@ def _ok(what, got):
     return body
 
 
+def _as(world, role, ref, kind, body):
+    """The body as the page sends it for `role`, passed through the server's role gate (step ro1)."""
+    body = {**body, "as": role}
+    refused = world.role_gate(ref, kind, body)
+    if refused:
+        raise RuntimeError(f"demo setup: {kind} on {ref} as the {role} answered {refused[0]}: {refused[1]['error']}")
+    return body
+
+
 def run(world, seed=SEED, say=print):
     """Write the demo state into the world's empty cases folder through the server's own functions (server.World)."""
     folder = world.cases_dir
@@ -132,17 +143,17 @@ def run(world, seed=SEED, say=print):
             steps.append(f"Brief me on {ref} (offline)")
         ref, bodies = LETTER
         for b in bodies:
-            _ok(f"letter {b['action']} on {ref}", world.letter_step(ref, {**b, "officer": OFFICER}))
+            _ok(f"letter {b['action']} on {ref}", world.letter_step(ref, _as(world, "officer", ref, "letter", b)))
             steps.append(f"letter {b['action']} on {ref}")
         for ref, body in CLOSE:     # step pd1: a case closes in Decide, after its first look
             if (world.copies.part(ref) or {}).get("part") == "prepare":
-                _ok(f"hand over {ref}", world.part_move(ref, {"action": "handover", "wrong": HANDOVER_LINE,
-                                                               "officer": OFFICER}))
+                _ok(f"hand over {ref}", world.part_move(ref, _as(world, "analyst", ref, "part", {
+                    "action": "handover", "wrong": HANDOVER_LINE})))
                 steps.append(f"handed over {ref} to Decide")
-            _ok(f"first look on {ref}", world.part_move(ref, {"action": "firstlook", "seen": world._refs(ref)[:1],
-                                                               "officer": OFFICER}))
+            _ok(f"first look on {ref}", world.part_move(ref, _as(world, "officer", ref, "part", {
+                "action": "firstlook", "seen": world._refs(ref)[:1]})))
             steps.append(f"first look on {ref}: a risk to address")
-            _ok(f"close {ref}", world.close_case(ref, {**body, "officer": OFFICER}))
+            _ok(f"close {ref}", world.close_case(ref, _as(world, "officer", ref, "close", body)))
             steps.append(f"closed and sealed {ref}: {body['outcome']}")
         day = dt.date.today().isoformat()
         batch = later_batch(folder, day, seed)
@@ -165,7 +176,7 @@ def run(world, seed=SEED, say=print):
             os.environ["LLM_API_KEY"] = key
     _, waiting = world.waiting()
     state = {"madeBy": MADE_BY, "at": started, "commit": commit(), "seed": seed, "batchDated": day,
-             "officer": OFFICER, "steps": steps,
+             "analyst": ANALYST, "officer": OFFICER, "steps": steps,
              "rechecked": {r["case"]: {"holds": r["holds"], "line": r["line"]} for r in out["checked"]},
              "quiet": out["quiet"], "waiting": waiting["waiting"],
              "seconds": round(time.perf_counter() - t0, 1)}

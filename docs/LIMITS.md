@@ -48,6 +48,9 @@ situations where the checks are wrong.
   labels, and the model compares only names, addresses, directors and countries. In its blind run it joined 44 of 124
   planted groups and none of the bank spellings of a party abroad ([LINKAGE.md](LINKAGE.md#the-blind-test)). A pair
   below the cutoff is not shown as a suggestion; the officer's accept and reject are the only labels.
+- **Who is working.** The "Working as" switch in the header is a demo: anyone at the computer can play the analyst or
+  the officer, and the server takes the page's word for it. A real office signs people in and takes the role from the
+  sign-in.
 - **Intent.** Two firms sharing a director is lawful. What the check asks is why the link was left off the return.
 
 ## Example 1: a lawful pair the checks would question

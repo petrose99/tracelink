@@ -1,3 +1,4 @@
+import { asHeader, roleRefusal, workingLabel } from "./staff";
 import type { Lane, Lever, RelId } from "./checks";
 import { isStaticSite, relateCall, relateHealth } from "./relate/client";
 import type { CloseBody, Closed } from "./closing";
@@ -295,7 +296,7 @@ export async function loadBrief(ref: string, question?: string, signal?: AbortSi
   try {
     res = await fetch(`api/case/${encodeURIComponent(ref)}/brief`, {
       method: "POST", cache: "no-store", signal,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...asHeader() },
       body: JSON.stringify({ ...(question ? { question } : {}), ...(opt.ticket ? { ticket: opt.ticket } : {}), ...(opt.again ? { again: true } : {}) }),
     });
   } catch {
@@ -936,14 +937,16 @@ export const CASE_CLOSED = "tracelink:case-closed";
 /** `POST /api/case/<ref>/close`: outcome, one-line reason, letter sent or not, a note on each suggestion left open. */
 export async function closeCase(ref: string, body: CloseBody, hasLetter = false): Promise<CopyResult> {
   if (isStaticSite) {
-    const r = await relateCall("copyClose", [ref, { ...body, letter: hasLetter ? localLetters()[ref] ?? { state: "draft" } : null }]);
+    const no = roleRefusal("close");
+    if (no) return { ok: false, message: no };
+    const r = await relateCall("copyClose", [ref, { ...body, officer: workingLabel(), letter: hasLetter ? localLetters()[ref] ?? { state: "draft" } : null }]);
     if (r.status !== 200) return { ok: false, message: String(r.body.error ?? r.status) };
     const d = r.body as unknown as CaseCopy;
     if (d.closed) localStorage.setItem(CLOSED_KEY, JSON.stringify({ ...localClosed(), [ref]: d.closed }));
     window.dispatchEvent(new CustomEvent(CASE_CLOSED, { detail: ref }));
     return { ok: true, data: d };
   }
-  const res = await fetch(`api/case/${encodeURIComponent(ref)}/close`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/close`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", ...asHeader() }, body: JSON.stringify(body) }).catch(() => null);
   const b = res ? ((await res.json().catch(() => null)) as (CaseCopy & { error?: string }) | null) : null;
   if (res?.ok && b) { window.dispatchEvent(new CustomEvent(CASE_CLOSED, { detail: ref })); return { ok: true, data: b }; }
   return { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
@@ -976,6 +979,9 @@ export async function caseLetter(ref: string): Promise<LetterResult> {
  * the second look (ask a colleague, their look, "No second look"). */
 export async function letterStep(ref: string, body: LetterBody): Promise<LetterResult> {
   if (isStaticSite) {
+    const no = body.action === "look" ? null : roleRefusal("letter");
+    if (no) return { ok: false, message: no };
+    if (body.action !== "look") body = { ...body, officer: workingLabel() };
     if (localClosed()[ref] || (await shippedDemo())?.copies[ref]) return { ok: false, message: "this case is closed and sealed; its letter cannot change" };
     try {
       // The second-look rule reads the case's suggestions (one the signer accepted themselves asks for a look).
@@ -988,7 +994,7 @@ export async function letterStep(ref: string, body: LetterBody): Promise<LetterR
       return { ok: true, data: { ...st, entry, inBrowser: true } };
     } catch (e) { return { ok: false, message: (e as Error).message }; }
   }
-  const res = await fetch(`api/case/${encodeURIComponent(ref)}/letter`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/letter`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", ...asHeader() }, body: JSON.stringify(body) }).catch(() => null);
   const b = res ? ((await res.json().catch(() => null)) as (LetterState & { error?: string; entry?: LetterEntry }) | null) : null;
   return res?.ok && b ? { ok: true, data: b } : { ok: false, message: b?.error ?? "The server did not answer. Is python server.py running?" };
 }
@@ -1120,10 +1126,12 @@ export async function caseGuesses(ref: string, propose = false, ticket?: string,
 /** `POST /api/case/<ref>/match`: one record-linkage match becomes a suggestion, with what the checks would find. */
 export async function weighMatch(ref: string, a: string, b: string, cutoff: number | null): Promise<GuessResult> {
   if (isStaticSite) {
+    const no = roleRefusal("match");
+    if (no) return { ok: false, message: no };
     const r = await relateCall("match", [ref, { a, b, cutoff }, localRejections()]);
     return r.status === 200 ? { ok: true, data: withLocalLedger(r.body as unknown as CaseGuesses) } : { ok: false, message: String(r.body.error ?? r.status) };
   }
-  const res = await fetch(`api/case/${encodeURIComponent(ref)}/match`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ a, b, cutoff }) }).catch(() => null);
+  const res = await fetch(`api/case/${encodeURIComponent(ref)}/match`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", ...asHeader() }, body: JSON.stringify({ a, b, cutoff }) }).catch(() => null);
   const d = res ? ((await res.json().catch(() => null)) as (CaseGuesses & { error?: string }) | null) : null;
   if (res?.ok && d) return { ok: true, data: d };
   return { ok: false, message: d?.error ?? "The server did not answer. Is python server.py running?" };
@@ -1145,7 +1153,9 @@ export type DecideResult = { ok: true; data: CaseGuesses } | { ok: false; messag
 /** `POST /api/case/<ref>/decide`: accept or reject one guess with a one-line reason. */
 export async function decideGuess(ref: string, body: DecideBody): Promise<DecideResult> {
   if (isStaticSite) {
-    const r = await relateCall("decide", [ref, body]);
+    const no = roleRefusal("decide");
+    if (no) return { ok: false, message: no };
+    const r = await relateCall("decide", [ref, { ...body, officer: workingLabel() }]);
     if (r.status === 200) {
       const d = r.body as unknown as CaseGuesses;
       if (d.decided) localStorage.setItem(LEDGER_KEY, JSON.stringify([...localLedger(), d.decided]));
@@ -1155,7 +1165,7 @@ export async function decideGuess(ref: string, body: DecideBody): Promise<Decide
   }
   let res: Response;
   try {
-    res = await fetch(`api/case/${encodeURIComponent(ref)}/decide`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    res = await fetch(`api/case/${encodeURIComponent(ref)}/decide`, { method: "POST", cache: "no-store", headers: { "Content-Type": "application/json", ...asHeader() }, body: JSON.stringify(body) });
   } catch {
     return { ok: false, message: "The server did not answer. Is python server.py running?" };
   }
