@@ -142,7 +142,7 @@ export function SecondReviewLine() {
         {" "}Sealed, fingerprint <span className="mono">{fp}</span>; it no longer holds after {after || "an amendment"}.
       </p>
       {st.copy?.check && !st.copy.check.same && (
-        <p className="small">On this new copy the nine checks find {st.copy.check.findings === 0 ? "nothing for this firm" : `${st.copy.check.findings} finding${st.copy.check.findings === 1 ? "" : "s"} for this firm`}. The main finding on this page is the officeThe finding below is the office&rsquo;s, which does not read amendments yet: weigh it against the amended records.rsquo;s, and the office does not read amendments yet: weigh it against the amended records.</p>
+        <p className="small">On this new copy the nine checks find {st.copy.check.findings === 0 ? "nothing for this firm" : `${st.copy.check.findings} finding${st.copy.check.findings === 1 ? "" : "s"} for this firm`}. The main finding on this page is the office&rsquo;s, and the office does not read amendments yet: weigh it against the amended records.</p>
       )}
       <p className="note-line">Opened {day(r.at)} by {r.officer}. This copy was made from the office&rsquo;s records as they are now; the sealed file stays as it was.</p>
       <details className="fold" id="first-review">
