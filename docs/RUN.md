@@ -27,3 +27,12 @@ NV-T-067 is closed and still holds, and NV-T-044 is open with one change waiting
 
 The server answers only requests addressed to this machine. The Codespace start script also allows that Codespace's
 own forwarded name (`--allow-host`), and the Docker image listens on all addresses inside the container only.
+
+## A live model (optional)
+
+Everything runs offline without a key: the brief and the agent's suggestions then come from the checks.
+To use a live model, copy `.env.example` to `.env` and set `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL`.
+It was run on Google AI Studio's OpenAI-compatible endpoint
+(`LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/`) with `LLM_MODEL=gemma-4-31b-it`; when Gemma
+is busy, Tracelink falls back to `gemini-3.5-flash-lite`. Any OpenAI-compatible endpoint works. `.env` is
+git-ignored; never commit a key.
