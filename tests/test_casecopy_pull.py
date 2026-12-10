@@ -127,7 +127,7 @@ def fake_cli(tmp_path, body):
 @pytest.mark.skipif(os.name == "nt", reason="the fake relate CLI is a POSIX shell script")
 def test_env_file_is_private_and_removed(tmp_path):
     seen = tmp_path / "seen"
-    cli = fake_cli(tmp_path, f'stat -c %a "$3" > {seen}; cat "$3" >> {seen}; echo "$7" >> {seen}; '
+    cli = fake_cli(tmp_path, f'{{ stat -c %a "$3" 2>/dev/null || stat -f %Lp "$3"; }} > {seen}; cat "$3" >> {seen}; echo "$7" >> {seen}; '
                              'echo "pulled 1 new / 0 reused nodes"\n')
     out = C.relate_pull(cli, ["B", "A"], tmp_path / "x.rl")
     mode, *lines = seen.read_text().splitlines()
