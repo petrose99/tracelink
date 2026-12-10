@@ -124,6 +124,7 @@ def fake_cli(tmp_path, body):
     return str(p)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the fake relate CLI is a POSIX shell script")
 def test_env_file_is_private_and_removed(tmp_path):
     seen = tmp_path / "seen"
     cli = fake_cli(tmp_path, f'stat -c %a "$3" > {seen}; cat "$3" >> {seen}; echo "$7" >> {seen}; '
@@ -136,6 +137,7 @@ def test_env_file_is_private_and_removed(tmp_path):
     assert not list(pathlib.Path("/tmp").glob("tracelink-pull-*/office.env"))
 
 
+@pytest.mark.skipif(os.name == "nt", reason="the fake relate CLI is a POSIX shell script")
 def test_failed_pull_falls_back_to_the_bolt_copy(tmp_path):
     cli = fake_cli(tmp_path, 'echo "error: connection refused" >&2; exit 3\n')
     demo = relate.connect(str(ROOT / "data" / "demo.rl"), read_only=True)

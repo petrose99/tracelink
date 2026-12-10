@@ -1,0 +1,5 @@
+# Keep LF on every OS: the seal fingerprints the check files and the case export byte for byte.
+* text=auto eol=lf
+*.rl binary
+*.png binary
+*.wasm binary
