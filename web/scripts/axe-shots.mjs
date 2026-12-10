@@ -322,7 +322,7 @@ for (const width of [1440, 390]) {
     if (name === "NV-T-043" || name === "NV-T-051") {
       if (isStatic) await workAs(page, "analyst");      // no parts there: judging links is the analyst's
       const gr = page.waitForResponse((r) => r.url().endsWith("/guesses") && r.request().method() === "POST" || r.url().includes("propose"), { timeout: 180000 }).catch(() => null);
-      await page.getByRole("button", { name: /Ask the AI agent (for missing links|again)/ }).click();
+      await page.getByRole("button", { name: /Ask the AI agent (for missing links|again)/ }).click({ timeout: 90000 });
       await gr;
       await page.waitForSelector(".sugg-agent article.guess", { timeout: 60000 }).catch(() => errs.push("guesses: none shown"));
       info.guesses = await page.evaluate(() => [...document.querySelectorAll(".sugg-agent article.guess h4")].map((h) => h.textContent));

@@ -8,6 +8,7 @@ import pathlib
 import re
 import shutil
 import subprocess
+import sys
 
 import pytest
 import relate
@@ -164,7 +165,7 @@ def test_the_shipped_case_file_records_the_model():
 
 def test_the_world_script_stores_the_model(tmp_path):
     out = tmp_path / "w.rl"
-    p = subprocess.run([str(ROOT / ".venv" / "bin" / "python"), "world/generate.py", "--seed", "11", "--out", str(out)],
+    p = subprocess.run([sys.executable, "world/generate.py", "--seed", "11", "--out", str(out)],
                        cwd=ROOT, capture_output=True, text=True, timeout=300)
     assert p.returncode == 0, p.stderr[-500:]
     assert "applied" in p.stdout
