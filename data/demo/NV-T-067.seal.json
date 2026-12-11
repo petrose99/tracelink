@@ -1,9 +1,9 @@
 {
  "case": "NV-T-067",
  "file": "NV-T-067.rl",
- "sha256": "cf96aa341b803b685fd2299df4b56782eb34236ef35f616b5ebd3c384fcc652b",
+ "sha256": "f197f739363b9effbdd21fdaa5475ccadc311f69d4182d5fe2f83b76648a01f0",
  "export": "NV-T-067.json",
- "exportSha256": "74e654092648db6d0996a2c976d9a50f6d001e1dbf332e076a4f35ceb35dd566",
+ "exportSha256": "9e1f91bc10d48b83152062e507d8d81f57b9af7f9970e874341bd831396eebb1",
  "nodes": 68,
  "relationships": 100,
  "checks": {
@@ -37,7 +37,7 @@
  "decisions": [
   {
    "action": "opened",
-   "at": "2026-12-10T17:10:10Z",
+   "at": "2026-12-11T11:25:48Z",
    "case": "NV-T-067",
    "decision": "part",
    "madeBy": "demo setup",
@@ -49,7 +49,7 @@
   },
   {
    "action": "handover",
-   "at": "2026-12-10T17:10:13Z",
+   "at": "2026-12-11T11:25:51Z",
    "case": "NV-T-067",
    "decision": "part",
    "from": "prepare",
@@ -62,7 +62,7 @@
   {
    "action": "firstlook",
    "answer": "yes",
-   "at": "2026-12-10T17:10:13Z",
+   "at": "2026-12-11T11:25:51Z",
    "case": "NV-T-067",
    "decision": "part",
    "madeBy": "demo setup",
@@ -70,7 +70,7 @@
   }
  ],
  "outcome": {
-  "at": "2026-12-10T17:10:13Z",
+  "at": "2026-12-11T11:25:51Z",
   "case": "NV-T-067",
   "decision": "close",
   "outcome": "explained",
@@ -86,11 +86,11 @@
    "Prepare first: R9 often raises firms that did nothing wrong (3 of the 9 it raised in our test)"
   ],
   "preparedBy": "Ana Lind, analyst",
-  "preparedAt": "2026-12-10T17:10:13Z",
+  "preparedAt": "2026-12-11T11:25:51Z",
   "wrong": "A contract or price list showing the dealings were at arm's length",
   "decidedBy": "Ben Okoro, officer",
   "firstLook": "yes"
  },
- "sealedAt": "2026-12-10T17:10:13Z",
- "sealSha256": "0da6b0177ae7b57cddb8e085f5742c47b3478fa97c8c2dc23ef453ea45e0fe8f"
+ "sealedAt": "2026-12-11T11:25:52Z",
+ "sealSha256": "89208e6fe177661f1c200ff199eea0d987b29b0ec0bee617b04a266d00c4f494"
 }

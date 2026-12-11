@@ -1,9 +1,9 @@
 {
  "case": "NV-T-048",
  "file": "NV-T-048.rl",
- "sha256": "324116cb2be2ad4f4543b2ca4a928ed4e771c15d12fadde6c66528f9c793477a",
+ "sha256": "906ba68219dea622bc74829eb380bffeed187a801674d3d0c848b0131feb61c1",
  "export": "NV-T-048.json",
- "exportSha256": "b8165f74e65847ffbc49fa0221216bc135f56b9d595c496a795aa4e694ae3683",
+ "exportSha256": "22e57a0c19cd31496f8c05a4452a6962a73dde4672b9eda60efa26766679e962",
  "nodes": 74,
  "relationships": 97,
  "checks": {
@@ -37,7 +37,7 @@
  "decisions": [
   {
    "action": "opened",
-   "at": "2026-12-10T17:10:10Z",
+   "at": "2026-12-11T11:25:48Z",
    "case": "NV-T-048",
    "decision": "part",
    "madeBy": "demo setup",
@@ -46,22 +46,22 @@
    "why": []
   },
   {
-   "at": "2026-12-10T17:10:13Z",
+   "at": "2026-12-11T11:25:51Z",
    "case": "NV-T-048",
    "decision": "letter",
    "letterSha": "47d48fe64e6170992255b8f3c26c9f971e765c08733c9f640fa89c5b4ee717c1",
-   "line": "Letter signed off by Ben Okoro, officer, 2026-12-10 \u00b7 fingerprint 47d48fe6",
+   "line": "Letter signed off by Ben Okoro, officer, 2026-12-11 \u00b7 fingerprint 47d48fe6",
    "madeBy": "demo setup",
    "officer": "Ben Okoro, officer",
    "step": "signoff"
   },
   {
-   "at": "2026-12-10T17:10:13Z",
+   "at": "2026-12-11T11:25:51Z",
    "case": "NV-T-048",
    "decision": "letter",
-   "due": "2027-01-07",
+   "due": "2027-01-08",
    "letterSha": "47d48fe64e6170992255b8f3c26c9f971e765c08733c9f640fa89c5b4ee717c1",
-   "line": "Letter marked sent by Ben Okoro, officer, 2026-12-10 \u00b7 answer by 2027-01-07",
+   "line": "Letter marked sent by Ben Okoro, officer, 2026-12-11 \u00b7 answer by 2027-01-08",
    "madeBy": "demo setup",
    "officer": "Ben Okoro, officer",
    "step": "sent"
@@ -69,7 +69,7 @@
   {
    "action": "firstlook",
    "answer": "yes",
-   "at": "2026-12-10T17:10:13Z",
+   "at": "2026-12-11T11:25:51Z",
    "case": "NV-T-048",
    "decision": "part",
    "madeBy": "demo setup",
@@ -77,7 +77,7 @@
   }
  ],
  "outcome": {
-  "at": "2026-12-10T17:10:13Z",
+  "at": "2026-12-11T11:25:51Z",
   "case": "NV-T-048",
   "decision": "close",
   "outcome": "request-sent",
@@ -92,10 +92,10 @@
   "text": "Norvale Revenue Office\nReference: NV-T-047\nSubject: Request for information\n\nDear Elm Minerals,\n\nWhy we are writing\nThe company register lists Rosa Lima as a director of Elm Minerals since 17 February 2012 and of Zephyr Pharma since 19 July 2011. Your bank account shows 6 payments between Elm Minerals and Zephyr Pharma in 2025, 278,721.75 XTS in all. A director in common can make two firms related parties. This is a question, not a finding: there may be a lawful reason, and we would like to hear it.\n\nWhat we would like to know\n1. What is the shared director's role in your firm and in Zephyr Pharma, and what did the payments between you buy?\n   Company register: Rosa Lima, director of Elm Minerals, since 17 February 2012\n   Company register: Rosa Lima, director of Zephyr Pharma, since 19 July 2011\n   29 January 2025, from Zephyr Pharma, 34,332.81 XTS\n   1 February 2025, to Zephyr Pharma, 55,071.36 XTS\n   2 February 2025, from Zephyr Pharma, 42,177.50 XTS\n   26 March 2025, from Zephyr Pharma, 58,624.34 XTS\n   25 July 2025, to Zephyr Pharma, 59,643.37 XTS\n   5 November 2025, from Zephyr Pharma, 28,872.37 XTS\n\nWhat to send\n- the contracts and invoices for the payments listed\n- the board minutes approving them\n- your list of related parties for the year\n\nIf there is a lawful reason\n- If the shared director is a professional nominee who sits on many boards and runs neither firm, the director's appointment letters and other board seats would show it.\n- If the firms are a group and leaving Zephyr Pharma off the return was an oversight, a corrected return would declare Zephyr Pharma as a related party.\n- If the payments were for ordinary goods or services at market prices, invoices and price lists would match the payments.\n\nPlease answer by\n{28 days after it is sent}\n\nWhat happens next\nWhen we have your answer, we will tell you in writing whether we need anything else. If we do not hear from you by that date, we will decide on the records we already hold, and we may write to you again.\n\nYours faithfully,\nDemo officer\nMade-up case: not for sending\n",
   "sha": "47d48fe64e6170992255b8f3c26c9f971e765c08733c9f640fa89c5b4ee717c1",
   "signedBy": "Ben Okoro, officer",
-  "signedAt": "2026-12-10T17:10:13Z",
-  "line": "Letter: signed off by Ben Okoro, officer; no second look asked for; sent 2026-12-10, answer by 2027-01-07",
-  "sentAt": "2026-12-10T17:10:13Z",
-  "due": "2027-01-07"
+  "signedAt": "2026-12-11T11:25:51Z",
+  "line": "Letter: signed off by Ben Okoro, officer; no second look asked for; sent 2026-12-11, answer by 2027-01-08",
+  "sentAt": "2026-12-11T11:25:51Z",
+  "due": "2027-01-08"
  },
  "parts": {
   "opened": "decide",
@@ -106,6 +106,6 @@
   "decidedBy": "Ben Okoro, officer",
   "firstLook": "yes"
  },
- "sealedAt": "2026-12-10T17:10:13Z",
- "sealSha256": "f545bc4aac4dffcfd6ca44adb984933aeb3009d0caae2a0f993711156ad86015"
+ "sealedAt": "2026-12-11T11:25:51Z",
+ "sealSha256": "e3cb332a8bf912c27a740b2a3afaf7569fbfc77efb778d2cf19a7d68c58d0f02"
 }
