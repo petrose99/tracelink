@@ -7,7 +7,10 @@ records the office already holds, each case worked and sealed (fingerprinted, so
 
 Try it with nothing to install: <https://petrose99.github.io/tracelink/> runs Relate in your browser.
 
-All data is made up. Norvale is a made-up country, and every firm, person and amount in it is invented.
+Tracelink runs on Norvale, a synthetic economy built for it. Real tax returns, customs entries and bank records are
+confidential by law, and no open data of this kind exists, so a seeded script (`world/generate.py`) writes every firm,
+person, record and amount. Anyone can rebuild it and reproduce every result here: 75 firms in the demo, 2,000 in each
+test economy.
 
 ## Use case
 
@@ -16,14 +19,11 @@ check why. Tracelink gives the officer a ranked list of cases, each resting on t
 the reviewer a sealed file that shows what was read and decided.
 
 In a blind test, nine checks (Cypher queries that look for links firms leave off their returns) caught 58 of 100
-hidden tax schemes and questioned 3 of 100 lawful lookalikes (honest firms built to look like a scheme). The usual ways of picking firms for audit, given as many picks, reached between 4 and 14 of the same schemes
+hidden tax schemes and questioned 3 of 100 lawful lookalikes (honest firms built to look like a scheme). The usual
+ways of picking firms for audit, given as many picks, reached between 4 and 14 of the same schemes
 ([the result](#the-result)).
 
-Real tax returns, customs entries and bank records are confidential by law, and no open data of this
-kind exists. A seeded script writes Norvale's economy (`world/generate.py`), so anyone can rebuild it: 75 firms in the
-demo, 2,000 in each test economy.
-
-![The Graph page: a Cypher query run on Relate in the browser draws everything within three links of Rosa Lima, a made-up director of two made-up firms, with their returns, payments, bank accounts and addresses](docs/shots/graph.png)
+![The Graph page: a Cypher query run on Relate in the browser draws everything within three links of Rosa Lima, a Norvale director of two firms, with their returns, payments, bank accounts and addresses](docs/shots/graph.png)
 
 ## How it uses Relate
 
