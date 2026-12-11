@@ -21,7 +21,7 @@ All data is synthetic. Tax returns, customs entries and bank records are confide
 kind exists. Tracelink runs on Norvale, a made-up economy that a seeded script writes (`world/generate.py`): 75 firms
 in the demo, 2,000 in each test economy.
 
-![The worklist: cases ranked by the money behind them, each with the checks that raised it](docs/shots/worklist.png)
+![The Graph page: a Cypher query run on Relate in the browser draws everything within three steps of Rosa Lima, a director of two firms, with their returns, payments, bank accounts and addresses](docs/shots/graph.png)
 
 ## How it uses Relate
 
