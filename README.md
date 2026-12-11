@@ -35,8 +35,9 @@ The graph is a knowledge graph of Norvale's tax records as an office holds them:
 returns, customs entries, invoices, bank accounts and payments; the register links between them (who directs, owns,
 holds an account or shares an address); and the work done on a case: the checks' findings, record-matching results
 (which register entries are the same firm or person), the AI case agent's steps and the officer's decisions.
-[Its model](docs/MODEL.md) has 18 record types and 23 link types, written as OWL classes and SHACL shapes in `model/`
-and stored in every Relate file, so each record has a defined type and each link a defined meaning.
+[Its model](docs/MODEL.md) has 18 record types and 23 link types. It is written as OWL classes and SHACL shapes in
+`model/`, and the same model is stored in every Relate file as Relate's own ontology, so Relate refuses a record or link
+that breaks it.
 
 Relate does six jobs here:
 
