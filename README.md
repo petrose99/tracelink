@@ -59,8 +59,14 @@ Relate does six jobs here:
 Relate's own job is the case file. The office records can also sit on a Neo4j server; the nine checks return the same
 rows there as on `data/demo.rl`.
 
-Open the office records yourself with the [relate command-line tool](https://github.com/relatedb/relate#install) and ask who
-directs more than one firm:
+Install the [relate command-line tool](https://github.com/relatedb/relate#install) (macOS and Linux; Windows has a
+PowerShell line at that link):
+
+```bash
+curl -sSfL https://relatedb.ai/install.sh | bash
+```
+
+Open the office records yourself and ask who directs more than one firm:
 
 ```bash
 relate --read-only -d data/demo.rl "MATCH (p:Person)-[:DIRECTS]->(t:Taxpayer) WITH p, collect(t.label) AS firms WHERE size(firms) > 1 RETURN p.label AS director, firms ORDER BY director"
@@ -68,6 +74,41 @@ relate --read-only -d data/demo.rl "MATCH (p:Person)-[:DIRECTS]->(t:Taxpayer) WI
 
 Five directors come back, among them Rosa Lima (Elm Minerals and Zephyr Pharma). One check asks the next question:
 do two such firms trade with each other and leave the link off their returns?
+
+### Work a case file from the terminal
+
+A closed case page says **Open it:** with a `relate` command. The repo ships one sealed case,
+[`examples/case-file/NV-T-047/`](examples/case-file/NV-T-047), so you can try it without running the app. Without a
+query, `relate` starts its Cypher shell: end each statement with `;` and type `.quit` to leave. `--read-only` keeps
+the sealed file unchanged.
+
+```bash
+relate --read-only -d examples/case-file/NV-T-047/NV-T-047.rl
+```
+
+Then ask it about the case, one statement at a time: what the case copy holds, the six payments between Elm Minerals
+and Zephyr Pharma, the agent's guess and why the officer rejected it, and how the officer closed the case.
+
+```cypher
+MATCH (n) RETURN labels(n)[0] AS kind, count(*) AS n ORDER BY n DESC;
+
+MATCH (p:Payment)-[:PAID_FROM]->(f:BankAccount), (p)-[:PAID_TO]->(t:BankAccount)
+RETURN p.valueDate AS date, f.holderName AS paid_by, t.holderName AS paid_to, p.amount AS amount ORDER BY date;
+
+MATCH (g:Guess) RETURN g.aName, g.bName, g.reason, g.status, g.decisionReason;
+
+MATCH (c:CaseCopy) RETURN c.outcomeLabel AS outcome, c.closeReason AS why, c.closedAt AS closed;
+```
+
+To run one query without the shell, put it after the file name, as in the director query above.
+
+**Check again** on a closed case runs the command below. It works from a clone once `pip install -r requirements.txt`
+is done:
+
+```bash
+python -m tracelink.verify_case examples/case-file/NV-T-047/NV-T-047.seal.json           # SAME RESULT AS THE OFFICER'S
+python -m tracelink.verify_case examples/case-file/NV-T-047-altered/NV-T-047.seal.json   # an edited copy: lists what differs
+```
 
 More: [the case file](docs/CASE-FILE.md) · [every Relate feature used](docs/RELATE.md) · [MCP](docs/MCP.md)
 
