@@ -1,11 +1,13 @@
 # Tracelink
 
 A worklist for tax officers: links between firms that their returns do not declare, found in records the office
-already holds, each case worked and sealed in its own Relate file.
+already holds, each case worked and sealed (fingerprinted, so any later change shows) in its own Relate file.
 
 [![ci](https://github.com/petrose99/tracelink/actions/workflows/ci.yml/badge.svg)](https://github.com/petrose99/tracelink/actions/workflows/ci.yml)
 
 Try it with nothing to install: <https://petrose99.github.io/tracelink/> runs Relate in your browser.
+
+All data is made up. Norvale is a made-up country, and every firm, person and amount in it is invented.
 
 ## Use case
 
@@ -13,15 +15,15 @@ A tax officer has more firms than time and has to choose which ones to write to 
 check why. Tracelink gives the officer a ranked list of cases, each resting on the records that raised it, and gives
 the reviewer a sealed file that shows what was read and decided.
 
-In a blind test, nine relationship checks caught 58 of 100 hidden schemes and questioned 3 of 100 lawful lookalikes.
-The usual ways of picking firms for audit, given as many picks, reached between 4 and 14 of the same schemes
+In a blind test, nine checks (Cypher queries that look for links firms leave off their returns) caught 58 of 100
+hidden tax schemes and questioned 3 of 100 lawful lookalikes (honest firms built to look like a scheme). The usual ways of picking firms for audit, given as many picks, reached between 4 and 14 of the same schemes
 ([the result](#the-result)).
 
-All data is synthetic. Tax returns, customs entries and bank records are confidential by law, and no open data of this
-kind exists. Tracelink runs on Norvale, a made-up economy that a seeded script writes (`world/generate.py`): 75 firms
-in the demo, 2,000 in each test economy.
+Real tax returns, customs entries and bank records are confidential by law, and no open data of this
+kind exists. A seeded script writes Norvale's economy (`world/generate.py`), so anyone can rebuild it: 75 firms in the
+demo, 2,000 in each test economy.
 
-![The Graph page: a Cypher query run on Relate in the browser draws everything within three steps of Rosa Lima, a director of two firms, with their returns, payments, bank accounts and addresses](docs/shots/graph.png)
+![The Graph page: a Cypher query run on Relate in the browser draws everything within three links of Rosa Lima, a made-up director of two made-up firms, with their returns, payments, bank accounts and addresses](docs/shots/graph.png)
 
 ## How it uses Relate
 
@@ -31,12 +33,12 @@ analyst to the officer, sealed by its sha256, and checked again later with one c
 
 The graph models Norvale's tax records as an office holds them: firms, people and parties abroad; returns, customs
 entries, invoices, bank accounts and payments; the register links between them (who directs, owns, holds an account
-or shares an address); and the work done on a case: the checks' findings, record-matching results, the agent's steps
+or shares an address); and the work done on a case: the checks' findings, record-matching results (which register entries are the same firm or person), the AI case agent's steps
 and the officer's decisions. [The model](docs/MODEL.md) has 18 record types and 23 link types.
 
 Relate does six jobs here:
 
-- Opening a case copies the firm and everything two steps out into the case's own file, with Relate's `relate pull`
+- Opening a case copies the firm and everything within two links of it into the case's own file, with Relate's `relate pull`
   when the command-line tool is installed. The agent writes its guesses only there, and the nine checks run again on
   the copy.
 - Closing a case seals the file: its sha256, a plain JSON export, the checks' version and the officer's result.
@@ -51,10 +53,10 @@ Relate does six jobs here:
 - The no-install demo runs the same checks in Relate's WebAssembly build. Relate's own MCP server and Tracelink's
   read-only one let any MCP client investigate a case.
 
-The office records can also sit on a Neo4j server; the nine checks return the same rows there as on `data/demo.rl`.
-Relate's own job is the case file.
+Relate's own job is the case file. The office records can also sit on a Neo4j server; the nine checks return the same
+rows there as on `data/demo.rl`.
 
-Open the store yourself with the [relate command-line tool](https://github.com/relatedb/relate#install) and ask who
+Open the office records yourself with the [relate command-line tool](https://github.com/relatedb/relate#install) and ask who
 directs more than one firm:
 
 ```bash
@@ -76,7 +78,7 @@ pip install -r requirements.txt
 python server.py
 ```
 
-Open <http://127.0.0.1:8000>. To check the store from the terminal:
+Open <http://127.0.0.1:8000>. To check the office records from the terminal:
 
 ```bash
 python -m tracelink.selfcheck
@@ -110,7 +112,7 @@ machine. The no-install demo never uses a model.
 5. Press **Close the case**, pick an outcome, write a reason, press **Close the case** again, then **Close and seal**.
    The case's Relate file is now sealed.
 
-![A case page: the brief with every line resting on records, the first question, and the drawing of the records behind the brief](docs/shots/case.png)
+![A case page: the case brief, each line linked to the records it cites; the first question the officer answers; and a drawing of those records](docs/shots/case.png)
 
 ### Check a sealed case
 
@@ -139,7 +141,7 @@ It prints "NOT THE OFFICER'S CASE FILE AS SEALED" and the finding that went miss
 
 ## The result
 
-A separate AI session that never saw the checks planted ten kinds of arrangement, each with a lawful lookalike, into
+A separate AI session that never saw the checks planted ten kinds of tax scheme, each with a lawful lookalike, into
 five new 2,000-firm economies. The answer key's sha256 was committed before the nine checks ran unchanged. The test was
 written down first in [the blind test plan](docs/BLIND-TEST.md).
 
