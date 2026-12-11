@@ -1,7 +1,7 @@
 # Tracelink
 
-A worklist for tax officers: links between firms that their returns do not declare, found in records the office
-already holds, each case worked and sealed (fingerprinted, so any later change shows) in its own Relate file.
+A worklist for tax officers: links between firms that their returns do not declare, found in a knowledge graph of the
+records the office already holds, each case worked and sealed (fingerprinted, so any later change shows) in its own Relate file.
 
 [![ci](https://github.com/petrose99/tracelink/actions/workflows/ci.yml/badge.svg)](https://github.com/petrose99/tracelink/actions/workflows/ci.yml)
 
@@ -31,10 +31,12 @@ demo, 2,000 in each test economy.
 more, `data/demo.rl`. A single file fits casework. A judge needs no server. A case file can be copied, handed from the
 analyst to the officer, sealed by its sha256, and checked again later with one command.
 
-The graph models Norvale's tax records as an office holds them: firms, people and parties abroad; returns, customs
-entries, invoices, bank accounts and payments; the register links between them (who directs, owns, holds an account
-or shares an address); and the work done on a case: the checks' findings, record-matching results (which register entries are the same firm or person), the AI case agent's steps
-and the officer's decisions. [The model](docs/MODEL.md) has 18 record types and 23 link types.
+The graph is a knowledge graph of Norvale's tax records as an office holds them: firms, people and parties abroad;
+returns, customs entries, invoices, bank accounts and payments; the register links between them (who directs, owns,
+holds an account or shares an address); and the work done on a case: the checks' findings, record-matching results
+(which register entries are the same firm or person), the AI case agent's steps and the officer's decisions.
+[Its model](docs/MODEL.md) has 18 record types and 23 link types, written as OWL classes and SHACL shapes in `model/`
+and stored in every Relate file, so each record has a defined type and each link a defined meaning.
 
 Relate does six jobs here:
 
