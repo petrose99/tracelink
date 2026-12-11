@@ -17,6 +17,7 @@ write; `initialize` and `schema` say which store answers.
 | `worklist` | This month's cases, ranked by the money behind them, with firm names and slot or queue |
 | `case` | One case: each check that fired, why, what to ask, what to rule out, its record ids and its Cypher |
 | `taxpayer`, `money`, `record` | A firm's register details, its payments by counterparty, any record with its neighbours |
+| `dealings` | Every firm a director, clearing agent, address, party abroad or account ties to, how, the records behind each tie, and each firm's worklist case |
 | `find_name` | A firm, person or foreign party by name as the register, customs or a bank wrote it, with the records that tie each spelling to it |
 | `checks` | The nine checks, or one check's Cypher file and the parameters it runs with |
 | `connection_path` | The shortest chain of records between two firms (Relate `shortestPath`, register rows and payments only) |

@@ -41,7 +41,8 @@ Relate does six jobs here:
   the copy.
 - Closing a case seals the file: its sha256, a plain JSON export, the checks' version and the officer's result.
   `verify_case` reruns the checks on both the file and the export. When the office later receives an amendment to a
-  record the case rested on, the case checks itself again on a throwaway copy.
+  record the case rested on, the case checks itself again on a throwaway copy; if it no longer holds, the officer can
+  open a second review.
 - Each run of the case agent is written into the case file as a graph: the steps it took and every record each step
   read. The agent writes no Cypher, and every line it drafts is checked against the records it cites.
 - Relate's ontology feature stores Tracelink's model in each file, so Relate refuses a write that breaks it.
@@ -88,7 +89,7 @@ to add a live model are in [every way to run it](docs/RUN.md).
 
 ### Five minutes in the app
 
-1. On the worklist, open the first case, **NV-T-061**. Nimbus Trading sent almost all the money it received from
+1. In the header, set **Working as** to Ben Okoro, officer. On the worklist, open the first case, **NV-T-061**. Nimbus Trading sent almost all the money it received from
    abroad straight back out within 10 days.
 2. Press **Brief me**. Point at a line of the brief, and the records it cites light up in the drawing. On a phone, a
    tap opens the line's record list.
@@ -168,7 +169,7 @@ The full list, and the campaign design: [what comes next](docs/NEXT.md).
   implies that Neo4j endorses this project.
 - Third-party software: Neo4j Community Edition (GPLv3) runs as a separate, unmodified Docker image
   (`neo4j:5-community`, pinned by digest in `docker-compose.yml`); this repo ships none of its code. The writing rules
-  take their idea from Wikipedia's "Signs of AI writing" guide (CC BY-SA); the rule list is our own wording. The
+  take their idea from Wikipedia's "Signs of AI writing" guide (CC BY-SA); the rule list is our own wording and copies no text from it. The
   front-end's packages and their licences: [web/THIRD-PARTY.md](web/THIRD-PARTY.md).
 - AI use: Tracelink was built with Claude Code (Anthropic) running Claude Opus models; the blind-test planters were
   separate Claude Code sessions that never saw the checks. At run time the case agent uses the model you configure;

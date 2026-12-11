@@ -71,8 +71,8 @@ once, and the settings were not changed afterwards. Result: `results/blind-linka
 The result is poor for people and parties abroad, and below the prediction overall. What the model does not do:
 
 - **It leans on the home address.** Same name and same home score high. A person who moved house, or whose home
-  was written in some other way than a shortened street word, falls below −2 even with the same name. A married name
-  changes the family name, which is also how people are paired for scoring, so those pairs are never scored.
+  address was written differently in any way other than a shortened street word, falls below −2 even with the same name. A married name
+  changes the family name, which is one way people are paired for scoring; with a new home as well, as in every planted married name, the pair is never scored.
 - **It knows one form of swapped names**, "Weber, Yar" with a comma. "Weber Yar" and "TORRES Bella" are read as
   given name Weber and given name TORRES.
 - **Parties abroad never reach the cutoff.** The starting point for one bank name against one register party is

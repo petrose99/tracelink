@@ -20,7 +20,7 @@ picks who is at the computer; the page starts as the analyst and keeps the choic
   officer".
 - The worklist says whose turn each open case is: "with the analyst" or "with the officer".
 
-The switch is not a sign-in (see [LIMITS.md](LIMITS.md)). A request that names no role works as before, so the
+The switch is not a sign-in (see [LIMITS.md](LIMITS.md)). A request that names no role is still accepted, so the
 command line and seals made earlier still read "officer on this computer".
 
 ## Which part a case opens in

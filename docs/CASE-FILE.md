@@ -7,7 +7,7 @@
  worklist                             sealed when the case closes        information request
 ```
 
-A revenue office keeps all its records in one central graph. Here that is Neo4j Community, run from its own image;
+Here the revenue office keeps all its records in one central graph: Neo4j Community, run from its own image;
 the nine checks run on it over Bolt and build the worklist. The casework happens in Relate: each case is copied
 into a Relate file of its own (below), and the case pages, the agent and the Cypher box read Relate files.
 
@@ -15,20 +15,16 @@ into a Relate file of its own (below), and the case pages, the agent and the Cyp
 python -m tracelink.up               # the three steps below in one go (or `docker compose up` for both containers)
 docker compose up -d office          # Neo4j Community on 127.0.0.1:17687 (512 MB heap, 1 GB cap)
 python -m tracelink.load_office      # the Norvale economy, same generator and Cypher as data/demo.rl (about 15 s)
-python server.py                     # "Office store: Neo4j" in the status line at the top
+python server.py                     # the header line ends "(Neo4j)"
 ```
 
 The check files are the same for both engines: plain Cypher, no procedures. `tests/test_office.py` runs each of
 the nine on Neo4j and on `data/demo.rl` and gets the same rows (seed 7). Without Neo4j nothing changes: the demo
-file plays the office store (`Office store: demo file`), and `python server.py`, the no-install demo and the MCP
+file plays the office store ("(demo file)" in the header), and `python server.py`, the no-install demo and the MCP
 server all run as before. `TRACELINK_OFFICE=off` turns the office store off; `TRACELINK_OFFICE=bolt://…` points at
 another Bolt server. The app only reads from it, in read transactions; `tracelink.load_office` is the only writer.
 
-Third-party software: Neo4j Community Edition (GPLv3) runs as a separate, unmodified Docker image
-(`neo4j:5-community`, pinned by digest in `docker-compose.yml`); this repo ships none of its code. Neo4j is named
-only to say which product we ran; nothing here implies endorsement.
-The writing rules take their idea from Wikipedia's "Signs of AI writing" guide (CC BY-SA); the rule list is our
-own wording and copies no text from it.
+Third-party software and licences: [the README's statements](../README.md#statements).
 
 ## Each case gets its own Relate file
 
@@ -40,7 +36,7 @@ agents, suppliers). Records are matched on their lasting keys (tax numbers, reco
 copy has a server worker thread of its own (Relate allows one writer per file); the agent's guesses go here,
 never into the office store. The nine checks then run on the copy and must give the case the same findings as the
 office store: `tests/test_casecopy.py` checks this for every firm in two worlds, and from Neo4j and the demo file
-alike. Next step drafts the information request from the case brief in six fixed parts, naming records by date,
+alike. The "Next step" panel drafts the information request from the case brief in six fixed parts, naming records by date,
 amount and other party, never by office id. Sign-off waits on four checks; one refuses a record the firm cannot see,
 such as another firm's payment. The signed text gets a fingerprint, and "Mark as sent" sets the answer date 28 days
 on. The officer closes the case in Next step: an outcome (information request sent, which needs the letter marked
@@ -60,7 +56,7 @@ relate --read-only -d cases/NV-T-047.rl "MATCH (c:CaseCopy) RETURN c.case, c.sou
 
 Demo world: 19 to 269 records per case copy (entities included), about 0.3 s to copy and write. 800-firm world: median 240 records,
 under 0.5 s. On the no-install demo the case copy is an in-memory Relate graph in the browser, picked by the same
-queries. This is the use Neo4j described for Relate at its launch (11 Nov 2026): pull one slice of a larger graph
+queries. This is the use Neo4j described for Relate at its launch ([11 Nov 2026](https://neo4j.com/blog/news/meet-relate-by-neo4j-an-embedded-database-for-ai-agents/)): pull one slice of a larger graph
 into a file of its own, work it, and dispose of it as needed.
 
 **Relate copies the case itself.** With Neo4j as the office store and the relate CLI on `PATH`, Relate's own
@@ -117,4 +113,4 @@ what changed, on which date and which finding it removed; the sealed file never 
 python -m tracelink.recheck --apply-all --demo   # close NV-T-047 or NV-T-048 on its case page first
 ```
 
-How it works, and what it does not do yet: [RECHECK.md](RECHECK.md).
+If it no longer holds, the officer can open a second review. How it works, and what it does not do yet: [RECHECK.md](RECHECK.md).

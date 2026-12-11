@@ -8,7 +8,7 @@ situations where the checks are wrong.
 ## What the numbers show
 
 - **Someone else's schemes are found where a check looks.** In two blind runs, a separate AI session that never saw
-  the checks planted 100 schemes and 100 lawful lookalikes each (README, "The blind test"). Run 1, before the fixes:
+  the checks planted 100 schemes and 100 lawful lookalikes each ([BLIND-RESULTS.md](BLIND-RESULTS.md)). Run 1, before the fixes:
   55 caught, 9 lookalikes questioned. Run 2, fresh plants after the fixes: 58 caught, 3 lookalikes questioned, 1
   ordinary firm questioned. The misses are shapes no check looks at (an address written different ways, a foreign
   owner one step up, three importers at one price, split invoices), each explained in plain words.
@@ -20,7 +20,7 @@ situations where the checks are wrong.
   No lookalike was flagged; 2 ordinary firms were, both by R4: two different people whose names are one letter apart.
 - **The usual audit pick would not have reached them.** Choosing the same number of firms (16 in each economy) by largest
   turnover or largest claims reached none of the 360 self-planted arrangements; sector rotation reached 5 and a random draw
-  8 (README, "Would the usual audit pick have found them?"). On blind run 2's plants, the largest-turnover pick reached
+  8 ([SELF-TEST.md](SELF-TEST.md#would-the-usual-audit-pick-have-found-them)). On blind run 2's plants, the largest-turnover pick reached
   12 of 100 schemes. Reaching one firm is not finding the link: an audit of one firm's own books does not show a link
   it left off its return.
 
@@ -33,7 +33,7 @@ situations where the checks are wrong.
 - **Anything the records do not hold.** The checks see only links that a record shows: a director in the company
   register, an address, a bank account, a customs agent, a payment. Family ties, friendships and side agreements are
   in no record, so no check can see them.
-- **Links outside the case copy.** The nine checks run on the whole office store, so nothing escapes them. The case
+- **Links outside the case copy.** The nine checks run on the whole office store, so the copy's limits do not narrow what they see. The case
   copy is a working slice: the firm two steps out, the records Brief me's office reads pull in, and the entries a
   possible same-entry match reaches with their firms. A link that none of these reaches is not in the copy. The case
   page says how many records the office added or changed since the copy, and "Pull them in" brings them in.

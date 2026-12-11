@@ -4,10 +4,12 @@ Built after judging, in this order of need:
 
 - Tracelink moves onto a full tax ontology, with a second version of the made-up world and checks written for it.
 - The same checks and office queries tested on Neo4j and NornicDB side by side.
-- A bigger drawing; adding a route to the case file; "How this scheme works" pages for each check.
+- A bigger drawing; keeping a route the officer followed in the sealed case file; "How this scheme works" pages for each check.
 - Explore and draft checks for analysts: try a new check on the demo before it goes live.
 - Ready-made questions on a right-click; case work as a team, with a status, an assignee and comments.
-- Records that keep coming in, so a case updates as amendments arrive.
+- Records that keep coming in: a new month's batch loads into the office store, and the worklist shows what is new
+  since the last run. Today a case copy pulls amendments in and a sealed case checks itself again; the office worklist
+  does not.
 
 ## Campaigns
 

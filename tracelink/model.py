@@ -566,7 +566,8 @@ def render_doc(m):
             "own process; the server, the MCP server and the agent open stores without it, so no client can change "
             "the model, and the rules still hold in the file. Relate in the browser cannot load the model, so the "
             "no-install demo leaves the rules to the case files of the installed app. A file holding the model needs "
-            "Relate 1.5 or later to open."]
+            "Relate 1.5 or later to open; the app pins relate-db 1.5.0, because 1.6.0 renamed the ontology preview "
+            "features it uses."]
     out += ["", "## Case work", "",
             "What the app and the agent write while a case is worked. These types are named in the model but have "
             "no shapes: the code that writes them checks them (the seal and `verify_case`).", "",

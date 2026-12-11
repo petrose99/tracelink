@@ -33,7 +33,7 @@ rule version it was checked with, and "Get changes" rebuilds the links from the 
 
 To see which rules the agent breaks most on a case, run
 [`agent/procedures/writing-most.cypher`](../agent/procedures/writing-most.cypher) on its copy, for example
-`relate cases/NV-T-047.rl`. The static site runs the same rules and query on Relate in the browser, on a throwaway
+`relate query --database cases/NV-T-047.rl < agent/procedures/writing-most.cypher`. The static site runs the same rules and query on Relate in the browser, on a throwaway
 graph.
 
 ## In the information request

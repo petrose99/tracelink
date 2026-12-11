@@ -48,14 +48,14 @@ checks went on a private Kaggle CPU kernel (`python -m world.kaggle_sweep push`,
 Timings are from a 2-core server running two economies at once. Try a small run here:
 `python -m world.sweep --seeds 1-3 --firms 2000 --out /tmp/sweep.json` (about 25 s an economy on one core).
 
-What this shows, and what it doesn't: the checks run at size and find what they were written for, and of 80,000 ordinary and
-lawful firms they question 2. The background economy is made up and built lawful, so this is not a measured
+What this shows, and what it doesn't: the checks run at size and find what they were written for, and of the ordinary firms and
+lawful lookalikes among the 80,000, they question 2 ordinary firms and no lookalike. The background economy is made up and built lawful, so this is not a measured
 accuracy on real data. One gap is known: two ordinary customers of one supplier who use one customs agent at its list
 price are flagged by R3, unless a third importer pays the same price (worked through in [LIMITS.md](LIMITS.md)).
 
 ## Would the usual audit pick have found them?
 
-Run on the self-test economies of the section above, so it compares ways of picking on patterns the checks were written for; written down before the run. The same four picks on the blind plants are in "The usual audit pick on the same plants" in [BLIND-RESULTS.md](BLIND-RESULTS.md). In each economy of the sweep, four ways a tax office often picks firms for audit
+Run on the self-test economies of the section above, so it compares ways of picking on patterns the checks were written for. The method was written down before the run. The same four picks on the blind plants are in "The usual audit pick on the same plants" in [BLIND-RESULTS.md](BLIND-RESULTS.md). In each economy of the sweep, four ways a tax office often picks firms for audit
 without looking at linked records choose as many firms as the worklist holds (16 of 2,000). Each uses only one
 firm's own records. The returns in these worlds carry no amounts, so turnover and claims are read from the
 firm's own bank lines and customs entries.

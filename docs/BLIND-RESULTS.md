@@ -1,6 +1,6 @@
 # The blind test: 58 of 100 schemes caught, 3 of 100 lawful lookalikes questioned
 
-How the test was set up is in [BLIND-TEST.md](BLIND-TEST.md), committed before any plant existed. This page is the result.
+This page is the result.
 The checks and the demo's planted cases were written by the same authors, so finding those is only a self-test. The
 evidence is a blind test, written down first in [BLIND-TEST.md](BLIND-TEST.md) (committed on its own, before
 any plant existed): a separate AI session that never saw the checks, their wording, the tests or the results was

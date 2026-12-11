@@ -3,7 +3,7 @@
 No model key is needed: without one, the case agent works offline from the checks. The front-end ships built
 (`web/dist`), so none of these needs Node.
 
-Started as an office runs it, the office graph server (Neo4j Community, in Docker) holds every record, the worklist
+Run as an office would run it, the office graph server (Neo4j Community, in Docker) holds every record, the worklist
 and the Graph page read it, and each case is worked in its own Relate file:
 
 - **Docker:** `docker compose up`, then open http://localhost:8000. The first start downloads Neo4j (about 940 MB)
@@ -16,7 +16,7 @@ and the Graph page read it, and each case is worked in its own Relate file:
   Python packages, adds Docker inside the codespace and runs `python -m tracelink.up`; port 8000 opens in the browser.
 
 Without Docker, `python server.py` starts the app alone. It prints "No office server" and the demo file
-`data/demo.rl` plays the office store; the header says `Office store: demo file`, and every page still works.
+`data/demo.rl` plays the office store; the header line ends "(demo file)", and every page still works.
 The app image on its own does the same: `docker build -t tracelink . && docker run --rm -p 127.0.0.1:8000:8000
 tracelink`. When `tracelink.up` cannot start Neo4j, it says why and starts the app on the demo file.
 

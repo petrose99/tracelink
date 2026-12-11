@@ -35,8 +35,7 @@ so the session used 67 calls in all, over the 60 planned.
 
 The numbers from earlier sessions are the "before":
 
-- **A second request while the agent was busy got a 429 error on screen.** This happened in the 4zi and 4zs
-  sessions: two tabs, or Brief me and the suggestions at once, and the later one failed. Now agent runs take turns
+- **A second request while the agent was busy got a 429 error on screen.** This happened in two earlier sessions: two tabs, or Brief me and the suggestions at once, and the later one failed. Now agent runs take turns
   in the order asked (`tracelink/agentqueue.py`). The page shows its place in the line, and a run that waits more
   than 4 minutes is turned away with a Retry button and the message that nothing was run.
 - **Every run asked Gemma first.** In the 3 December measurement Gemma refused every first call, so a brief cost
