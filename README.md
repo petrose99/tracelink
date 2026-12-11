@@ -87,6 +87,17 @@ It runs the nine checks on `data/demo.rl` and ends with "ready".
 `docker compose up` starts a Neo4j office server and the app together. Codespaces, the app image on its own, and how
 to add a live model are in [every way to run it](docs/RUN.md).
 
+### Use your own model key (optional)
+
+```bash
+cp .env.example .env
+```
+
+Set `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` in `.env`. Any OpenAI-compatible endpoint works: OpenAI, Google AI
+Studio, DeepSeek or a local Ollama, with examples in `.env.example`. Then restart `python server.py`. **Brief me**,
+**Ask the agent** and the agent's suggested links then use your model. Git ignores `.env`, so the key stays on your
+machine. The no-install demo never uses a model.
+
 ### Five minutes in the app
 
 1. In the header, set **Working as** to Ben Okoro, officer. On the worklist, open the first case, **NV-T-061**. Nimbus Trading sent almost all the money it received from
