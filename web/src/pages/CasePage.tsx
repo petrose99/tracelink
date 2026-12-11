@@ -90,16 +90,17 @@ export function CasePage({ refId, meta, query }: { refId: string; meta: Meta; qu
     </div>
   );
   const rail = (
-    <aside className="rail" aria-label={prep ? "Hand over and case file" : "Next step and decision"}>
+    <aside className="rail" aria-label={prep ? "Hand over and case file" : analyst ? "Case file" : "Next step and decision"}>
       <SecondReviewLine />
       <ClosedLine />
       {prep && lockFor("analyst", <HandOver caseRef={c.ref} />)}
       {prep && pc.st!.part !== "prepare" && <PreparedLine />}
       {dec && lockFor("officer", <DecideWaits />)}
       {inPart("decide") && lockFor("officer", <NewLookWaits />)}
-      {inPart("decide") && lockFor("officer", <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />)}
+      {/* The officer's own steps are not shown to the analyst at all: the note under the case head says whose they are. */}
+      {!analyst && inPart("decide") && lockFor("officer", <FirstLook hits={c.hits} firm={briefFirm} checkNames={checkNames} />)}
       {/* sh1 §4.2: a closed case shows "Case closed" in Next step's place. pd1: Next step waits for the first look. */}
-      {!closing.sealed && pc.loaded && (!parted || (inPart("decide") && lookDone)) && lockFor("officer", <NextStep c={c} firm={briefFirm} />)}
+      {!analyst && !closing.sealed && pc.loaded && (!parted || (inPart("decide") && lookDone)) && lockFor("officer", <NextStep c={c} firm={briefFirm} />)}
       <BriefMap firm={briefFirm} />
       <CaseCopyCard firm={briefFirm} names={relNames} />
     </aside>

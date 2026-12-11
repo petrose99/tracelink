@@ -136,7 +136,7 @@ export function CaseCopyCard({ firm, names = {} }: { firm: string; names?: Parti
               </ul>
             </details>
           )}
-          {c.state === "open" && <p className="note-line">The copy is sealed when the case is closed, in Next step.</p>}
+          {c.state === "open" && <p className="note-line">The copy is sealed when the officer closes the case.</p>}
           {c.state === "sealed" && c.seal && (
             <div className="stack-sm">
               <p className="small">
