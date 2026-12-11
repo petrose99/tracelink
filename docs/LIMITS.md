@@ -13,9 +13,9 @@ situations where the checks are wrong.
   ordinary firm questioned. The misses are shapes no check looks at (an address written different ways, a foreign
   owner one step up, three importers at one price, split invoices), each explained in plain words.
 - **The self-planted cases are found.** In 40 made-up economies of 2,000 firms each, the nine checks raised all 360
-  self-planted arrangements as cases, each with the records behind it. This is a self-test: the same authors wrote
+  self-planted arrangements as cases, each with the records behind it. This is a self-test: the same author wrote
   the plants and the checks.
-- **Lawful firms in the background we built are mostly left alone.** The same economies hold 360 lookalikes (firms
+- **Lawful firms in the background I built are mostly left alone.** The same economies hold 360 lookalikes (firms
   that look linked but declared the link, or differ in the one detail a check turns on) and 78,720 ordinary firms.
   No lookalike was flagged; 2 ordinary firms were, both by R4: two different people whose names are one letter apart.
 - **The usual audit pick would not have reached them.** Choosing the same number of firms (16 in each economy) by largest

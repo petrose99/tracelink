@@ -6,7 +6,7 @@ line whose amount, date, payer, director, owner or count does not match the reco
 officer sees why. When the records do not answer the question, Ask says "The records Tracelink holds do not answer
 this" and names what is missing.
 
-We asked it 30 questions on the demo world (seed 7) on 3 December 2026. The questions and their answers come from the
+I asked it 30 questions on the demo world (seed 7) on 3 December 2026. The questions and their answers come from the
 world script, which knows what it wrote. Twenty can be answered from the fixed questions, such as how much two firms
 paid each other, who directs both, which customs entries came from one supplier, who shares an address or account,
 and the median value per unit other importers declare. Ten cannot. They ask about a loan, a contract, intent, emails,
@@ -22,7 +22,7 @@ The model was `gemini-3.5-flash-lite`; Gemma 4 31B, the configured first choice,
 
 **Scoring.** An answerable question is right when the lines Ask keeps carry the known answer: the totals, the person,
 the customs entries, the other parties or the median. It is wrong when Ask answers without it, and not answered when
-Ask says the records do not answer it. We count wrong as worse than not answered. A wrong answer costs the officer
+Ask says the records do not answer it. I count wrong as worse than not answered. A wrong answer costs the officer
 time and trust. "The records do not answer this" costs one more question.
 
 ## What went wrong, and what changed

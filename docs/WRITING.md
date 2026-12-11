@@ -1,7 +1,7 @@
 # Writing rules
 
 Tracelink's agent writes lines that a tax officer reads and may copy into a letter. Seven short writing rules
-apply to those lines. The rules live in [`agent/writing_rules.json`](../agent/writing_rules.json), in our own words.
+apply to those lines. The rules live in [`agent/writing_rules.json`](../agent/writing_rules.json), in my own words.
 
 ## In the prompt
 

@@ -169,11 +169,11 @@ The full list, and the campaign design: [what comes next](docs/NEXT.md).
   implies that Neo4j endorses this project.
 - Third-party software: Neo4j Community Edition (GPLv3) runs as a separate, unmodified Docker image
   (`neo4j:5-community`, pinned by digest in `docker-compose.yml`); this repo ships none of its code. The writing rules
-  take their idea from Wikipedia's "Signs of AI writing" guide (CC BY-SA); the rule list is our own wording and copies no text from it. The
+  take their idea from Wikipedia's "Signs of AI writing" guide (CC BY-SA); the rule list is in my own words and copies no text from it. The
   front-end's packages and their licences: [web/THIRD-PARTY.md](web/THIRD-PARTY.md).
 - AI use: Tracelink was built with Claude Code (Anthropic) running Claude Opus models; the blind-test planters were
   separate Claude Code sessions that never saw the checks. At run time the case agent uses the model you configure;
-  our measured runs used `gemma-4-31b-it` and `gemini-3.5-flash-lite`.
-- Reuse: the front-end in `web/` started from the author's own earlier front-end for a different tax project, copied
+  my measured runs used `gemma-4-31b-it` and `gemini-3.5-flash-lite`.
+- Reuse: the front-end in `web/` started from my own earlier front-end for a different tax project, copied
   in on 2 Dec 2026 and reworked since. The rules judge only work from 11 Nov 2026 on.
 - Licence: MIT, see [LICENSE](LICENSE).

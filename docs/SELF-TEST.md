@@ -27,7 +27,7 @@ expected cases from there, after checking that the store's record counts match t
 
 ## Self-test at size: 40 economies, 80,000 firms
 
-A self-test (same authors wrote the plants and the checks), not evidence; the blind test in [BLIND-RESULTS.md](BLIND-RESULTS.md) is the evidence. The demo has 75 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
+A self-test (same author wrote the plants and the checks), not evidence; the blind test in [BLIND-RESULTS.md](BLIND-RESULTS.md) is the evidence. The demo has 75 firms. `world/sweep.py` writes many bigger economies with the same seeded script (2,000 firms each:
 seasonal trade, misspelt names, directors who share a name, declared groups and foreign owners, firms at shared
 addresses, firms gone quiet), hides the same nine patterns and nine lawful lookalikes in each, loads each into
 Relate and runs the nine checks. This run uses the checks as changed after blind run 1, on this project's own
